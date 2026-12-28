@@ -1,9 +1,23 @@
 [workspace]
 resolver = "2"
-members = ["crates/router-wasm"]
+members = ["crates/router-wasm", "crates/server"]
 
 [profile.release]
 opt-level = 3
 lto = true
 codegen-units = 1
 panic = "abort"
+
+# The service must survive a panic in one request, so it does not abort.
+[profile.server]
+inherits = "release"
+lto = "thin"
+codegen-units = 16
+panic = "unwind"
+strip = true
+
+# Argon2 is unusably slow without optimisation; this keeps the tests quick.
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3
