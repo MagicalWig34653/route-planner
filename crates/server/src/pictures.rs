@@ -42,20 +42,26 @@ pub async fn leave_behind(db: impl MySqlExecutor<'_>, user_id: u64) -> Result<()
 pub async fn status(db: &MySqlPool) -> Result<Value> {
     let target = target(db).await?;
     let mut shown = json!({"store": target, "is_paused": is_paused(db).await?});
+    // One query for both, so that a picture on its way is counted exactly once.
+    let rows = sqlx::query(
+        "SELECT store, COUNT(*) AS count, CAST(SUM(size) AS UNSIGNED) AS bytes, \
+         CAST(SUM(has_problem) AS SIGNED) AS problems FROM pictures GROUP BY store",
+    )
+    .fetch_all(db)
+    .await?;
+    shown["left"] = json!(0);
+    shown["problems"] = json!(0);
     for store in ["database", "s3"] {
-        let row = sqlx::query(
-            "SELECT COUNT(*) AS count, CAST(COALESCE(SUM(size), 0) AS UNSIGNED) AS bytes, \
-             CAST(COALESCE(SUM(has_problem), 0) AS SIGNED) AS problems FROM pictures WHERE store = ?",
-        )
-        .bind(store)
-        .fetch_one(db)
-        .await?;
+        shown[store] = json!({"count": 0, "bytes": 0});
+    }
+    for row in rows {
+        let store: String = row.try_get("store")?;
         let count: i64 = row.try_get("count")?;
-        shown[store] = json!({"count": count, "bytes": row.try_get::<u64, _>("bytes")?});
         if store != target {
             shown["left"] = json!(count);
             shown["problems"] = json!(row.try_get::<i64, _>("problems")?);
         }
+        shown[store] = json!({"count": count, "bytes": row.try_get::<u64, _>("bytes")?});
     }
     Ok(shown)
 }

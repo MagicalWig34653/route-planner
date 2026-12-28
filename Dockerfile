@@ -12,8 +12,9 @@ RUN set -eu; rustup target add wasm32-unknown-unknown; \
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
+# Every build step has its own registry: cargo's lock lies outside of it, two steps at once would unpack over each other.
 # The build cache compares file times. Older sources would pass for already built, hence `touch`.
-RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git \
+RUN --mount=type=cache,target=/usr/local/cargo/registry,id=route-planner-wasm-registry --mount=type=cache,target=/usr/local/cargo/git,id=route-planner-wasm-git \
     --mount=type=cache,target=/src/target,id=route-planner-wasm \
     find crates -type f -exec touch {} + && \
     cargo build --release --locked -p router-wasm --target wasm32-unknown-unknown && \
@@ -60,7 +61,7 @@ RUN set -eu; \
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
-RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git \
+RUN --mount=type=cache,target=/usr/local/cargo/registry,id=route-planner-$TARGETPLATFORM-registry --mount=type=cache,target=/usr/local/cargo/git,id=route-planner-$TARGETPLATFORM-git \
     --mount=type=cache,target=/src/target,id=route-planner-$TARGETPLATFORM \
     find crates -type f -exec touch {} + && \
     t=$(cat /rust-target) && cargo build --profile server --locked -p route-planner --target "$t" && \
