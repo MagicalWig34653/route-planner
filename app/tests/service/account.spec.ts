@@ -1,7 +1,5 @@
 // Getting an account, signing in and looking after it, the way people do it.
-import { appCode, call, expect, invite, joinWithPasskey, test, useMailbox } from './service';
-
-const account = { name: 'Konto', exact: true };
+import { appCode, call, expect, invite, joinWithPasskey, onMap, openAccount, test, useMailbox } from './service';
 
 test('the first admin comes in through the link from the server, with passkeys only', async ({ service, person }) => {
   const mara = await person(), { page } = mara;
@@ -20,7 +18,7 @@ test('the first admin comes in through the link from the server, with passkeys o
   await expect(page.getByRole('heading', { name: 'Fast fertig' })).toBeVisible();
   await mara.changeDevice();
   await page.getByRole('button', { name: 'Zweiten Passkey anlegen' }).click();
-  await page.getByRole('button', account).click();
+  await openAccount(page);
   await expect(page.getByRole('region', { name: 'Passkeys' }).getByRole('listitem')).toHaveCount(2);
   // The link is used up.
   const other = await person();
@@ -30,7 +28,7 @@ test('the first admin comes in through the link from the server, with passkeys o
 
 test('signs out and in again with the passkey', async ({ mara, service }) => {
   const { page } = mara;
-  await page.getByRole('button', account).click();
+  await openAccount(page);
   await page.getByRole('button', { name: 'Abmelden', exact: true }).click();
   await page.getByRole('button', { name: 'Anmelden', exact: true }).click();
   await mara.refuse(true);
@@ -38,9 +36,9 @@ test('signs out and in again with the passkey', async ({ mara, service }) => {
   await expect(page.getByRole('alert')).toContainText('abgebrochen');
   await mara.refuse(false);
   await page.getByRole('button', { name: 'Mit Passkey anmelden' }).click();
-  await expect(page.getByRole('button', account)).toBeVisible();
+  await onMap(page);
   await page.goto(`${service.url}/`);
-  await expect(page.getByRole('button', account)).toBeVisible();
+  await onMap(page);
 });
 
 test('without an account nothing but files is asked for', async ({ service, person }) => {
@@ -56,7 +54,7 @@ test('without an account nothing but files is asked for', async ({ service, pers
 test('an invitation by mail: password, app code, wrong attempts, forgotten password', async ({ mara, person, mailbox }) => {
   test.slow();
   await useMailbox(mara, mailbox.port);
-  await mara.page.getByRole('button', account).click();
+  await openAccount(mara.page);
   await mara.page.getByRole('link', { name: 'Server verwalten' }).click();
   await mara.page.getByRole('link', { name: /Konten/ }).click();
   await mara.page.getByRole('button', { name: 'Jemanden einladen' }).click();
@@ -85,7 +83,7 @@ test('an invitation by mail: password, app code, wrong attempts, forgotten passw
   const codes = await page.getByRole('list', { name: 'Ersatzcodes' }).getByRole('listitem').allTextContents();
   expect(codes.length).toBeGreaterThan(5);
   await page.getByRole('button', { name: 'Ich habe sie gesichert' }).click();
-  await page.getByRole('button', account).click();
+  await openAccount(page);
   await page.getByRole('button', { name: 'Abmelden', exact: true }).click();
 
   // Password, then the code of the app or one of the recovery codes.
@@ -102,9 +100,9 @@ test('an invitation by mail: password, app code, wrong attempts, forgotten passw
   await page.getByRole('button', { name: 'Ersatzcode benutzen' }).click();
   await page.getByLabel('Ersatzcode').fill(codes[0]);
   await page.getByRole('button', { name: 'Weiter' }).click();
-  await expect(page.getByRole('button', account)).toBeVisible();
+  await onMap(page);
   await mailbox.wait('tom@example.org', 'einem deiner Ersatzcodes');
-  await page.getByRole('button', account).click();
+  await openAccount(page);
   await page.getByRole('button', { name: 'Abmelden', exact: true }).click();
 
   // Forgotten: a new one by mail, everything else stays.
@@ -119,7 +117,7 @@ test('an invitation by mail: password, app code, wrong attempts, forgotten passw
   await signIn('noch ein langer Satz');
   await page.getByLabel(/^Code/).fill(appCode(secret, 1));
   await page.getByRole('button', { name: 'Weiter' }).click();
-  await expect(page.getByRole('button', account)).toBeVisible();
+  await onMap(page);
 });
 
 test('something odd at the sign-in: a code by mail, and what to do if it was not you', async ({ mara, person, mailbox, service }) => {
@@ -167,7 +165,7 @@ test('looks after an account: name, address, passkeys, codes, devices, and goes'
   await page.getByLabel(/^Code/).fill((await mailbox.wait('tom@example.org', 'bestätigst')).code);
   await page.getByRole('button', { name: 'Weiter' }).click();
   await page.getByRole('button', { name: 'Ich habe sie gesichert' }).click();
-  await page.getByRole('button', account).click();
+  await openAccount(page);
 
   await page.getByRole('button', { name: 'Name ändern' }).click();
   await page.getByRole('dialog').getByLabel('Name').fill('Tom T.');

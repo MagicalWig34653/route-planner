@@ -1,14 +1,14 @@
 <script lang="ts">
   import 'maplibre-gl/dist/maplibre-gl.css';
   import { AttributionControl, Map as MapLibre, ScaleControl } from 'maplibre-gl';
-  import { onMount, type Snippet } from 'svelte';
+  import { onMount } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import type { Manifest } from '../data/manifest';
   import { mapStyle, type MapKind } from './style';
   import { registerTiles } from './tiles';
 
-  interface Props { manifest: Manifest; kind: MapKind; onready?: (map: MapLibre) => void; children?: Snippet }
-  let { manifest, kind, onready, children }: Props = $props();
+  interface Props { manifest: Manifest; kind: MapKind; onready?: (map: MapLibre) => void }
+  let { manifest, kind, onready }: Props = $props();
   let element: HTMLDivElement;
   let map: MapLibre | undefined = $state.raw();
   const dark = new MediaQuery('prefers-color-scheme: dark');
@@ -61,11 +61,12 @@
 </script>
 
 <div class="map" data-map={ready ? 'ready' : 'loading'} bind:this={element}></div>
-{#if map}{@render children?.()}{/if}
 
 <style>
-  .map { position: absolute; inset: 0; background: var(--fill); }
+  .map { position: absolute; inset: 0; isolation: isolate; background: var(--fill); }
   .map :global(canvas:focus-visible) { outline: 3px solid var(--focus); outline-offset: -3px; }
+  .map :global(.maplibregl-ctrl-bottom-left), .map :global(.maplibregl-ctrl-bottom-right) { bottom: var(--map-bottom, 0); }
+  .map :global(.maplibregl-ctrl-bottom-left) { left: var(--map-left, 0); }
   .map :global(.maplibregl-ctrl-attrib) { background: color-mix(in srgb, var(--surface) 85%, transparent); color: var(--ink); font: 0.72rem var(--font); }
   .map :global(.maplibregl-ctrl-attrib a) { color: var(--ink); }
   .map :global(.maplibregl-ctrl-attrib.maplibregl-compact) { background-color: var(--surface); }

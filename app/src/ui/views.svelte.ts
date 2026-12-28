@@ -12,6 +12,7 @@ export const views: View[] = [
   { path: '/reset', title: 'Neues Passwort', load: () => import('../account/Reset.svelte') },
   { path: '/welcome', title: 'Wir sind umgezogen', load: () => import('../account/Welcome.svelte') },
   { path: '/oauth/authorize', title: 'KI verbinden', load: () => import('../account/Connect.svelte') },
+  { path: '/routes', title: 'Routen', load: () => import('../routes/Routes.svelte') },
   { path: '/account', title: 'Konto', load: () => import('../account/Account.svelte') },
   { path: '/server', title: 'Server verwalten', load: () => import('../server/Overview.svelte') },
   { path: '/server/accounts', title: 'Konten', load: () => import('../server/Accounts.svelte') },

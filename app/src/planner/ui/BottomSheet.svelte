@@ -1,0 +1,71 @@
+<script lang="ts">
+  // The panel on phones. Drag it by its handle or tap the handle.
+  import type { Snippet } from 'svelte';
+
+  let { first, more, visible = $bindable(0), high = $bindable(false) }: { first: Snippet; more: Snippet; /** px that cover the map */ visible?: number; high?: boolean } = $props();
+  let low = $state(false), firstHeight = $state(0), sheetHeight = $state(0), pull = $state(0), scroller: HTMLDivElement;
+  let start = $state<{ y: number; moved: boolean } | null>(null);
+  const GRIP = 30, LOW = 150;
+
+  const middle = $derived(Math.min(GRIP + firstHeight, sheetHeight));
+  const rest = $derived(high ? sheetHeight : low ? Math.min(LOW, middle) : middle);
+  const shown = $derived(Math.max(LOW, Math.min(sheetHeight, rest - pull)));
+  $effect(() => { if (!start && !high) visible = rest; });
+  $effect(() => { if (!high) scroller.scrollTop = 0; });
+
+  function down(event: PointerEvent) {
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    start = { y: event.clientY, moved: false };
+  }
+  function move(event: PointerEvent) {
+    if (!start) return;
+    pull = event.clientY - start.y;
+    if (Math.abs(pull) > 6) start.moved = true;
+  }
+  function up() {
+    if (!start) return;
+    if (start.moved) {
+      const stops = [Math.min(LOW, middle), middle, sheetHeight], fling = shown - Math.sign(pull) * 40;
+      const nearest = stops.reduce((best, stop) => (Math.abs(stop - fling) < Math.abs(best - fling) ? stop : best));
+      high = nearest === sheetHeight;
+      low = !high && nearest !== middle;
+    }
+    start = null;
+    pull = 0;
+  }
+  // The first position is where the panel belongs, only later ones are movements.
+  let settled = $state(false);
+  $effect(() => {
+    if (sheetHeight && firstHeight) requestAnimationFrame(() => requestAnimationFrame(() => (settled = true)));
+  });
+
+  let dragged = false;
+  function toggle() {
+    if (dragged) return;
+    if (low) low = false;
+    else high = !high;
+  }
+</script>
+
+<section class={['sheet', { still: start || !settled, high }]} style:translate="0 {sheetHeight - shown}px" style:visibility={sheetHeight ? null : 'hidden'} bind:clientHeight={sheetHeight} aria-label="Strecke">
+  <button class="grip" type="button" aria-expanded={high} aria-label={high ? 'Weniger anzeigen' : 'Mehr anzeigen'}
+    onpointerdown={(event) => { dragged = false; down(event); }} onpointermove={move} onpointerup={() => { dragged = start?.moved ?? false; up(); }} onpointercancel={up} onclick={toggle}></button>
+  <div class={['scroller', { high }]} bind:this={scroller}>
+    <div class="first" bind:offsetHeight={firstHeight}>{@render first()}</div>
+    <div class="more" inert={!high}>{@render more()}</div>
+  </div>
+</section>
+
+<style>
+  .sheet { position: absolute; inset: auto 0 0; height: calc(100dvh - 5rem - env(safe-area-inset-top)); transition: translate 0.25s ease-out; background: var(--surface); border-radius: 1.8rem 1.8rem 0 0; box-shadow: var(--shadow-sheet); display: flex; flex-direction: column; }
+  .sheet.high { z-index: 3; }
+  .sheet.still { transition: none; }
+  .grip { flex: none; height: 30px; border: 0; background: none; touch-action: none; cursor: grab; position: relative; }
+  .grip::before { content: ''; position: absolute; left: calc(50% - 1.2rem); top: 10px; width: 2.4rem; height: 5px; border-radius: 3px; background: var(--ink); opacity: 0.35; }
+  .grip::after { content: ''; position: absolute; inset: -0.4rem 0 -0.4rem; }
+  .scroller { flex: 1; min-height: 0; overflow: hidden; }
+  .scroller.high { overflow: auto; overscroll-behavior: contain; }
+  .first, .more { display: grid; gap: 0.6rem; padding: 0 1.1rem 0.9rem; }
+  .first { padding-bottom: calc(0.9rem + env(safe-area-inset-bottom)); }
+  .more { padding-bottom: calc(1.4rem + env(safe-area-inset-bottom)); }
+</style>

@@ -67,14 +67,14 @@ export class SearchFile {
 
 const MAX_LINES = 400;
 
-/** Best hits; center is [lon, lat] of the visible map. region may be missing. */
-export function search(places, region, text, center, limit = 8) {
+/** Best hits; center is [lon, lat] of the visible map, regions are the detailed files around it. */
+export function search(places, regions, text, center, limit = 8) {
   const words = fold(text).trim();
   if (!words) return [];
-  const hits = collect(places, region, words, center);
+  const hits = collect(places, regions, words, center);
   // "Koeln" means "Köln", even when some street really is spelled "Koelner Weg"
   const plain = words.replace(/([aou])e/g, "$1");
-  if (plain !== words) hits.push(...collect(places, region, plain, center));
+  if (plain !== words) hits.push(...collect(places, regions, plain, center));
   const seen = new Set();
   return hits
     .sort((a, b) => a.score - b.score)
@@ -86,10 +86,10 @@ export function search(places, region, text, center, limit = 8) {
     .map(({ score, ...hit }) => hit);
 }
 
-function collect(places, region, words, center) {
+function collect(places, regions, words, center) {
   const hits = [];
   add(hits, places, places, words, null, center);
-  if (region) {
+  for (const region of regions) {
     add(hits, region, places, words, null, center);
     // "main street springfield": the last words may name the place
     const parts = words.split(" ");

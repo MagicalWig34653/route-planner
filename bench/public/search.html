@@ -14,7 +14,7 @@
     },
     find(region, text, center) {
       const started = performance.now();
-      const hits = search(this.files.places, this.files[region], text, center);
+      const hits = search(this.files.places, [this.files[region]], text, center);
       return { ms: performance.now() - started, hits };
     },
   };

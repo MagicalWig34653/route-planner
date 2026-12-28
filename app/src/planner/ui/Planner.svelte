@@ -1,0 +1,199 @@
+<script lang="ts">
+  // Puts the planner on the screen: a panel at the bottom on phones, beside the map on wider screens.
+  import type { Map as MapLibre } from 'maplibre-gl';
+  import { onMount, untrack } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
+  import type { Manifest } from '../../data/manifest';
+  import Button from '../../ui/Button.svelte';
+  import type { Bounds, Hit } from '../../workers/search.worker';
+  import { Planner } from '../planner.svelte';
+  import { session } from '../../account/session.svelte';
+  import { followName, handOver, isSaved } from '../../routes/kept.svelte';
+  import SaveSheet from '../../routes/SaveSheet.svelte';
+  import { navigate } from '../../ui/views.svelte';
+  import { emptyPlan } from '../plan';
+  import { indexAt } from '../route';
+  import type { Coordinate } from '../types';
+  import BottomSheet from './BottomSheet.svelte';
+  import Details from './Details.svelte';
+  import DownloadSheet from './DownloadSheet.svelte';
+  import Exits from './Exits.svelte';
+  import Notice from './Notice.svelte';
+  import Overview from './Overview.svelte';
+  import Profile from './Profile.svelte';
+  import RouteOnMap from './RouteOnMap.svelte';
+  import SearchBox from './SearchBox.svelte';
+  import SelectionCard from './SelectionCard.svelte';
+
+  let { map, manifest, onmaps }: { map: MapLibre; manifest: Manifest; onmaps: () => void } = $props();
+  const planner = untrack(() => new Planner(manifest));
+  const wide = new MediaQuery('min-width: 760px');
+  let covered = $state(0), high = $state(false), downloading = $state(false), message = $state<string | null>(null);
+  let aside: HTMLElement | undefined = $state(), strip: HTMLElement | undefined = $state();
+  let saving: SaveSheet | undefined = $state();
+  const saved = $derived(isSaved(planner.plan));
+  const ready = $derived(planner.plan.legs.length > 0 && planner.route.complete);
+
+  /** px around the part of the map that nothing covers. */
+  const edges = () => wide.current
+    ? { left: (aside?.getBoundingClientRect().right ?? 0) + 8, top: 16, right: 80, bottom: strip?.offsetHeight ? strip.offsetHeight + 24 : 40 }
+    : { left: 12, top: 76, right: 12, bottom: covered + 12 };
+
+  function visibleBounds(): Bounds {
+    const { left, top, right, bottom } = edges(), { clientWidth, clientHeight } = map.getContainer();
+    const a = map.unproject([left, clientHeight - bottom]), b = map.unproject([clientWidth - right, top]);
+    return [a.lng, a.lat, b.lng, b.lat];
+  }
+
+  function show(line: Coordinate[]) {
+    if (!line.length) return;
+    const lons = line.map(([lon]) => lon), lats = line.map(([, lat]) => lat), room = edges();
+    const least = (values: number[]) => values.reduce((a, b) => Math.min(a, b)), most = (values: number[]) => values.reduce((a, b) => Math.max(a, b));
+    map.fitBounds([[least(lons), least(lats)], [most(lons), most(lats)]], { padding: { left: room.left + 24, top: room.top + 24, right: room.right + 24, bottom: room.bottom + 24 }, maxZoom: 15.5, duration: 600 });
+  }
+  function showStretch(from: number, to: number) {
+    high = false;
+    const { route } = planner;
+    show(route.coordinates.slice(indexAt(route, from), indexAt(route, to) + 1));
+  }
+  function opened() {
+    high = false;
+    planner.selection = null;
+    const gaps = planner.plan.legs.filter(({ kind }) => kind === 'drawn').length;
+    message = gaps ? `Geöffnet. ${gaps === 1 ? 'Eine Lücke ist' : `${gaps} Lücken sind`} mit einer geraden Linie geschlossen.` : 'Geöffnet. Die Strecke bleibt genau so, wie sie ist.';
+    show(planner.route.coordinates);
+  }
+  function pick({ name, lon, lat, kind }: Hit) {
+    planner.selection = { what: 'place', name, at: [lon, lat] };
+    const { left, top, right, bottom } = edges();
+    map.easeTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), [12, 13, 14, 14][kind] ?? 15), padding: { left: 0, top: 0, right: 0, bottom: 0 }, offset: [(left - right) / 2, (top - bottom) / 2], duration: 700 });
+  }
+
+  // What the page with all routes left for the map.
+  $effect(() => {
+    if (!planner.restored) return;
+    const { open, renamed } = handOver;
+    untrack(() => {
+      if (renamed) followName(planner, renamed);
+      if (open === 'nothing') planner.load(emptyPlan(planner.plan.bike, planner.plan.avoidBigRoads), []);
+      else if (open) {
+        planner.load(open.plan, open.lines);
+        high = false;
+        show(planner.route.coordinates);
+      }
+      handOver.open = handOver.renamed = null;
+    });
+  });
+
+  let locating = $state(false);
+  function locate() {
+    locating = true;
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => { locating = false; pick({ name: 'Dein Standort', lon: coords.longitude, lat: coords.latitude, kind: 15, near: null, town: null }); },
+      ({ code }) => { locating = false; message = code === 1 ? 'Dein Standort ist gesperrt. Erlaube ihn in den Einstellungen des Browsers.' : 'Dein Standort ist gerade nicht zu finden.'; },
+      { timeout: 15_000, maximumAge: 60_000 },
+    );
+  }
+
+  function keys(event: KeyboardEvent) {
+    if ((event.target as HTMLElement).closest?.('input, dialog')) return;
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
+      event.preventDefault();
+      if (event.shiftKey) planner.redo();
+      else planner.undo();
+    } else if (event.key === 'Escape') planner.selection = null;
+  }
+  onMount(() => {
+    const save = () => document.visibilityState === 'hidden' && planner.saveNow();
+    document.addEventListener('visibilitychange', save);
+    return () => document.removeEventListener('visibilitychange', save);
+  });
+  $effect(() => { if (planner.selection) high = false; });
+  // Scale and sources stay visible above the panel.
+  $effect(() => {
+    const { style } = map.getContainer();
+    style.setProperty('--map-bottom', wide.current ? '0' : `${covered}px`);
+    style.setProperty('--map-left', wide.current ? 'calc(min(23rem, 44vw) + 1.2rem)' : '0');
+  });
+</script>
+
+<svelte:window onkeydown={keys} />
+{#if planner.restored}<RouteOnMap {map} {planner} />{/if}
+
+{#snippet search()}<SearchBox {planner} bounds={visibleBounds} onpick={pick} />{/snippet}
+{#snippet downloadButton()}
+  {#if planner.plan.points.length > 1}
+    <div class="keep">
+      <Button look={session.me ? 'main' : 'quiet'} icon={saved ? 'check' : 'bookmark'} disabled={!planner.finished || saved || saving?.isBusy()} aria-busy={saving?.isBusy()} onclick={() => saving?.start()}>{saved ? 'Gesichert' : 'Sichern'}</Button>
+      <Button look={session.me ? 'quiet' : 'main'} icon="download" disabled={!ready} onclick={() => (downloading = true)}>Herunterladen</Button>
+    </div>
+  {/if}
+{/snippet}
+{#snippet details()}<Details {planner} onclose={() => (high = false)} onshow={showStretch} onopened={opened} onproblem={(text) => (message = text)} />{/snippet}
+{#snippet tools()}
+  {#if session.me === null}<Button look="floating" icon="person" label="Anmelden" onclick={() => navigate('/login')} />
+  {:else}<Button look="floating" icon="folder" label="Deine Routen" onclick={() => navigate('/routes')} />{/if}
+  <Button look="floating" icon="layers" label="Karte wählen" onclick={onmaps} />
+  <Button look="floating" icon="undo" label="Rückgängig" disabled={!planner.canUndo} onclick={() => planner.undo()} />
+  <Button look="floating" icon="redo" label="Wiederholen" disabled={!planner.canRedo} onclick={() => planner.redo()} />
+  <Button look="floating" icon="pencil" label="Von Hand zeichnen" aria-pressed={planner.drawing} onclick={() => (planner.drawing = !planner.drawing)} />
+  <Button look="floating" icon="locate" label="Mein Standort" disabled={locating} onclick={locate} />
+{/snippet}
+
+{#if wide.current}
+  <aside bind:this={aside} aria-label="Strecke">
+    {@render search()}
+    <div class="scroll">
+      <Overview {planner} />
+      {@render downloadButton()}
+      {@render details()}
+    </div>
+  </aside>
+  <div class="tools">{@render tools()}</div>
+  <div class="over wide">
+    <Notice {planner} bind:message />
+    <SelectionCard {planner} />
+  </div>
+  {#if planner.profile && !planner.troubles.size}
+    <div class="strip" bind:this={strip}><Profile {planner} /><Exits {planner} /></div>
+  {/if}
+{:else}
+  <div class="top">{@render search()}<div class="column">{@render tools()}</div></div>
+  <BottomSheet bind:visible={covered} bind:high>
+    {#snippet first()}
+      <Overview {planner}>
+        {#if planner.profile && !planner.troubles.size}<Profile {planner} /><Exits {planner} />{/if}
+      </Overview>
+      {@render downloadButton()}
+    {/snippet}
+    {#snippet more()}{@render details()}{/snippet}
+  </BottomSheet>
+  <div class="over bottom" style:bottom="{planner.selection ? 0 : covered}px">
+    <div class="notice"><Notice {planner} bind:message /></div>
+    <SelectionCard {planner} />
+  </div>
+{/if}
+<SaveSheet bind:this={saving} {planner} />
+<DownloadSheet {planner} bind:open={downloading} />
+
+<style>
+  .top { position: absolute; z-index: 2; top: calc(0.8rem + env(safe-area-inset-top)); left: 0.8rem; right: 0.8rem; display: flex; gap: 0.6rem; align-items: start; pointer-events: none; }
+  .top > :global(*) { pointer-events: auto; }
+  .column { display: grid; gap: 0.55rem; }
+  @media (max-height: 700px) { .column { grid-auto-flow: column; grid-template-rows: repeat(3, auto); direction: rtl; } }
+  .column, .tools { pointer-events: none; }
+  .column > :global(*), .tools > :global(*) { pointer-events: auto; }
+  .over { position: absolute; left: 0; right: 0; pointer-events: none; }
+  .notice { padding: 0 0.8rem 0.7rem; }
+  .over > :global(*) { pointer-events: auto; }
+  .bottom > :global(.card) { border-radius: 1.8rem 1.8rem 0 0; padding-bottom: calc(1.2rem + env(safe-area-inset-bottom)); }
+  aside { position: absolute; left: 1rem; top: 1rem; bottom: 1rem; width: min(23rem, 44vw); background: var(--surface); border-radius: 1.6rem; box-shadow: 0 2px 18px light-dark(#0d3b4530, #000000a0); padding: 1rem 0 0; display: flex; flex-direction: column; --search-fill: var(--fill); --search-shadow: none; }
+  aside > :global(.search) { flex: none; margin: 0 1.1rem 0.8rem; }
+  .scroll { flex: 1; min-height: 0; overflow: auto; display: grid; gap: 0.75rem; align-content: start; padding: 0 1.1rem 1.1rem; }
+  .keep { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.6rem; }
+  .tools { position: absolute; right: 1rem; top: 1rem; display: grid; gap: 0.55rem; }
+  .wide { left: calc(min(23rem, 44vw) + 2rem); right: 4.6rem; top: 1rem; display: grid; gap: 0.6rem; justify-items: center; }
+  .wide > :global(*) { width: min(100%, 25rem); }
+  .strip { position: absolute; left: calc(min(23rem, 44vw) + 2rem); right: 1rem; bottom: 2.2rem; background: var(--surface); border-radius: 1.4rem; box-shadow: 0 2px 18px light-dark(#0d3b4530, #000000a0); padding: 0.8rem 1.1rem; display: grid; gap: 0.6rem 1.4rem; }
+  @media (min-width: 1100px) { .strip:has(:global(h3)) { grid-template-columns: 1fr 16rem; } }
+</style>

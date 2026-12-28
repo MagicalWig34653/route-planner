@@ -5,13 +5,16 @@
   import { loadSession, session } from './account/session.svelte';
   import { loadManifest } from './data/manifest';
   import BikeMap from './map/BikeMap.svelte';
+  import Planner from './planner/ui/Planner.svelte';
   import MapSheet from './map/MapSheet.svelte';
   import { settings } from './settings.svelte';
+  import type { Map as MapLibre } from 'maplibre-gl';
   import Button from './ui/Button.svelte';
-  import { location, navigate, viewFor } from './ui/views.svelte';
+  import { location, viewFor } from './ui/views.svelte';
 
   let loading = $state(loadManifest());
   let choosingMap = $state(false);
+  let map: MapLibre | undefined = $state.raw();
   const view = $derived(viewFor(location.path));
 
   // Without a connection the map still works; pages that need the account say so themselves.
@@ -23,11 +26,8 @@
   {#await loading}
     <p class="message" role="status">Karte wird geladen …</p>
   {:then manifest}
-    <BikeMap {manifest} kind={settings.map} />
-    <div class="tools">
-      <Button look="floating" icon="layers" label="Karte wählen" onclick={() => (choosingMap = true)} />
-      <Button look="floating" icon="person" label={session.me === null ? 'Anmelden' : 'Konto'} onclick={() => navigate(session.me === null ? '/login' : '/account')} />
-    </div>
+    <BikeMap {manifest} kind={settings.map} onready={(ready) => (map = ready)} />
+    {#if map}<Planner {map} {manifest} onmaps={() => (choosingMap = true)} />{/if}
     <MapSheet bind:open={choosingMap} />
   {:catch}
     <div class="message" role="alert">
@@ -45,9 +45,8 @@
 {#if confirmation.answer}<Confirm answer={confirmation.answer} />{/if}
 
 <style>
-  main { position: relative; height: 100%; }
+  main { position: relative; height: 100%; overflow: clip; }
   /* Stays alive under a page, but nobody gets to it with keyboard or screen reader. */
   .covered { visibility: hidden; }
-  .tools { position: absolute; top: calc(0.8rem + env(safe-area-inset-top)); right: 0.8rem; display: grid; gap: 0.6rem; }
   .message { height: 100%; display: grid; gap: 0.8rem; place-content: center; justify-items: center; text-align: center; padding: 2rem; }
 </style>

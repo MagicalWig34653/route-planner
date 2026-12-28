@@ -1,5 +1,6 @@
 // Every page of accounts and server, in its states: nothing sticks out, everything can be hit with a finger.
 // SHOTS=/folder saves pictures as well.
+import { openMap, plan, RAILWAY, REDDEBER } from './planning';
 import { S3 } from './s3';
 import { call, expect, invite, joinWithPasskey, test, useMailbox, type Person } from './service';
 
@@ -9,6 +10,7 @@ async function look(person: Person, name: string) {
   const { page } = person;
   for (const [width, height] of SIZES) {
     await page.setViewportSize({ width, height });
+    await page.evaluate(() => new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next)))); // the layout follows
     const found = await page.evaluate(() => {
       const layer = document.querySelector('dialog[open]') ?? document.querySelector('.page') ?? document.body;
       const parts = (what: string) => [...layer.querySelectorAll<HTMLInputElement>(what)].filter((e) => !e.disabled && e.checkVisibility({ visibilityProperty: true }));
@@ -123,4 +125,46 @@ test('account and server pages', async ({ service, mara, person, mailbox, bucket
   await tom.page.getByRole('button', { name: 'Zur neuen Adresse' }).click();
   await expect(tom.page.getByRole('button', { name: 'Neuen Passkey anlegen' })).toBeVisible();
   await look(tom, '22-welcome');
+});
+
+test('routes and saving', async ({ service, mara, person }) => {
+  test.slow();
+  const { page } = mara;
+  await page.goto(`${service.url}/routes`);
+  await expect(page.getByText('Noch keine Route gesichert')).toBeVisible();
+  await look(mara, '30-routes-empty');
+  for (const name of ['Nach der Arbeit', 'Urlaub Annecy']) await call(page, 'POST', '/api/folders', { name });
+  await page.evaluate(() => localStorage.setItem('map-view', '[10.79,51.835,11]'));
+  await openMap(page, service.url);
+  await plan(page, RAILWAY, REDDEBER);
+  await page.getByRole('button', { name: 'Sichern', exact: true }).click();
+  await expect(page.getByLabel('Ordner')).toBeVisible();
+  await look(mara, '31-save');
+  await page.getByRole('dialog').getByRole('button', { name: 'Sichern' }).click();
+  await expect(page.getByRole('button', { name: 'Gesichert' })).toBeVisible();
+  await expect.poll(async () => (await call(page, 'GET', '/api/routes')).routes[0].picture, { timeout: 25_000 }).not.toBeNull();
+  for (const [i, name] of ['Sonntagsrunde', 'Über Hasserode nach Veckenstedt', 'Rund um Blankenburg', 'Auf den Semnoz', 'Neujahrsrunde'].entries()) {
+    const points = Array.from({ length: 40 }, (_, k) => { const a = (k / 39) * Math.PI * 2; return [10.7 + i / 50 + Math.cos(a) * 0.08 * (1 + 0.3 * Math.sin(a * (i + 2))), 51.84 + Math.sin(a) * 0.05 * (1 + 0.2 * Math.cos(a * 3)), 240 + k]; });
+    await call(page, 'POST', '/api/routes', { plan: { name, bike: 'gravel', avoidBigRoads: true, closed: true, points: [0, 20].map((k) => ({ id: `${i}-${k}`, at: points[k].slice(0, 2) })), legs: [{ id: `a${i}`, kind: 'drawn', held: false }, { id: `b${i}`, kind: 'drawn', held: false }] }, lines: [[`a${i}`, { coordinates: points.slice(0, 21), sections: [{ start: 0, surface: 'asphalt', bigRoad: false, oneWay: false, steps: false }] }], [`b${i}`, { coordinates: points.slice(20), sections: [{ start: 0, surface: 'gravel', bigRoad: false, oneWay: false, steps: false }] }]], climb_m: 300 + i * 210, places: [] });
+  }
+  await page.goto(`${service.url}/routes`);
+  await expect(page.locator('.routes').getByRole('listitem')).toHaveCount(6);
+  await look(mara, '32-routes');
+  await page.getByRole('button', { name: 'Auswählen' }).click();
+  for (const name of [/Sonntagsrunde/, /Semnoz/]) await page.getByRole('button', { name }).click();
+  await look(mara, '33-routes-chosen');
+  await page.getByRole('button', { name: 'In Ordner legen' }).click();
+  await look(mara, '34-file');
+  await page.getByRole('button', { name: 'Schließen' }).click();
+  await page.getByRole('button', { name: 'Fertig' }).click();
+  await page.getByRole('button', { name: 'Als Liste zeigen' }).click();
+  await look(mara, '35-routes-list');
+  const { client_id } = await (await fetch(`${service.url}/oauth/register`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ client_name: 'Claude', redirect_uris: ['https://claude.ai/callback'] }) })).json();
+  await page.goto(`${service.url}/oauth/authorize?${new URLSearchParams({ response_type: 'code', client_id, redirect_uri: 'https://claude.ai/callback', code_challenge: 'a'.repeat(43), code_challenge_method: 'S256' })}`);
+  await expect(page.getByRole('radio')).toHaveCount(3);
+  await look(mara, '36-connect');
+  const guest = await person();
+  await guest.page.goto(`${service.url}/routes`);
+  await expect(guest.page.getByText('brauchst du ein Konto')).toBeVisible();
+  await look(guest, '37-routes-signed-out');
 });

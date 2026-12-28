@@ -15,12 +15,7 @@ export interface Line {
   verbatim?: string[];
 }
 
-export interface Point {
-  id: string;
-  at: LonLat;
-  /** Placed by hand away from the known ways, so it is not moved onto one. */
-  free?: boolean;
-}
+export interface Point { id: string; at: LonLat }
 
 /**
  * The way from one point to the next. A leg with the same id always has the same line:
@@ -41,7 +36,15 @@ export interface Plan {
   /** Leg i goes from point i to the next point; in a closed loop the last one goes back to the start. */
   legs: Leg[];
   closed: boolean;
+  /** The file this plan was opened from. */
+  original?: Original;
 }
+
+/** A named place inside an opened file, texts as written there. */
+export interface Waypoint { at: LonLat; lat: string; lon: string; fields: [tag: string, text: string][] }
+
+/** An opened file. It goes out byte for byte as long as name and legs are the same. */
+export interface Original { bytes: Uint8Array<ArrayBuffer>; name: string; legs: string[]; waypoints: Waypoint[] }
 
 export type Lines = ReadonlyMap<string, Line>;
 /** A new plan together with the lines that are already known for its new legs. */

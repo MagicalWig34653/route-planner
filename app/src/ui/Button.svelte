@@ -30,9 +30,10 @@
   .main { background: var(--action); color: var(--on-action); }
   .main:active { background: var(--action-pressed); }
   .plain { background: none; }
-  .floating { background: var(--surface); box-shadow: var(--shadow); }
+  .floating { background: var(--surface); box-shadow: var(--shadow), inset 0 0 0 1px var(--floating-edge); }
   button[aria-pressed='true'].floating { background: var(--selected); color: var(--on-selected); }
   button:disabled { opacity: 0.45; cursor: default; }
+  .floating:disabled { opacity: 1; color: color-mix(in srgb, var(--ink) 38%, var(--surface)); }
   @media (hover: hover) {
     button:not(:disabled):hover { background: var(--fill-pressed); }
     .main:not(:disabled):hover { background: var(--action-pressed); }

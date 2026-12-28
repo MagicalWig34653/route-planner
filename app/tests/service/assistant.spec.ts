@@ -2,7 +2,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { createServer } from 'node:http';
-import { call, expect, invite, test, type Service } from './service';
+import { call, expect, invite, openAccount, type Service, test } from './service';
 
 /** The program of the assistant on this computer: waits for the browser to come back. */
 async function assistant(service: Service, name: string) {
@@ -37,7 +37,7 @@ async function assistant(service: Service, name: string) {
 test('an assistant is let in by somebody who has to sign in first, and put out again', async ({ service, mara, person }) => {
   const tom = await person(), { page } = tom;
   await invite(mara, tom, 'Tom', 'tom@example.org');
-  await page.getByRole('button', { name: 'Konto', exact: true }).click();
+  await openAccount(page);
   await page.getByRole('button', { name: 'Abmelden', exact: true }).click();
   const claude = await assistant(service, 'Claude');
   await page.goto(claude.page);

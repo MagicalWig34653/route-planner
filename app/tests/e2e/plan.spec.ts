@@ -1,0 +1,280 @@
+import { readFile } from 'node:fs/promises';
+import type { Page } from '@playwright/test';
+import { validateXML } from 'xmllint-wasm';
+import { expect, mapReady, test } from './app';
+
+type Place = [lon: number, lat: number];
+/** Chosen so that all places are on a phone's map, clear of the buttons and the panel. */
+const VIEW: [number, number, number] = [10.79, 51.835, 11];
+const RAILWAY: Place = [10.7905, 51.8425], REDDEBER: Place = [10.7825, 51.876], SILSTEDT: Place = [10.83, 51.86], CHARLOTTENLUST: Place = [10.752, 51.868];
+
+/** Where a place is on the screen, from the view the app remembers. */
+async function onScreen(page: Page, [lon, lat]: Place) {
+  const [west, north, zoom] = await page.evaluate(() => JSON.parse(localStorage.getItem('map-view')!) as [number, number, number]);
+  const size = 512 * 2 ** zoom, box = (await page.locator('[data-map]').boundingBox())!;
+  const mercator = (a: number) => (1 - Math.asinh(Math.tan((a * Math.PI) / 180)) / Math.PI) / 2;
+  return { x: box.x + box.width / 2 + ((lon - west) / 360) * size, y: box.y + box.height / 2 + (mercator(lat) - mercator(north)) * size };
+}
+async function tap(page: Page, place: Place) {
+  const { x, y } = await onScreen(page, place);
+  await page.mouse.click(x, y);
+}
+const point = (page: Page, number: number) => page.locator('.route-point').nth(number - 1);
+/** Taps points one after the other and waits for the finished route. */
+async function plan(page: Page, ...places: Place[]) {
+  for (const [i, place] of places.entries()) {
+    await tap(page, place);
+    await expect(point(page, i + 1)).toBeVisible();
+  }
+  if (places.length > 1) await finished(page);
+}
+const finished = (page: Page) => expect(page.getByRole('group', { name: 'Deine Strecke' })).toContainText('bergauf', { timeout: 20_000 });
+const total = async (page: Page) => (await page.getByRole('group', { name: 'Deine Strecke' }).locator('strong').innerText()).trim();
+async function openDetails(page: Page) {
+  const more = page.getByRole('button', { name: 'Mehr anzeigen' });
+  if (await more.isVisible()) await more.click();
+}
+async function closeDetails(page: Page) {
+  const less = page.getByRole('button', { name: 'Weniger anzeigen' });
+  if (await less.isVisible()) await less.click();
+  await page.waitForTimeout(300); // the panel slides down
+}
+async function legs(page: Page) {
+  await openDetails(page);
+  const texts = await page.getByRole('button', { name: /^Abschnitt/ }).allInnerTexts();
+  await closeDetails(page);
+  return texts.map((text) => text.trim());
+}
+async function download(page: Page) {
+  const sheet = page.getByRole('dialog', { name: 'Herunterladen' });
+  if (!(await sheet.isVisible())) await page.getByRole('button', { name: 'Herunterladen' }).click();
+  const [file] = await Promise.all([page.waitForEvent('download'), sheet.getByRole('button', { name: 'Datei laden (GPX)' }).click()]);
+  return { name: file.suggestedFilename(), text: await readFile(await file.path(), 'utf8') };
+}
+const track = (gpx: string) => [...gpx.matchAll(/<trkpt lat="([^"]+)" lon="([^"]+)">/g)].map(([, lat, lon]): Place => [Number(lon), Number(lat)]);
+const FILE = `<?xml version="1.0"?>\n<gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="me">\n <trk><name>Alte Runde</name><trkseg>\n${Array.from({ length: 30 }, (_, i) => `  <trkpt lat="51.8${50 + i}0" lon="10.7${60 + i}5"><ele>${240 + (i % 7)}.25</ele></trkpt>`).join('\n')}\n </trkseg></trk>\n</gpx>\n`;
+async function openFile(page: Page, text = FILE) {
+  await openDetails(page);
+  await page.getByLabel('GPX-Datei').setInputFiles({ name: 'alt.gpx', mimeType: 'application/gpx+xml', buffer: Buffer.from(text) });
+}
+
+test('tapping the map plans a route with surface, climbing and time', async ({ page, open }) => {
+  await open({ view: VIEW });
+  await expect(page.getByText('Tippe auf die Karte, um deinen Start zu setzen.')).toBeVisible();
+  await plan(page, RAILWAY, REDDEBER);
+  expect(parseFloat((await total(page)).replace(',', '.'))).toBeGreaterThan(3.6);
+  await expect(page.getByRole('group', { name: 'Deine Strecke' })).toContainText(/\d+ m bergauf\s*etwa \d+ Min/);
+  const surfaces = await page.locator('dl[aria-label="Belag in Kilometern"]').innerText();
+  expect(surfaces).toMatch(/Asphalt\s+\d+,\d/);
+  await expect(page.getByRole('figure', { name: 'Höhenprofil' })).toBeVisible();
+  await expect(point(page, 1)).toHaveAccessibleName(/^Punkt 1, Wernigerode/);
+});
+
+test('undo and redo bring back exactly the same route', async ({ page, open }) => {
+  await open({ view: VIEW });
+  await plan(page, RAILWAY, REDDEBER);
+  const before = await total(page);
+  await tap(page, SILSTEDT);
+  await expect(point(page, 3)).toBeVisible();
+  await finished(page);
+  const longer = await total(page);
+  await page.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(page.locator('.route-point')).toHaveCount(2);
+  expect(await total(page)).toBe(before);
+  await page.getByRole('button', { name: 'Wiederholen' }).click();
+  await expect(page.locator('.route-point')).toHaveCount(3);
+  expect(await total(page)).toBe(longer);
+  await expect(page.getByRole('button', { name: 'Wiederholen' })).toBeDisabled();
+});
+
+test('moving or deleting a point leaves the other legs alone', async ({ page, open }) => {
+  await open({ view: VIEW });
+  await plan(page, RAILWAY, CHARLOTTENLUST, REDDEBER, SILSTEDT);
+  const before = track((await download(page)).text);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const marker = (await point(page, 4).boundingBox())!, from = { x: marker.x + marker.width / 2, y: marker.y + marker.height / 2 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x - 20, from.y - 40, { steps: 5 });
+  await page.mouse.up();
+  await finished(page);
+  const after = track((await download(page)).text);
+  const same = before.findIndex((place, i) => place.join() !== after[i]?.join());
+  const [lon, lat] = before[same - 1];
+  // the first difference comes no earlier than point 3
+  expect(Math.hypot((lon - REDDEBER[0]) * 0.62, lat - REDDEBER[1])).toBeLessThan(0.03);
+  expect(same).toBeGreaterThan(before.length / 3);
+  await page.keyboard.press('Escape');
+
+  const lengths = await legs(page);
+  await point(page, 4).click();
+  await page.getByRole('button', { name: 'Punkt löschen' }).click();
+  await expect(page.locator('.route-point')).toHaveCount(3);
+  expect(await legs(page)).toEqual(lengths.slice(0, 2));
+});
+
+test('a leg can be held, turned, drawn straight and split', async ({ page, open }) => {
+  await open({ view: VIEW });
+  await plan(page, RAILWAY, REDDEBER, SILSTEDT);
+  const lengths = await legs(page);
+  const chooseLeg = async (number: number) => { await openDetails(page); await page.getByRole('button', { name: new RegExp(`^Abschnitt ${number},`) }).click(); };
+  await chooseLeg(1);
+  await page.getByRole('button', { name: 'Festhalten' }).click();
+  await expect(page.getByText('Diese Strecke bleibt genau so')).toBeVisible();
+  await page.getByRole('button', { name: 'Schließen' }).click();
+  await page.getByRole('radio', { name: 'Gravel' }).check();
+  await finished(page);
+  expect((await legs(page))[0]).toBe(lengths[0]);
+
+  await point(page, 1).click();
+  await page.getByRole('button', { name: 'Punkt löschen' }).click();
+  await expect(page.getByText('Der Abschnitt daneben ist festgehalten.')).toBeVisible();
+  await page.getByRole('button', { name: 'Lösen' }).click();
+  await expect(page.getByText('Der Abschnitt daneben ist festgehalten.')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  await chooseLeg(2);
+  await page.getByRole('button', { name: 'Gerade Linie' }).click();
+  await finished(page);
+  const straight = await legs(page);
+  expect(straight[0]).toBe(lengths[0]);
+  expect(parseFloat(straight[1].replace(',', '.'))).toBeLessThan(parseFloat(lengths[1].replace(',', '.')));
+
+  await chooseLeg(1);
+  const whole = await total(page);
+  await page.getByRole('button', { name: 'Punkt einfügen' }).click();
+  await expect(page.locator('.route-point')).toHaveCount(4);
+  await finished(page);
+  expect(await total(page)).toBe(whole);
+});
+
+test('points can be joined by hand where the map knows no way', async ({ page, open }) => {
+  await open({ view: VIEW });
+  await page.getByRole('button', { name: 'Von Hand zeichnen' }).click();
+  await plan(page, RAILWAY, REDDEBER);
+  expect(track((await download(page)).text)).toHaveLength(2);
+});
+
+test('goes back to the start and turns around', async ({ page, open }) => {
+  await open({ view: VIEW });
+  await plan(page, RAILWAY, REDDEBER, SILSTEDT);
+  await openDetails(page);
+  await page.getByRole('switch', { name: 'Zurück zum Start' }).check();
+  await expect(page.getByRole('button', { name: /^Abschnitt/ })).toHaveCount(3);
+  await finished(page);
+  await page.getByRole('button', { name: 'Umkehren' }).click();
+  await finished(page);
+  await expect(page.getByRole('list', { name: 'Punkte und Abschnitte' }).getByRole('listitem').nth(1)).toContainText('Minsleben');
+});
+
+test('big roads are avoided, and marked and listed when somebody allows them', async ({ page, open }) => {
+  await open({ view: VIEW });
+  await plan(page, [10.762, 51.836], [10.84, 51.846]);
+  await openDetails(page);
+  const list = page.getByRole('region', { name: 'Große Straßen auf deiner Strecke' });
+  await expect(list).toHaveCount(0);
+  await page.getByRole('switch', { name: 'Große Straßen meiden' }).uncheck();
+  await finished(page);
+  await expect(list.getByRole('button').first()).toContainText(/km \d+,\d bis \d+,\d/);
+});
+
+test('shows ways out at a place in the profile', async ({ page, open }) => {
+  await open({ view: VIEW });
+  await plan(page, RAILWAY, REDDEBER, SILSTEDT);
+  const profile = page.getByRole('figure', { name: 'Höhenprofil' }).getByRole('presentation'), { width } = (await profile.boundingBox())!;
+  await profile.click({ position: { x: width / 2, y: 25 } });
+  const exits = page.getByRole('region', { name: 'Abkürzen' });
+  await expect(exits).toContainText(/Abkürzen bei \d+,\d km/);
+  await expect(exits).toContainText(/zurück zum Start\s*\d/, { timeout: 15_000 });
+  await expect(exits).toContainText(/Bahnhof \S+.*\d/);
+});
+
+test('search looks at the visible map first and sets the hit as a point', async ({ page, open }) => {
+  await open({ view: VIEW });
+  await page.getByRole('searchbox', { name: 'Ort oder Straße suchen' }).fill('redd');
+  const hits = page.getByRole('region', { name: 'Suchergebnisse' });
+  await expect(hits.getByRole('heading').first()).toHaveText('Im Kartenausschnitt');
+  await hits.getByRole('button', { name: /^Reddeber/ }).first().click();
+  await page.getByRole('button', { name: 'Hier starten' }).click();
+  await expect(point(page, 1)).toHaveAccessibleName('Punkt 1, Reddeber');
+});
+
+test('the downloaded file is valid GPX', async ({ page, open }) => {
+  await open({ view: VIEW });
+  await plan(page, RAILWAY, REDDEBER);
+  await page.getByRole('button', { name: 'Herunterladen' }).click();
+  await page.getByLabel('Name').fill('Harz & Heide');
+  const { name, text } = await download(page);
+  expect(name).toBe('Harz & Heide.gpx');
+  expect(text).toContain('<name>Harz &amp; Heide</name>');
+  const whole = track(text);
+  expect(whole.length).toBeGreaterThan(20);
+  const schema = await readFile(new URL('../unit/gpx-1.1.xsd', import.meta.url), 'utf8');
+  expect((await validateXML({ xml: { fileName: 'r.gpx', contents: text }, schema: { fileName: 'gpx.xsd', contents: schema } })).errors).toEqual([]);
+  await page.getByRole('switch', { name: 'Start und Ziel weglassen' }).check();
+  expect(track((await download(page)).text).length).toBeLessThan(whole.length);
+});
+
+test('an opened file comes out unchanged, also after closing the page', async ({ page, open }) => {
+  await open({ view: VIEW });
+  await openFile(page);
+  await expect(page.getByText('Die Strecke bleibt genau so, wie sie ist.')).toBeVisible();
+  await finished(page);
+  expect(await download(page)).toEqual({ name: 'Alte Runde.gpx', text: FILE });
+  await page.waitForTimeout(500);
+  await page.reload();
+  await mapReady(page);
+  await finished(page);
+  expect((await download(page)).text).toBe(FILE);
+});
+
+test('says so when a file holds no route', async ({ page, open }) => {
+  await open({ view: VIEW });
+  await openFile(page, 'hello');
+  await expect(page.getByText('In dieser Datei ist keine Strecke.')).toBeVisible();
+});
+
+test('the link for the bike computer is the first thing that leaves the browser', async ({ page, open, requests, server }) => {
+  await open({ view: VIEW });
+  await page.getByRole('searchbox').fill('silst');
+  await expect(page.getByRole('region', { name: 'Suchergebnisse' }).getByRole('button').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await plan(page, RAILWAY, REDDEBER, SILSTEDT);
+  await point(page, 2).click();
+  await page.getByRole('button', { name: 'Punkt löschen' }).click();
+  await finished(page);
+  const file = await download(page);
+  // Planning asked for nothing but files, and told the server nothing about the route.
+  const own = requests.filter(({ url }) => url.protocol.startsWith('http'));
+  expect(own.length).toBeGreaterThan(20);
+  for (const { method, url, body } of own) {
+    expect(`${method} ${url.pathname}`).toMatch(/^GET \/($|data\/|assets\/|fonts\/|[\w-]+\.(svg|png|webmanifest)$)/);
+    expect(url.host).toBe(`127.0.0.1:${server.port}`);
+    expect(body).toBeNull();
+    expect(url.search).toMatch(/^(\?v=[\w.-]+)?$/);
+  }
+
+  await page.getByRole('button', { name: 'Link für den Radcomputer' }).click();
+  const link = await page.getByRole('textbox', { name: 'Link' }).inputValue();
+  expect(link).toMatch(/\/l\/[\w-]+\.gpx$/);
+  expect(await (await page.request.get(link)).text()).toBe(file.text);
+  expect(requests.filter(({ method }) => method !== 'GET').map(({ url }) => url.pathname)).toEqual(['/api/shared-links']);
+});
+
+test('keeps the plan and helps when the network is gone', async ({ page, server }) => {
+  let broken = false;
+  await page.route('**/data/roads/**', (route) => (broken ? route.abort() : route.continue()));
+  await page.addInitScript((view) => localStorage.setItem('map-view', JSON.stringify(view)), VIEW);
+  await page.goto(`http://127.0.0.1:${server.port}/`);
+  await page.getByRole('radio', { name: 'Gravel' }).check();
+  broken = true;
+  await mapReady(page);
+  await tap(page, CHARLOTTENLUST);
+  await expect(point(page, 1)).toBeVisible();
+  await tap(page, SILSTEDT);
+  await expect(page.getByText('Prüfe deine Internetverbindung.')).toBeVisible({ timeout: 20_000 });
+  broken = false;
+  await page.getByRole('button', { name: 'Erneut versuchen' }).click();
+  await finished(page);
+});
