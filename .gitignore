@@ -7,3 +7,7 @@ app/dist/
 app/test-results/
 app/playwright-report/
 app/src/workers/router/pkg/
+/.env
+/.env.*
+!/.env.example
+/backups/

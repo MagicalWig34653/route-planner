@@ -1,0 +1,34 @@
+# Example for the TLS proxy of the server (nginx). Adjust name and certificate paths.
+# A proxy on this server or in a private network is trusted as it is; one with a public address goes into
+# ROUTE_PLANNER_TRUSTED_PROXIES. Otherwise everybody counts as the same sender, and every country is unknown.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name routes.example.org;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name routes.example.org;
+
+    ssl_certificate     /etc/ssl/routes.example.org/fullchain.pem;
+    ssl_certificate_key /etc/ssl/routes.example.org/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+
+    client_max_body_size 32m;
+
+    location / {
+        proxy_pass         http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        # The service only answers at its own address.
+        proxy_set_header   Host            $http_host;
+        # Set the address of the sender yourself, never pass on one the client sent.
+        proxy_set_header   X-Forwarded-For $remote_addr;
+        # Map files are sent in pieces of any size.
+        proxy_buffering    off;
+        proxy_read_timeout 120s;
+    }
+}

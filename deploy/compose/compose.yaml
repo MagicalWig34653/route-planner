@@ -1,0 +1,60 @@
+# One server with its own MariaDB. Values come from .env in the project folder (created by setup.sh).
+name: ${COMPOSE_PROJECT_NAME:-route-planner}
+
+services:
+  app:
+    # Built on this server by update.sh, there is no published image yet.
+    image: route-planner:${ROUTE_PLANNER_TAG:?ROUTE_PLANNER_TAG is missing, run deploy/compose/update.sh}
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_NAME: route_planner
+      DB_USER: route_planner
+      DB_PASSWORD: ${MARIADB_PASSWORD:?MARIADB_PASSWORD is missing}
+      ROUTE_PLANNER_PUBLIC_URL: ${ROUTE_PLANNER_PUBLIC_URL:?ROUTE_PLANNER_PUBLIC_URL is missing}
+      ROUTE_PLANNER_DATA_KEY: ${ROUTE_PLANNER_DATA_KEY:?ROUTE_PLANNER_DATA_KEY is missing}
+      ROUTE_PLANNER_TRUSTED_PROXIES: ${ROUTE_PLANNER_TRUSTED_PROXIES:-}
+      ROUTE_PLANNER_CACHE_MB: ${ROUTE_PLANNER_CACHE_MB:-2048}
+    volumes:
+      - ${ROUTE_PLANNER_MAP_DIR:-../../data}:/data:ro
+      - cache:/cache
+    # Local only; the outside world comes in through your TLS reverse proxy.
+    ports:
+      - "127.0.0.1:${ROUTE_PLANNER_PORT:-8080}:8080"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/route-planner", "healthcheck"]
+      interval: 10s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  db:
+    image: mariadb:lts
+    restart: unless-stopped
+    # Pictures are up to 16 MB in one row.
+    command: ["--max-allowed-packet=64M", "--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    environment:
+      MARIADB_DATABASE: route_planner
+      MARIADB_USER: route_planner
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD:?MARIADB_PASSWORD is missing}
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?MARIADB_ROOT_PASSWORD is missing}
+      MARIADB_AUTO_UPGRADE: "1"
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 30s
+
+volumes:
+  db:
+  cache:

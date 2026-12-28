@@ -8,6 +8,7 @@ use crate::mapfiles::{MapFiles, Range, parse_range};
 use crate::proxy;
 use crate::sessions;
 use crate::sites::{self, Site};
+use crate::storage::Storage;
 use crate::traffic::{Counted, Traffic};
 use crate::{account, admin, moving, register, signin};
 use axum::body::Body;
@@ -25,6 +26,7 @@ use serde_json::json;
 use sqlx::MySqlPool;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
+use tokio::sync::Notify;
 use tower_http::compression::CompressionLayer;
 use tower_http::services::ServeDir;
 
@@ -33,6 +35,9 @@ pub struct App {
     pub db: MySqlPool,
     pub config: Arc<Config>,
     pub files: MapFiles,
+    pub storage: Storage,
+    /// Tells the worker for pictures that there is something to do.
+    pub pictures_changed: Arc<Notify>,
     pub traffic: Arc<Traffic>,
     pub countries: Arc<Countries>,
 }
@@ -157,7 +162,8 @@ async fn map_file(
     method: Method,
     headers: HeaderMap,
 ) -> Result<Response> {
-    let meta = app.files.meta(&name).await?;
+    let found = app.files.find(&name).await?;
+    let meta = found.meta.clone();
     let etag = format!("\"{}\"", meta.etag);
     let text = |name| {
         headers
@@ -206,7 +212,7 @@ async fn map_file(
     let base = base.header(header::CONTENT_LENGTH, end - start);
     let body = match method {
         Method::HEAD => Body::empty(),
-        _ => Body::from_stream(app.files.stream(name, start, end)),
+        _ => Body::from_stream(app.files.stream(name, found, start, end)),
     };
     build(base, body)
 }

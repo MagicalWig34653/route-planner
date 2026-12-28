@@ -34,6 +34,29 @@ cd app && npm ci && npm run build:router && npm run build && npm run serve   # h
 Addresses the app asks for, all plain files with byte ranges: `/data/manifest.json`, `/data/map/*.pmtiles`, `/data/roads/*.rd5`,
 `/data/terrain/terrain.pmtiles`, `/data/search/*.idx.gz`.
 
+## Run your own server
+
+You need Docker with Compose, git, a domain and a reverse proxy with HTTPS ([example for nginx](deploy/proxy/nginx.conf.example)).
+The image is built on your server; none is published yet. The scripts speak German.
+
+```sh
+git clone https://github.com/MagicalWig34653/route-planner.git && cd route-planner
+deploy/compose/setup.sh --public-url https://routes.example.org
+```
+
+At the end it shows a link. Whoever opens it becomes the first admin, with a passkey. Mails, S3 storage, registration and
+moving to another domain are settings in the app. Map files belong into `data/` (see `tools/data/assemble.py`), or into S3.
+
+| Command | Purpose |
+|---|---|
+| `deploy/compose/update.sh` | Newest version; checks it and backs up the database first. `--rollback` goes back, `--dry-run` only checks |
+| `deploy/compose/settings.sh` | Address, port, map folder, cache, trusted proxies |
+| `deploy/compose/admin.sh` | New link for the first admin, or with `--email` for an admin who lost every passkey |
+| `deploy/compose/backup.sh`, `restore.sh` | Database. Keep a copy of `.env` elsewhere: without its data key the secrets in a backup cannot be read |
+| `deploy/compose/healthcheck.sh` | Whether everything runs |
+
+`scripts/deploy-smoke.sh` goes through all of this in a temporary folder.
+
 ## Run the tests
 
 ```sh
@@ -41,7 +64,7 @@ python3 -m venv .venv && .venv/bin/pip install -r tools/requirements.txt
 .venv/bin/python -m unittest discover -s tests
 (cd app && npm run build:router && npm run check && npm test && npm run build && npm run test:e2e)
 cargo test --release -p router-wasm
-cargo test -p route-planner                       # needs MariaDB, see crates/server/tests/common/mod.rs
+cargo test -p route-planner                       # needs MariaDB and an S3 service, see crates/server/tests/common/mod.rs and s3.rs
 ```
 
 The measurements need large downloads, see [docs/measurements/stage-0.md](docs/measurements/stage-0.md#repeat-it).
@@ -54,4 +77,5 @@ The measurements need large downloads, see [docs/measurements/stage-0.md](docs/m
   `crates/router-wasm/profiles/LICENSE-brouter.txt`
 - Heights in the app and in `app/tests/data`: [Mapterhorn](https://mapterhorn.com/attribution/) and its national sources
 - Map labels: [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic), SIL Open Font License 1.1, see `app/public/fonts/OFL.txt`
+- Countries of sign-ins: [IP Geolocation by DB-IP](https://db-ip.com), CC BY 4.0, looked up on the server itself
 - Satellite view: [Sentinel-2 cloudless](https://cloudless.eox.at) by EOX, CC BY-NC-SA 4.0, loaded from EOX only after asking
