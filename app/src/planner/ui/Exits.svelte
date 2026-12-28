@@ -8,9 +8,9 @@
 </script>
 
 <section aria-label="Abkürzen" aria-live="polite">
-  {#if planner.marked !== null}
+  {#if planner.marked !== null && planner.exits !== null}
     <header><h3>Abkürzen bei {length(planner.marked)}</h3><Button look="quiet" icon="close" label="Abkürzen schließen" onclick={() => planner.unmark()} /></header>
-    {#if planner.exits === 'searching' || planner.exits === null}
+    {#if planner.exits === 'searching'}
       <span class="visually-hidden">Wege werden gesucht …</span>
       <i class="waiting"></i><i class="waiting"></i>
     {:else}

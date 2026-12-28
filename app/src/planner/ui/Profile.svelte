@@ -29,7 +29,7 @@
 
   function point(event: PointerEvent) {
     const { left, width } = box.getBoundingClientRect();
-    planner.marked = Math.min(1, Math.max(0, (event.clientX - left) / width)) * total;
+    planner.mark(Math.min(1, Math.max(0, (event.clientX - left) / width)) * total);
   }
   function down(event: PointerEvent) {
     box.setPointerCapture(event.pointerId);
@@ -47,7 +47,7 @@
     </svg>
     <input type="range" min="0" max={total} step="100" value={marked ?? 0} aria-label="Stelle auf der Strecke"
       aria-valuetext={marked === null ? 'keine Stelle gewählt' : `Kilometer ${kilometres(marked)}, ${metres(heightAt(marked))} hoch, ${surface}`}
-      oninput={(event) => (planner.marked = Number(event.currentTarget.value))} onchange={done} />
+      oninput={(event) => planner.mark(Number(event.currentTarget.value))} onchange={done} />
   </div>
   <figcaption class="soft">
     {#if marked === null}<span>{metres(scale.low)} bis {metres(scale.high)} hoch</span><span>Tippe eine Stelle an</span>

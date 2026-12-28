@@ -281,6 +281,14 @@ export class Planner {
     }
   }
 
+  /** While somebody moves along the profile. Ways out from the last place no longer fit; what is shown keeps its size. */
+  mark(metres: number) {
+    this.marked = metres;
+    if (this.exits === null) return;
+    this.exits = 'searching';
+    this.#exitsFor++;
+  }
+
   unmark() {
     this.marked = null;
     this.exits = null;

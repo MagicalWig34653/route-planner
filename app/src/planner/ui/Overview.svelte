@@ -22,8 +22,8 @@
       {:else}Höhen fehlen{/if}
     </p>
   </div>
-  <!-- On phones the ways out take the place of the legend, so that the map keeps its room. -->
-  <SurfaceBar shares={planner.shares} legend={!children || planner.marked === null} />
+  <!-- On phones the ways out take the place of the legend, so that the map keeps its room. Not before the finger is lifted: the profile must not move under it. -->
+  <SurfaceBar shares={planner.shares} legend={!children || planner.exits === null} />
   {@render children?.()}
 {/if}
 

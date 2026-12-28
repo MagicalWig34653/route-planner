@@ -222,6 +222,7 @@ test('shows ways out at a place in the profile', async ({ page, open, hasTouch }
 test('the profile stays under the finger until it is lifted', async ({ page, open }) => {
   await open({ view: VIEW });
   await plan(page, RAILWAY, REDDEBER, SILSTEDT);
+  await page.waitForTimeout(400); // the panel has risen
   const profile = page.getByRole('figure', { name: 'Höhenprofil' }).getByRole('presentation'), before = (await profile.boundingBox())!;
   await page.mouse.move(before.x + before.width / 3, before.y + 25);
   await page.mouse.down();
