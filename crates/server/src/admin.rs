@@ -2,6 +2,7 @@
 
 use crate::account::Sure;
 use crate::accounts;
+use crate::connections;
 use crate::error::{Error, Result, invalid};
 use crate::invitations::{self, Kind, New};
 use crate::sessions::{self, Confirmed, SignedIn};
@@ -159,6 +160,9 @@ async fn change_user(
     .bind(id)
     .execute(&mut *tx)
     .await?;
+    if change.is_admin == Some(false) {
+        connections::no_longer_admin(&mut *tx, id).await?;
+    }
     if change.is_blocked == Some(true) {
         sessions::end_all(&mut *tx, id, None).await?;
         sqlx::query("DELETE FROM flows WHERE user_id = ?")

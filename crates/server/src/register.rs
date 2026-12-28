@@ -2,6 +2,7 @@
 //! password with an authenticator app. The link is used up at the very end, so nobody is stuck half way.
 
 use crate::accounts::{self, Login, NewUser};
+use crate::connections;
 use crate::error::{Error, Result, invalid};
 use crate::flows::{self, Flow};
 use crate::invitations::{self, Invitation, Kind, New};
@@ -512,13 +513,14 @@ async fn finish_reset(
         .execute(&mut *tx)
         .await?;
     sessions::end_all(&mut *tx, user.id, None).await?;
+    connections::end_all(&mut tx, user.id).await?;
     tx.commit().await?;
     mail::notify(
         &app,
         user.email,
         "Dein Passwort wurde geändert",
         format!(
-            "Hallo {},\n\ndein Passwort wurde gerade geändert, alle Geräte sind abgemeldet.\n\n\
+            "Hallo {},\n\ndein Passwort wurde gerade geändert, alle Geräte sind abgemeldet und verbundene KIs getrennt.\n\n\
              Warst du das nicht, sag bitte sofort der Person Bescheid, die den Server betreibt.",
             user.name
         ),

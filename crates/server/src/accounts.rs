@@ -1,5 +1,6 @@
 //! People: what is known about them, and the rules that keep at least one admin.
 
+use crate::connections;
 use crate::error::{Error, Result, invalid};
 use crate::passkeys::{self, Passkey, Uuid};
 use crate::passwords;
@@ -216,7 +217,7 @@ pub async fn clear_logins(db: &mut MySqlConnection, user_id: u64) -> Result<()> 
     ] {
         sqlx::query(sql).bind(user_id).execute(&mut *db).await?;
     }
-    Ok(())
+    connections::end_all(db, user_id).await
 }
 
 /// Remembers the country; tells whether it is a new one.

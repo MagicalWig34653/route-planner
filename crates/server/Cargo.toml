@@ -39,6 +39,7 @@ uuid = { version = "1", features = ["v4"] }
 webauthn-rs = { version = "0.6.3", default-features = false, features = ["conditional-ui", "danger-allow-state-serialisation"] }
 zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2", "deflate-flate2-zlib-rs"] }
 flate2 = "1.2.0"
+tower = { version = "0.5.3", default-features = false, features = ["util"] }
 
 [dev-dependencies]
 p256 = { version = "0.14", features = ["ecdsa"] }

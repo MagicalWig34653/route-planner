@@ -26,6 +26,16 @@ pub struct SignedIn {
 }
 
 impl SignedIn {
+    /// Somebody an assistant acts for: no session of a browser. Confirmed only for what the person was asked about.
+    pub fn through_assistant(user: User, is_confirmed: bool) -> Self {
+        Self {
+            user,
+            session_id: 0,
+            is_confirmed: is_confirmed.into(),
+            is_stale: 0,
+        }
+    }
+
     pub fn is_confirmed(&self) -> bool {
         self.is_confirmed == 1
     }

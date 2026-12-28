@@ -1,6 +1,7 @@
 //! One's own account: name, address, ways to sign in, devices.
 
 use crate::accounts;
+use crate::connections;
 use crate::error::{Error, Result, invalid};
 use crate::passkeys::{self, PasskeyAuthentication, PasskeyRegistration};
 use crate::register::PendingPassword;
@@ -447,12 +448,13 @@ async fn set_password(
 /// Whoever knew the old password is out.
 async fn password_changed(app: &App, me: &SignedIn) -> Result<()> {
     sessions::end_all(&app.db, me.user.id, Some(me.session_id)).await?;
+    connections::end_all(&mut *app.db.acquire().await?, me.user.id).await?;
     mail::notify(
         app,
         me.user.email.clone(),
         "Dein Passwort wurde geändert",
         format!(
-            "Hallo {},\n\ndein Passwort wurde gerade geändert, alle anderen Geräte sind abgemeldet.\n\n\
+            "Hallo {},\n\ndein Passwort wurde gerade geändert, alle anderen Geräte sind abgemeldet und verbundene KIs getrennt.\n\n\
              Warst du das nicht, sag bitte sofort der Person Bescheid, die den Server betreibt.",
             me.user.name
         ),

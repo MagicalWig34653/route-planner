@@ -10,7 +10,7 @@ use crate::sessions;
 use crate::sites::{self, Site};
 use crate::storage::Storage;
 use crate::traffic::{Counted, Traffic};
-use crate::{account, admin, export, moving, register, routes, signin};
+use crate::{account, admin, connections, export, mcp, moving, register, routes, signin};
 use axum::body::Body;
 use axum::extract::{
     ConnectInfo, DefaultBodyLimit, FromRequest, FromRequestParts, Path, Request, State,
@@ -321,17 +321,19 @@ async fn finish(State(app): State<App>, request: Request, next: Next) -> Respons
     response.map(|body| Counted::body(body, app.traffic.clone(), map))
 }
 
-pub fn router(app: App) -> Router {
+/// What the app asks for, still without the check where a request comes from.
+pub fn api(app: App) -> Router<App> {
     let admins = admin::routes().layer(middleware::from_fn_with_state(
         app.clone(),
         sessions::admins_only,
     ));
-    let api = Router::new()
+    Router::new()
         .merge(signin::routes())
         .merge(register::routes())
         .merge(account::routes())
         .merge(moving::routes())
         .merge(export::routes())
+        .merge(connections::routes())
         .nest("/admin", admins)
         .route(
             "/shared-links",
@@ -340,8 +342,13 @@ pub fn router(app: App) -> Router {
         .fallback(any(|| async { Error::NotFound }))
         .layer(DefaultBodyLimit::max(64 * 1024))
         .merge(routes::routes())
-        .layer(middleware::from_fn_with_state(app.clone(), guard_api));
+}
+
+pub fn router(app: App) -> Router {
+    let api = api(app.clone()).layer(middleware::from_fn_with_state(app.clone(), guard_api));
     Router::new()
+        .merge(connections::public_routes())
+        .merge(mcp::routes())
         .route("/ready", get(ready))
         .route("/address-check/{question}", get(moving::prove))
         .route("/l/{file}", get(open_link))
