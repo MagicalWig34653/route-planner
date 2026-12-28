@@ -5,7 +5,7 @@ use route_planner::mapfiles::MapFiles;
 use route_planner::storage::Storage;
 use route_planner::traffic::{self, Traffic};
 use route_planner::web::{self, App};
-use route_planner::{accounts, cleanup, mail, pictures, sites, storage_admin};
+use route_planner::{accounts, cleanup, mail, pictures, settings, sites, storage_admin};
 use sqlx::mysql::{MySqlConnectOptions, MySqlPoolOptions};
 use sqlx::{Connection, MySqlConnection, MySqlPool};
 use std::net::SocketAddr;
@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 const USAGE: &str =
-    "usage: route-planner [serve | healthcheck | admin-link [--email ADDRESS] | data push]";
+    "usage: route-planner [serve | check | healthcheck | admin-link [--email ADDRESS] | data push]";
 
 type Failure = Box<dyn std::error::Error>;
 
@@ -31,6 +31,7 @@ async fn main() -> ExitCode {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let done = match args.as_slice() {
         [] | ["serve"] => serve().await,
+        ["check"] => check().await,
         ["healthcheck"] => healthcheck().await,
         ["admin-link"] => admin_link(None).await,
         ["admin-link", "--email", email] => admin_link(Some(email)).await,
@@ -61,8 +62,37 @@ async fn prepare(options: &MySqlConnectOptions, config: &Config) -> Result<(), F
         .set_ignore_missing(true)
         .run(&mut db)
         .await?;
+    check_key(&mut db, config).await?;
+    settings::set(&mut db, "key_check", &config.key.digest("key-check", "")).await?;
     sites::prepare(&mut db, &config.public_url).await?;
     db.close().await?;
+    Ok(())
+}
+
+/// Stored secrets can only be read with the key they were written with.
+async fn check_key(db: &mut MySqlConnection, config: &Config) -> Result<(), Failure> {
+    let known = settings::get(db, "key_check").await?;
+    if known.is_some_and(|k| k != config.key.digest("key-check", "")) {
+        return Err("ROUTE_PLANNER_DATA_KEY is not the key this database was set up with".into());
+    }
+    Ok(())
+}
+
+/// Before an update: whether this version starts with these settings. Changes nothing.
+async fn check() -> Result<(), Failure> {
+    let config = Config::from_env()?;
+    let mut db = MySqlConnection::connect_with(&config.database.parse()?).await?;
+    let set_up: Option<String> = sqlx::query_scalar(
+        "SELECT table_name FROM information_schema.tables \
+         WHERE table_schema = DATABASE() AND table_name = 'server_settings'",
+    )
+    .fetch_optional(&mut db)
+    .await?;
+    if set_up.is_some() {
+        check_key(&mut db, &config).await?;
+    }
+    db.close().await?;
+    println!("ok");
     Ok(())
 }
 

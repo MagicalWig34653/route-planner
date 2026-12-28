@@ -1,0 +1,11 @@
+.git
+.env*
+backups
+**/node_modules
+**/target
+**/dist
+**/pkg
+app/tests
+bench
+docs
+data
