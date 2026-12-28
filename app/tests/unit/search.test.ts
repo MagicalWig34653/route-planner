@@ -4,12 +4,13 @@ import { fold, search, SearchFile } from '../../src/workers/search.js';
 
 const NONE = 0xffffffff;
 
-function file(names) {
+type Entry = [lon: number, lat: number, near: number, kind: number];
+const file = (names: [string, Entry[]][]) => {
   const rows = names.flatMap(([, entries]) => entries);
   const text = Buffer.from(names.map(([name]) => name).join("\n"));
   let header = JSON.stringify({ names: names.length, entries: rows.length, text: text.length });
   header = header.padEnd(Math.ceil(header.length / 4) * 4);
-  const pad = (typed) => Buffer.concat([Buffer.from(typed.buffer), Buffer.alloc(-typed.byteLength & 3)]);
+  const pad = (typed: Int32Array | Uint32Array | Uint16Array | Uint8Array) => Buffer.concat([Buffer.from(typed.buffer), Buffer.alloc(-typed.byteLength & 3)]);
   const all = Buffer.concat([
     pad(Uint32Array.of(header.length)), Buffer.from(header),
     pad(Int32Array.from(rows, (r) => r[0] * 1e4)), pad(Int32Array.from(rows, (r) => r[1] * 1e4)),
@@ -17,7 +18,7 @@ function file(names) {
     pad(Uint8Array.from(rows, (r) => r[3])), text,
   ]);
   return new SearchFile(new Uint8Array(all).buffer);
-}
+};
 
 const places = file([
   ["München", [[11.57, 48.14, NONE, 0]]],
@@ -33,7 +34,7 @@ const region = file([
   ["Leopoldstraße", [[11.58, 48.16, 5, 15]]],
   ["Straße des 17. Juni", [[11.6, 48.15, 0, 15]]],
 ]);
-const names = (hits) => hits.map((hit) => hit.name);
+const names = (hits: { name: string }[]) => hits.map((hit) => hit.name);
 
 test("folding drops accents and punctuation but keeps lines", () => {
   assert.equal(fold("Łódź–Süd\nSt.-Foy"), "lodz sud\nst foy");
