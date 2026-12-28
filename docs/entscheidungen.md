@@ -4,6 +4,7 @@ Neueste oben. Jede Zeile: was gilt, warum, wann.
 
 | Datum | Entscheidung | Grund |
 |---|---|---|
+| 28.12.2026 | Mit Konto rechnet der Server ab 50 km Strecke zwischen zwei Punkten, die App entscheidet nach der Luftlinie ab 35 km. Darunter und ohne Konto rechnet immer der Browser | Bis 50 km dauert es auf einem gebremsten Browser (ungefähr ein mittleres Handy) üblich unter 1 s, in 9 von 10 Fällen unter 1,5 s. Darüber sind es schnell über 4 s, ab 100 km bis 19 s und mehr |
 | 28.12.2026 | Höhenmeter: Gelände bis Kachelstufe 11, alle 20 m ein Wert, Auf und Ab unter 5 m zählt nicht. Weicht die Straße mehr als 20 m vom Gelände ab, gilt die Höhe aus dem Wegenetz | Gelände allein zählt an Tunneln den Berg mit (Timmelsjoch 2.149 statt rund 1.800 m), das Wegenetz allein liegt in Hügelland bis 36 % zu niedrig. Zusammen: Ötztaler Radmarathon 5.506 m, veröffentlicht 5.500 m |
 | 28.12.2026 | Gelände nur bis Stufe 11 (2,9 GB), nicht 12 (12 GB) | Gegenüber Laserdaten im Mittel 1,0 % statt 0,5 % Abweichung, das rechtfertigt den vierfachen Platz nicht |
 | 28.12.2026 | Vorgeladen wird eine Ellipse um Start und Ziel in Stücken von 32 KB | Der Rechner sucht in dieser Form; ein gleich breiter Streifen führte zu vielen einzelnen Nachladungen |
