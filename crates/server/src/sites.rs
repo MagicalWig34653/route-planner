@@ -3,8 +3,7 @@
 
 use crate::error::{Error, Result};
 use crate::settings;
-use sqlx::MySqlConnection;
-use sqlx::MySqlPool;
+use sqlx::{Connection, MySqlConnection, MySqlPool};
 use url::Url;
 
 #[derive(Clone, Debug, PartialEq, sqlx::FromRow)]
@@ -82,23 +81,48 @@ pub async fn by_authority(db: &MySqlPool, authority: &str) -> Result<Site> {
         .ok_or(Error::WrongAddress)
 }
 
+/// Makes `origin` the current address. Without any passkey yet there is nothing to move, only to correct.
+pub async fn move_to(db: &mut MySqlConnection, origin: &str) -> Result<()> {
+    let current: Option<(u64, String)> =
+        sqlx::query_as("SELECT id, origin FROM sites WHERE role = 'current' FOR UPDATE")
+            .fetch_optional(&mut *db)
+            .await?;
+    if let Some((id, known)) = current {
+        if known == origin {
+            return Ok(());
+        }
+        let in_use: Option<u64> =
+            sqlx::query_scalar("SELECT id FROM passkeys WHERE site_id = ? LIMIT 1")
+                .bind(id)
+                .fetch_optional(&mut *db)
+                .await?;
+        let sql = if in_use.is_some() {
+            "UPDATE sites SET role = 'previous', since = UTC_TIMESTAMP() WHERE id = ?"
+        } else {
+            "DELETE FROM sites WHERE id = ?"
+        };
+        sqlx::query(sql).bind(id).execute(&mut *db).await?;
+    }
+    sqlx::query(
+        "INSERT INTO sites (origin, role, since) VALUES (?, 'current', UTC_TIMESTAMP()) \
+         ON DUPLICATE KEY UPDATE role = 'current', since = UTC_TIMESTAMP()",
+    )
+    .bind(origin)
+    .execute(&mut *db)
+    .await?;
+    Ok(())
+}
+
 /// Takes over the address from the environment, once per change there. A move made inside the app stays.
 pub async fn prepare(db: &mut MySqlConnection, public_url: &str) -> Result<()> {
     if settings::get(&mut *db, "public_url").await?.as_deref() == Some(public_url) {
         return Ok(());
     }
-    let known: Option<u64> = sqlx::query_scalar("SELECT id FROM sites WHERE role = 'current'")
-        .fetch_optional(&mut *db)
-        .await?;
-    if known.is_none() {
-        sqlx::query(
-            "INSERT INTO sites (origin, role, since) VALUES (?, 'current', UTC_TIMESTAMP())",
-        )
-        .bind(public_url)
-        .execute(&mut *db)
-        .await?;
-    }
-    settings::set(&mut *db, "public_url", public_url).await
+    let mut tx = db.begin().await?;
+    move_to(&mut tx, public_url).await?;
+    settings::set(&mut *tx, "public_url", public_url).await?;
+    tx.commit().await?;
+    Ok(())
 }
 
 #[cfg(test)]

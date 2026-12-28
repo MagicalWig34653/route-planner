@@ -11,7 +11,7 @@ pieces of map, road network and place names it needs and does the rest on its ow
 | Folder | Purpose |
 |---|---|
 | `crates/router-wasm` | Routing engine for the browser: [brouter-rust](https://github.com/jb381/brouter-rust) compiled to WebAssembly, loading only parts of the road network files |
-| `crates/server` | The service: hands out the app and the map files, keeps links for bike computers (accounts are being built) |
+| `crates/server` | The service: hands out the app and the map files, keeps links for bike computers and manages accounts: passkeys, passwords with a second factor, invitations, moving to another domain |
 | `bench` | Measures routing and place search in a real, slowed-down browser |
 | `tools/map` | Builds the bike map of the EU as PMTiles, block by block, so it fits on a small disk |
 | `tools/search` | Builds place search files that work without a server |

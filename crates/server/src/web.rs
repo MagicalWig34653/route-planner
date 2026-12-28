@@ -1,20 +1,26 @@
 //! Addresses of the service: the app, `/data` (files for planning), `/l` (links), `/api`.
 
 use crate::config::Config;
+use crate::countries::Countries;
 use crate::error::{Error, Result};
 use crate::links;
 use crate::mapfiles::{MapFiles, Range, parse_range};
 use crate::proxy;
+use crate::sessions;
 use crate::sites::{self, Site};
 use crate::traffic::{Counted, Traffic};
+use crate::{account, admin, moving, register, signin};
 use axum::body::Body;
-use axum::extract::{ConnectInfo, DefaultBodyLimit, FromRequestParts, Path, Request, State};
+use axum::extract::{
+    ConnectInfo, DefaultBodyLimit, FromRequest, FromRequestParts, Path, Request, State,
+};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header, request::Parts};
 use axum::middleware::{self, Next};
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{any, get, post};
 use axum::{Json, Router};
 use bytes::Bytes;
+use serde::de::DeserializeOwned;
 use serde_json::json;
 use sqlx::MySqlPool;
 use std::net::{IpAddr, SocketAddr};
@@ -28,6 +34,7 @@ pub struct App {
     pub config: Arc<Config>,
     pub files: MapFiles,
     pub traffic: Arc<Traffic>,
+    pub countries: Arc<Countries>,
 }
 
 /// Who asks and where: the address in use and the sender behind the reverse proxy.
@@ -37,6 +44,30 @@ pub struct Caller {
     pub ip: IpAddr,
     /// What limits count by.
     pub network: String,
+    pub country: String,
+    /// "Safari auf iPhone"
+    pub device: String,
+    /// The token of the session cookie, whatever it is worth.
+    pub session: Option<String>,
+}
+
+/// JSON of a request; anything else is answered in words.
+pub struct Input<T>(pub T);
+
+impl<T: DeserializeOwned> FromRequest<App> for Input<T> {
+    type Rejection = Error;
+
+    async fn from_request(request: Request, app: &App) -> Result<Self> {
+        match Json::from_request(request, app).await {
+            Ok(Json(value)) => Ok(Self(value)),
+            Err(e) => {
+                tracing::debug!("request not understood: {e}");
+                Err(Error::Invalid(
+                    "Da fehlt etwas oder ist falsch ausgefüllt.".into(),
+                ))
+            }
+        }
+    }
 }
 
 fn authority(parts: &Parts) -> &str {
@@ -71,9 +102,12 @@ impl FromRequestParts<App> for Caller {
         let site = sites::by_authority(&app.db, authority(parts)).await?;
         let ip = client_ip(app, parts);
         let caller = Caller {
-            site,
             ip,
             network: proxy::network(ip),
+            country: app.countries.of(ip),
+            device: sessions::device(&parts.headers),
+            session: sessions::token(&site, &parts.headers),
+            site,
         };
         parts.extensions.insert(caller.clone());
         Ok(caller)
@@ -187,7 +221,15 @@ async fn create_link(State(app): State<App>, caller: Caller, gpx: Bytes) -> Resu
         .into_response())
 }
 
-async fn open_link(State(app): State<App>, Path(file): Path<String>) -> Result<Response> {
+async fn open_link(
+    State(app): State<App>,
+    caller: Caller,
+    Path(file): Path<String>,
+) -> Result<Response> {
+    if !caller.site.is_current() {
+        let current = sites::current(&app.db).await?.origin;
+        return Ok(Redirect::permanent(&format!("{current}/l/{file}")).into_response());
+    }
     let token = file.strip_suffix(".gpx").ok_or(Error::NotFound)?;
     let gpx = links::read(&app.db, token).await?;
     let headers = [
@@ -274,15 +316,26 @@ async fn finish(State(app): State<App>, request: Request, next: Next) -> Respons
 }
 
 pub fn router(app: App) -> Router {
+    let admins = admin::routes().layer(middleware::from_fn_with_state(
+        app.clone(),
+        sessions::admins_only,
+    ));
     let api = Router::new()
+        .merge(signin::routes())
+        .merge(register::routes())
+        .merge(account::routes())
+        .merge(moving::routes())
+        .nest("/admin", admins)
         .route(
             "/shared-links",
             post(create_link).layer(DefaultBodyLimit::max(links::MAX_SIZE)),
         )
         .fallback(any(|| async { Error::NotFound }))
+        .layer(DefaultBodyLimit::max(64 * 1024))
         .layer(middleware::from_fn_with_state(app.clone(), guard_api));
     Router::new()
         .route("/ready", get(ready))
+        .route("/address-check/{question}", get(moving::prove))
         .route("/l/{file}", get(open_link))
         .nest("/api", api)
         .fallback(app_files)
