@@ -36,7 +36,7 @@ share() { # puts something into the database, prints its address
   curl -fsS "$URL/api/shared-links" -H "origin: $URL" -H 'content-type: application/gpx+xml' \
     -d '<gpx><trk><trkseg><trkpt lat="52" lon="9"/><trkpt lat="52.1" lon="9"/></trkseg></trk></gpx>' | sed 's/.*"url":"\([^"]*\)".*/\1/'
 }
-kept() { curl -fsS "$1" | grep -q trkpt; }
+kept() { [[ "$(curl -fsS "$1")" == *trkpt* ]]; }
 gone() { [ "$(curl -s -o /dev/null -w '%{http_code}' "$1")" = 404 ]; }
 
 git clone -q --bare "$SOURCE" "$WORK/origin.git"

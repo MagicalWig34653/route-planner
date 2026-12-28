@@ -1,0 +1,44 @@
+name: deploy
+
+# Image and scripts: when they change, and every night with everything that came in during the day.
+on:
+  pull_request:
+    paths: [Dockerfile, .dockerignore, .env.example, "deploy/**", "scripts/**", .github/workflows/deploy.yml]
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: shellcheck -x --severity=warning deploy/compose/*.sh scripts/*.sh
+      - run: scripts/deploy-smoke.sh
+
+  # Nothing is published yet; this only shows that both kinds of servers are covered.
+  platforms:
+    strategy:
+      matrix:
+        include:
+          - { platform: linux/amd64, runner: ubuntu-24.04 }
+          - { platform: linux/arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --platform ${{ matrix.platform }} -t route-planner:test .
+      - run: docker run --rm route-planner:test 2>&1 nothing | grep -q usage

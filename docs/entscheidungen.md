@@ -4,6 +4,8 @@ Neueste oben. Jede Zeile: was gilt, warum, wann.
 
 | Datum | Entscheidung | Grund |
 |---|---|---|
+| 28.12.2026 | Bis der Name feststeht, baut der Server das Image selbst aus dem Quelltext. Deshalb gibt es zuerst nur Docker Compose, noch kein Swarm | Es darf kein Image unter einem vorläufigen Namen erscheinen, und Swarm braucht eines aus einer Registry |
+| 28.12.2026 | Vor jeder Umstellung prüft die neue Fassung selbst, ob sie mit den Einstellungen und dem Datenschlüssel startet | Bei einem Fehler läuft die alte Fassung weiter |
 | 28.12.2026 | Eine S3-Verbindung für Karten und Bilder, Adresse, Region, Bucket und Schlüssel sind reine Einstellungen. Der Server probiert sie aus, bevor er sie behält | Jeder S3-Anbieter passt, und ein Tippfehler fällt sofort auf statt erst bei der ersten Karte |
 | 28.12.2026 | Karten aus S3 laufen durch den Server und werden dort in Stücken von 1 MB zwischengespeichert (Standard höchstens 2 GB) | Der Bucket muss nicht öffentlich sein, und beliebte Gegenden belasten S3 nur einmal |
 | 28.12.2026 | Bilder ziehen einzeln um: kopieren, vergleichen, umschalten, dann erst das alte löschen | Der Umzug kann jederzeit abbrechen oder pausieren, ohne dass ein Bild verloren geht |
