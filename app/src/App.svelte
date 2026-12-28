@@ -12,10 +12,12 @@
   import Button from './ui/Button.svelte';
   import { location, navigate, viewFor } from './ui/views.svelte';
 
-  let loading = $state(loadManifest());
+  let loading: ReturnType<typeof loadManifest> | undefined = $state.raw();
   let choosingMap = $state(false);
   let map: MapLibre | undefined = $state.raw();
   const view = $derived(viewFor(location.path));
+  // The map loads when it is first shown and stays from then on: whoever opens an account page does not wait for it.
+  $effect(() => { if (!view) loading ??= loadManifest(); });
 
   // Without a connection the map still works; pages that need the account say so themselves.
   if (session.me === undefined) loadSession().catch(() => {});
@@ -23,7 +25,7 @@
 
 <main class={{ covered: view }}>
   <h1 class="visually-hidden">Routenplaner</h1>
-  {#await loading}
+  {#if loading}{#await loading}
     <p class="message" role="status">Karte wird geladen …</p>
   {:then manifest}
     <BikeMap {manifest} kind={settings.map} onready={(ready) => (map = ready)} />
@@ -39,7 +41,7 @@
       <p>Prüfe deine Internetverbindung und versuche es noch einmal.</p>
       <Button onclick={() => (loading = loadManifest())}>Erneut versuchen</Button>
     </div>
-  {/await}
+  {/await}{/if}
 </main>
 
 {#if view}

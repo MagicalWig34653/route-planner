@@ -22,7 +22,7 @@ export function registerTiles(manifest: Manifest) {
     const [layer, ...zxy] = url.slice('bike://'.length).split('/');
     const [z, x, y] = zxy.map(Number);
     if (layer === 'contours') return { data: (await terrain.contours(z, x, y)) ?? nothing() };
-    if (layer === 'terrain') return { data: (await terrain.tile(z, x, y)) ?? flatTile() };
+    if (layer === 'terrain') return { data: (await terrain.tile(z, x, y)) ?? (await flatTile()) };
     const file = fileOf(layer, z, x, y, blocks);
     if (!file) return { data: nothing() };
     if (!archives.has(file)) archives.set(file, new PMTiles(dataUrl(file, manifest.version)));

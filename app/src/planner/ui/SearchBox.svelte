@@ -34,7 +34,7 @@
   const about = ({ kind, near, town, name }: Hit) => {
     // The files know the closest place, not the official one. So a village is "near" a town, only a street is "in" its village.
     const inside = kind > 4 && near !== name ? near : null, beside = (kind > 4 ? town : (town ?? near));
-    return [PLACE_KINDS[kind], inside && `in ${inside}`, kind > 0 && beside && beside !== name && beside !== inside && `bei ${beside}`].filter(Boolean).join(' ');
+    return [PLACE_KINDS[kind], inside && `in ${inside}`, kind > 0 && beside && beside !== name && beside !== inside && `bei ${beside.replace(/^(Stadt|Gemeinde) /, '')}`].filter(Boolean).join(' ');
   };
   function keys(event: KeyboardEvent) {
     const buttons = [...box.querySelectorAll<HTMLElement>('input, .hit')], at = buttons.indexOf(document.activeElement as HTMLElement);
