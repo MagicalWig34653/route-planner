@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { validateXML } from 'xmllint-wasm';
 import { expect, mapReady, test } from './app';
 
@@ -29,6 +29,11 @@ async function plan(page: Page, ...places: Place[]) {
   if (places.length > 1) await finished(page);
 }
 const finished = (page: Page) => expect(page.getByRole('group', { name: 'Deine Strecke' })).toContainText('bergauf', { timeout: 20_000 });
+/** Waits until something no longer moves. */
+async function settled(what: Locator) {
+  let last = -1;
+  await expect.poll(async () => { const { y } = (await what.boundingBox())!, still = y === last; last = y; return still; }, { intervals: [250] }).toBe(true);
+}
 const total = async (page: Page) => (await page.getByRole('group', { name: 'Deine Strecke' }).locator('strong').innerText()).trim();
 async function openDetails(page: Page) {
   const more = page.getByRole('button', { name: 'Mehr anzeigen' });
@@ -201,6 +206,7 @@ test('big roads are avoided, and marked and listed when somebody allows them', a
 test('shows ways out at a place in the profile', async ({ page, open, hasTouch }) => {
   await open({ view: VIEW });
   await plan(page, RAILWAY, REDDEBER, SILSTEDT);
+  await settled(page.getByRole('figure', { name: 'Höhenprofil' }));
   const profile = page.getByRole('figure', { name: 'Höhenprofil' }).getByRole('presentation'), { width } = (await profile.boundingBox())!;
   const place = { position: { x: width / 2, y: 25 } };
   await (hasTouch ? profile.tap(place) : profile.click(place));
@@ -222,7 +228,7 @@ test('shows ways out at a place in the profile', async ({ page, open, hasTouch }
 test('the profile stays under the finger until it is lifted', async ({ page, open }) => {
   await open({ view: VIEW });
   await plan(page, RAILWAY, REDDEBER, SILSTEDT);
-  await page.waitForTimeout(400); // the panel has risen
+  await settled(page.getByRole('figure', { name: 'Höhenprofil' })); // the panel rises
   const profile = page.getByRole('figure', { name: 'Höhenprofil' }).getByRole('presentation'), before = (await profile.boundingBox())!;
   await page.mouse.move(before.x + before.width / 3, before.y + 25);
   await page.mouse.down();
