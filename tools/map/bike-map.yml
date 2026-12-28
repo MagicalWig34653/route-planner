@@ -590,7 +590,11 @@ layers:
   features:
   - source: osm
     geometry: point
-    min_zoom: 5
+    min_zoom:
+      default_value: 7
+      overrides:
+        3:
+          place: city
     include_when:
       place: [city, town]
     attributes:
@@ -598,6 +602,9 @@ layers:
       tag_value: name
     - key: kind
       tag_value: place
+    - key: population
+      tag_value: population
+      type: integer
   - source: osm
     geometry: point
     min_zoom: 10
@@ -674,15 +681,29 @@ layers:
       tag_value: capacity
       min_zoom: 14
 - id: borders
+  # Borders consist of many short ways; join them so none vanish on small scales.
+  tile_post_process:
+    merge_line_strings:
+      min_length: 0
+      tolerance: 0.3
+      buffer: 4
   features:
   - source: osm
     geometry: line
-    min_zoom: 4
+    min_size: 0
+    # Countries and federal states only. All municipal borders would clutter the map.
+    min_zoom:
+      default_value: 6
+      overrides:
+        2:
+          __in_relation__: {type: boundary, boundary: administrative, admin_level: "2"}
     include_when:
-      boundary: administrative
+      __in_relation__: {type: boundary, boundary: administrative, admin_level: ["2", "4"]}
+    exclude_when:
+      maritime: "yes"
     attributes:
     - key: level
-      tag_value: admin_level
+      value: '${ feature.relations.exists(r, has(r.tags.admin_level) && r.tags.admin_level == "2") ? 2 : 4 }'
 - id: cycle
   features:
   - source: osm
