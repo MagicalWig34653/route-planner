@@ -1,0 +1,62 @@
+/* Colours, type and spacing for every view. Use these names, never fixed colours. */
+:root {
+  color-scheme: light dark;
+  --surface: light-dark(#fffdf7, #0e2a31);
+  --surface-raised: light-dark(#ffffff, #17363e);
+  --fill: light-dark(#e6f1ee, #1d3f48);
+  --fill-pressed: light-dark(#d2e5e0, #28505a);
+  --ink: light-dark(#0d3b45, #f3ead6);
+  --ink-soft: light-dark(#476971, #adc6c7);
+  --line: light-dark(#d5e4e0, #28474f);
+  --action: #c9381c; /* the one main button of a view */
+  --action-pressed: #a82c13;
+  --on-action: #ffffff;
+  --accent-text: light-dark(#b32f15, #ff9a78);
+  --selected: light-dark(#0d3b45, #f3ead6);
+  --on-selected: light-dark(#ffffff, #0e2a31);
+  --focus: light-dark(#0b6bcb, #8cc8ff);
+  --shadow: 0 1px 8px light-dark(#0d3b4533, #00000080);
+  --shadow-sheet: 0 -2px 18px light-dark(#0d3b4526, #00000080);
+
+  /* surfaces of a route, same meaning as on the map */
+  --asphalt: light-dark(#00606e, #4fd0dd);
+  --rough: light-dark(#6d5bd0, #b3a5ff);
+  --rough-gap: light-dark(#c9c1f2, #4b4480);
+  --gravel: light-dark(#b4531a, #ff9a5c);
+  --gravel-gap: light-dark(#f2cfb8, #6b3a1c);
+  --unknown: light-dark(#7d7a76, #aab3b3);
+  --unknown-gap: light-dark(#dedbd5, #3d4b4f);
+
+  --radius: 1.15rem;
+  --radius-pill: 1.5rem;
+  --tap: 2.85rem; /* never below 44 px */
+  --font: ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+}
+
+/* 1rem is 17px and follows the reader's font size. */
+html { font-size: 106.25%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* iPhone and iPad: follow the text size chosen in the system settings. */
+@supports (-webkit-touch-callout: none) {
+  html { font: -apple-system-body; }
+}
+
+*, *::before, *::after { box-sizing: border-box; min-width: 0; }
+html, body, #app { height: 100%; margin: 0; }
+body { font-family: var(--font); line-height: 1.35; color: var(--ink); background: var(--surface); overflow: hidden; overscroll-behavior: none; }
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h1, h2 { font-size: 1.4rem; line-height: 1.15; font-weight: 800; letter-spacing: -0.01em; }
+h3 { font-size: 1rem; line-height: 1.25; font-weight: 700; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { touch-action: manipulation; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.soft { color: var(--ink-soft); font-size: 0.9rem; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-contrast: more) {
+  :root { --ink-soft: var(--ink); --line: var(--ink-soft); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

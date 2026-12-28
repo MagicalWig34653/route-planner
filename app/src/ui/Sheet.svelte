@@ -1,0 +1,40 @@
+<script lang="ts">
+  // A panel for one task: rises from the bottom on phones, sits in the middle on wide screens.
+  import type { Snippet } from 'svelte';
+  import Button from './Button.svelte';
+
+  let { title, open = $bindable(false), children }: { title: string; open?: boolean; children: Snippet } = $props();
+  let dialog: HTMLDialogElement;
+  const id = $props.id();
+
+  $effect(() => {
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  });
+</script>
+
+<!-- A click next to the panel closes it; keyboard users have Escape and the close button. -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+<dialog bind:this={dialog} aria-labelledby={id} onclose={() => (open = false)} onclick={(event) => event.target === dialog && dialog.close()}>
+  {#if open}
+    <div class="panel">
+      <header>
+        <h2 {id}>{title}</h2>
+        <Button look="quiet" icon="close" label="Schließen" onclick={() => dialog.close()} />
+      </header>
+      {@render children()}
+    </div>
+  {/if}
+</dialog>
+
+<style>
+  dialog { border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 32rem; max-height: calc(100dvh - 3rem); color: inherit; background: var(--surface); border-radius: var(--radius-pill) var(--radius-pill) 0 0; box-shadow: var(--shadow-sheet); overflow: auto; overscroll-behavior: contain; }
+  dialog[open] { animation: rise 0.22s ease-out; }
+  dialog::backdrop { background: #03161b59; }
+  .panel { padding: 1rem 1.1rem calc(1.2rem + env(safe-area-inset-bottom)); display: grid; gap: 0.9rem; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+  @keyframes rise { from { transform: translateY(2.5rem); opacity: 0; } }
+  @media (min-width: 700px) {
+    dialog { margin: auto; border-radius: var(--radius-pill); }
+  }
+</style>
