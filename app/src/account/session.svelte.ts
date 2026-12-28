@@ -50,7 +50,7 @@ let next = '/';
 
 /** To the sign-in and afterwards back to this page. */
 export function askToSignIn() {
-  next = window.location.pathname;
+  next = window.location.pathname + window.location.search;
   navigate('/login');
 }
 

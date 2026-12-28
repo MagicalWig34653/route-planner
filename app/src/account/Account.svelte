@@ -11,6 +11,8 @@
   import { navigate } from '../ui/views.svelte';
   import { api } from './api';
   import CodeField from './CodeField.svelte';
+  import CopyLink from '../ui/CopyLink.svelte';
+  import { ACCESS, type Connection } from './connections';
   import { ago, count, country, day } from './format';
   import { addPasskey } from './passkeys';
   import PasswordSetup, { type Totp } from './PasswordSetup.svelte';
@@ -22,7 +24,15 @@
   interface Device { id: number; device: string; country: string; last_seen_at: string; is_this_one: boolean }
   interface Security { passkeys: Passkey[]; sessions: Device[]; has_password: boolean; password_allowed: boolean }
 
-  const TITLES = { name: 'Name ändern', email: 'E-Mail ändern', code: 'E-Mail bestätigen', passkey: 'Passkey', password: 'Passwort', app: 'Code aus deiner App', codes: 'Deine Ersatzcodes', newCodes: 'Neue Ersatzcodes', noPassword: 'Passwort entfernen', remove: 'Konto löschen' };
+  const TITLES = { name: 'Name ändern', email: 'E-Mail ändern', code: 'E-Mail bestätigen', passkey: 'Passkey', password: 'Passwort', app: 'Code aus deiner App', codes: 'Deine Ersatzcodes', newCodes: 'Neue Ersatzcodes', noPassword: 'Passwort entfernen', connect: 'KI verbinden', remove: 'Konto löschen' };
+
+  const load = async () => {
+    const [security, { connections }] = await Promise.all([
+      api<Security>('GET', '/api/account/security'),
+      api<{ connections: Connection[] }>('GET', '/api/connections'),
+    ]);
+    return { ...security, connections };
+  };
 
   const page = new Task(), task = new Task();
   /** Which panel is open. */
@@ -81,7 +91,7 @@
   </ul>
   {#if page.message}<Note alert>{page.message}</Note>{/if}
 
-  <Loaded load={() => api<Security>('GET', '/api/account/security')}>
+  <Loaded {load}>
     {#snippet children(security, reload)}
       <Section title="Passkeys" hint="Damit meldest du dich mit Gesicht, Finger oder Gerätecode an.">
         {#if security.passkeys.length === 0}
@@ -132,6 +142,23 @@
         {/if}
       </Section>
 
+      <Section title="Verbundene KI" hint="Claude, ChatGPT und andere können deine Routen nachschlagen und ordnen, wenn du sie lässt.">
+        {#if security.connections.length}
+          <ul>
+            {#each security.connections as connection (connection.id)}
+              <Row icon="spark" title={connection.name} text="{ACCESS[connection.access].may} · {connection.last_used_at ? `Zuletzt ${ago(connection.last_used_at)}` : 'Noch nicht benutzt'}">
+                <Button label="{connection.name} trennen" disabled={page.busy} onclick={() => page.run(async () => { await api('DELETE', `/api/connections/${connection.id}`); await reload(); })}>Trennen</Button>
+              </Row>
+            {/each}
+          </ul>
+        {/if}
+        <Button icon="spark" onclick={() => show('connect')}>KI verbinden</Button>
+      </Section>
+
+      <Section title="Alles mitnehmen" hint="Alle Routen als GPX-Dateien in ihren Ordnern, dazu deine Kontodaten.">
+        <Button icon="download" onclick={() => window.location.assign('/api/account/export')}>Alles herunterladen</Button>
+      </Section>
+
       <div class="end">
         <Button disabled={page.busy} onclick={() => page.run(signOut)}>Abmelden</Button>
         <Button look="plain" onclick={() => show('remove')}>Konto löschen</Button>
@@ -179,6 +206,9 @@
           <Form {task} action="Neue erstellen" submit={async () => showCodes(await api('POST', '/api/account/recovery-codes', {}))} />
         {:else if sheet === 'codes'}
           <RecoveryCodes {codes} onkept={() => finish(reload)} />
+        {:else if sheet === 'connect'}
+          <p>Trage diesen Link in den Einstellungen deiner KI als neuen Konnektor ein. Danach öffnet sich diese App, und du entscheidest, was die KI darf.</p>
+          <CopyLink link="{window.location.origin}/mcp" hint="Er enthält nichts Geheimes. Ohne deine Zustimmung kommt niemand hinein." />
         {:else if sheet === 'remove'}
           <p>Dein Konto und alles darin wird sofort gelöscht, auch deine gesicherten Routen. Das lässt sich nicht rückgängig machen.</p>
           <Form {task} action="Endgültig löschen" submit={remove} />
