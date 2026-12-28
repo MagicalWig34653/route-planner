@@ -200,6 +200,22 @@ test('shows ways out at a place in the profile', async ({ page, open }) => {
   await expect(exits).toContainText(/Abkürzen bei \d+,\d km/);
   await expect(exits).toContainText(/zurück zum Start\s*\d/, { timeout: 15_000 });
   await expect(exits).toContainText(/Bahnhof \S+.*\d/);
+  // the start and the chosen place stay on the part of the map that is not covered
+  const covering = page.viewportSize()!.width < 760 ? page.locator('.sheet') : page.locator('.strip');
+  await expect.poll(async () => {
+    const top = (await covering.boundingBox())!.y;
+    return Promise.all([point(page, 1), page.locator('.route-marked')].map(async (dot) => { const box = (await dot.boundingBox())!; return box.y + box.height < top; }));
+  }).toEqual([true, true]);
+  await exits.getByRole('button', { name: 'Abkürzen schließen' }).click();
+  await expect(exits).toBeEmpty();
+  await expect(page.locator('.route-marked')).toHaveCount(0);
+});
+
+test('a panel opens with its heading focused, not with a ring around the close button', async ({ page, open }) => {
+  await open({ view: VIEW });
+  await plan(page, RAILWAY, REDDEBER);
+  await page.getByRole('button', { name: 'Herunterladen' }).click();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Herunterladen' })).toBeFocused();
 });
 
 test('search looks at the visible map first and sets the hit as a point', async ({ page, open }) => {
