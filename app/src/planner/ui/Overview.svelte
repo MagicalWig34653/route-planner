@@ -1,0 +1,35 @@
+<script lang="ts">
+  // The figures of the route: bike, distance, climbing, time and surface.
+  import type { Snippet } from 'svelte';
+  import Segmented from '../../ui/Segmented.svelte';
+  import type { Planner } from '../planner.svelte';
+  import { BIKES, duration, length, metres } from '../words';
+  import SurfaceBar from './SurfaceBar.svelte';
+
+  let { planner, children }: { planner: Planner; children?: Snippet } = $props();
+  const count = $derived(planner.plan.points.length);
+</script>
+
+<Segmented label="Rad" options={BIKES} value={planner.plan.bike} onchange={(bike) => planner.setBike(bike)} />
+{#if count < 2}
+  <p class="hint">{count ? 'Tippe auf die Karte, wo es hingehen soll.' : 'Tippe auf die Karte, um deinen Start zu setzen.'}</p>
+{:else}
+  <div class="figures" role="group" aria-label="Deine Strecke">
+    <strong>{length(planner.route.length)}</strong>
+    <p>
+      {#if !planner.route.complete}{planner.troubles.size ? 'noch nicht vollständig' : 'wird berechnet …'}
+      {:else if planner.profile}{metres(planner.profile.metres)} bergauf<br />etwa {duration(planner.minutes!)}
+      {:else}Höhen fehlen{/if}
+    </p>
+  </div>
+  <SurfaceBar shares={planner.shares} />
+  {@render children?.()}
+{/if}
+
+<style>
+  .hint { padding: 0.3rem 0.1rem; font-size: 1.05rem; font-weight: 600; }
+  .figures { display: flex; align-items: center; gap: 1rem; min-height: 2.7rem; }
+  strong { font-size: 2.6rem; line-height: 1; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; }
+  p { color: var(--ink-soft); font-size: 0.92rem; }
+  .hint { color: var(--ink); }
+</style>

@@ -89,6 +89,3 @@ export function ascent(samples: Coordinate[], ground: (number | null)[]): { metr
   const heights = smooth(filled, 2);
   return { metres: climb(heights, THRESHOLD_M), heights };
 }
-
-/** Height stored in the colours of a terrain picture. */
-export const terrariumHeight = (red: number, green: number, blue: number) => red * 256 + green + blue / 256 - 32768;

@@ -1,6 +1,8 @@
 // Terrain heights: map tiles, contour lines and heights along a route.
 import contour from 'maplibre-contour';
 import { PMTiles } from 'pmtiles';
+import { ascent, resample, STEP_M } from '../planner/heights';
+import type { Coordinate } from '../planner/types';
 import { serve } from './rpc';
 
 export const TERRAIN_ZOOM = 11;
@@ -12,7 +14,41 @@ async function tile(z: number, x: number, y: number): Promise<ArrayBuffer | null
 
 let contours: InstanceType<typeof contour.LocalDemManager>;
 
+type Dem = Awaited<ReturnType<typeof contours.fetchAndParseTile>>;
+
+/** Reads heights between the four closest points of the terrain grid. */
+async function groundHeights(places: Coordinate[]): Promise<(number | null)[]> {
+  const count = 2 ** TERRAIN_ZOOM, tiles = new Map<string, Promise<Dem | null>>();
+  const tileAt = (x: number, y: number) => {
+    const key = `${x}/${y}`;
+    if (!tiles.has(key)) tiles.set(key, contours.fetchAndParseTile(TERRAIN_ZOOM, x, y, new AbortController()).catch(() => null));
+    return tiles.get(key)!;
+  };
+  const SIZE = 512;
+  const pixels = places.map(([lon, lat]) => [
+    ((lon + 180) / 360) * count * SIZE - 0.5,
+    ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * count * SIZE - 0.5,
+  ]);
+  for (const [x, y] of pixels) for (const dx of [0, 1]) for (const dy of [0, 1]) void tileAt(Math.floor((Math.floor(x) + dx) / SIZE), Math.floor((Math.floor(y) + dy) / SIZE));
+  const loaded = new Map(await Promise.all([...tiles].map(async ([key, tile]) => [key, await tile] as const)));
+  return pixels.map(([x, y]) => {
+    const left = Math.floor(x), top = Math.floor(y), fx = x - left, fy = y - top;
+    let height = 0;
+    for (const dx of [0, 1]) for (const dy of [0, 1]) {
+      const px = left + dx, py = top + dy, tile = loaded.get(`${Math.floor(px / SIZE)}/${Math.floor(py / SIZE)}`);
+      if (!tile) return null;
+      height += tile.data[(py % SIZE) * SIZE + (px % SIZE)] * (dx ? fx : 1 - fx) * (dy ? fy : 1 - fy);
+    }
+    return height;
+  });
+}
+
 const actions = {
+  /** Metres of climbing and a height every 20 m, starting at the start. */
+  async profile(line: Coordinate[]) {
+    const samples = resample(line), found = ascent(samples, await groundHeights(samples));
+    return found && { metres: found.metres, heights: Float32Array.from(found.heights), step: STEP_M };
+  },
   open(url: string) {
     archive = new PMTiles(url);
     contours = new contour.LocalDemManager({

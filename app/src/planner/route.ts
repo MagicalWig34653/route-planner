@@ -54,7 +54,7 @@ export function surfaceShares(route: Route): Record<Surface, number> {
   return shares;
 }
 
-/** Big roads as metres along the route. Short interruptions, like a junction, do not count. */
+/** Big roads as metres along the route. Only crossing one does not count, nor does a short interruption. */
 export function bigRoads(route: Route): { from: number; to: number }[] {
   const found: { from: number; to: number }[] = [];
   for (const { bigRoad, from, to } of stretches(route)) {
@@ -63,8 +63,9 @@ export function bigRoads(route: Route): { from: number; to: number }[] {
     if (previous && from - previous.to < 100) previous.to = to;
     else found.push({ from, to });
   }
-  return found;
+  return found.filter(({ from, to }) => to - from >= CROSSING_M);
 }
+const CROSSING_M = 50;
 
 /** Index of the last coordinate at or before this many metres. */
 export function indexAt(route: Route, metres: number): number {

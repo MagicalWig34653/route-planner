@@ -42,33 +42,33 @@ test("folding drops accents and punctuation but keeps lines", () => {
 
 test("finds with and without umlauts, once per place", () => {
   for (const query of ["münch", "munchen", "Muenchen"]) {
-    const found = names(search(places, region, query, [11, 48]));
+    const found = names(search(places, [region], query, [11, 48]));
     assert.equal(found[0], "München");
     assert.equal(found.filter((name) => name.startsWith("Mün") || name === "Munich").length, 1);
   }
 });
 
 test("same name: the one near the visible map comes first", () => {
-  assert.equal(search(places, region, "Neustadt", [11, 50])[0].lon, 11);
-  assert.equal(search(places, region, "Neustadt", [8, 49])[0].lon, 8.1);
+  assert.equal(search(places, [region], "Neustadt", [11, 50])[0].lon, 11);
+  assert.equal(search(places, [region], "Neustadt", [8, 49])[0].lon, 8.1);
 });
 
 test("street with place", () => {
-  const hits = search(places, region, "Hauptstr Muenchen", [8, 49]);
+  const hits = search(places, [region], "Hauptstr Muenchen", [8, 49]);
   assert.deepEqual(hits.map((hit) => [hit.name, hit.near]), [["Hauptstraße", "München"]]);
 });
 
 test("matches at the start of any word, also after punctuation", () => {
-  assert.deepEqual(names(search(places, region, "17 juni", [11, 48])), ["Straße des 17. Juni"]);
-  assert.deepEqual(search(places, region, "xyz", [11, 48]), []);
-  assert.deepEqual(search(places, region, "  ", [11, 48]), []);
+  assert.deepEqual(names(search(places, [region], "17 juni", [11, 48])), ["Straße des 17. Juni"]);
+  assert.deepEqual(search(places, [region], "xyz", [11, 48]), []);
+  assert.deepEqual(search(places, [region], "  ", [11, 48]), []);
 });
 
 test("ue finds ü even when some street is spelled with ue", () => {
-  assert.equal(search(places, region, "Muenchen", [11, 48])[0].name, "München");
+  assert.equal(search(places, [region], "Muenchen", [11, 48])[0].name, "München");
 });
 
 test("street in a suburb is found with the name of its town", () => {
-  const [hit] = search(places, region, "Leopoldstr München", [8, 49]);
+  const [hit] = search(places, [region], "Leopoldstr München", [8, 49]);
   assert.deepEqual([hit.name, hit.near, hit.town], ["Leopoldstraße", "Schwabing", "München"]);
 });

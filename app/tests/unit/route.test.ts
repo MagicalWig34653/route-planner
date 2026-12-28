@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { ascent, climb, combine, distance, resample, smooth, terrariumHeight } from '../../src/planner/heights';
+import { ascent, climb, combine, distance, resample, smooth } from '../../src/planner/heights';
 import { bigRoads, joinRoute, minutes, nearestSpot, placeAt, surfaceShares } from '../../src/planner/route';
 import type { Coordinate, Line, Plan } from '../../src/planner/types';
 
@@ -21,8 +21,6 @@ describe('climbing', () => {
     expect(smooth([5, 5, 5, 5], 2)).toEqual([5, 5, 5, 5]);
     expect(smooth([0, 3, 6], 1)).toEqual([1.5, 3, 4.5]);
   });
-
-  test('reads terrain pictures', () => expect(terrariumHeight(129, 44, 128)).toBe(300.5));
 
   const known = JSON.parse(readFileSync(new URL('fixtures/known-climbs.json', import.meta.url), 'utf8')) as { name: string; published: number; ascent: number; coordinates: Coordinate[]; ground: number[] }[];
   test.each(known)('$name: published $published m', ({ published, ascent: reference, coordinates, ground }) => {
