@@ -4,3 +4,7 @@ node_modules/
 __pycache__/
 /bench/public/pkg/
 .DS_Store
+app/dist/
+app/test-results/
+app/playwright-report/
+app/src/workers/router/pkg/

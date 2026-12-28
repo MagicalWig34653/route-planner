@@ -1,0 +1,33 @@
+{
+  "name": "route-planner-app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:router": "../crates/router-wasm/build.sh",
+    "dev": "vite",
+    "build": "vite build",
+    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "serve": "node tests/server/main.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@sveltejs/ts-content-mapper": "^0.2.2",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "@types/node": "^26.6.12",
+    "binaryen": "^134.0.0",
+    "fake-indexeddb": "^6.2.9",
+    "linkedom": "^0.18.15",
+    "svelte": "^5.63.0",
+    "svelte-check": "^4.8.2",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "maplibre-contour": "^0.2.0",
+    "maplibre-gl": "^6.23.1",
+    "pmtiles": "^4.5.0"
+  }
+}

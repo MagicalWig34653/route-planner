@@ -1,0 +1,41 @@
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+  import type { HTMLButtonAttributes } from 'svelte/elements';
+  import Icon, { type IconName } from './Icon.svelte';
+
+  interface Props extends HTMLButtonAttributes {
+    /** main: the one most likely action of a view. floating: round button on the map. */
+    look?: 'main' | 'quiet' | 'plain' | 'floating';
+    icon?: IconName;
+    /** Name for screen readers and tooltip, needed when there is no text. */
+    label?: string;
+    children?: Snippet;
+  }
+  let { look = 'quiet', icon, label, children, ...rest }: Props = $props();
+</script>
+
+<button type="button" class={[look, { round: !children }]} aria-label={label} title={label} {...rest}>
+  {#if icon}<Icon name={icon} />{/if}
+  {@render children?.()}
+</button>
+
+<style>
+  button {
+    min-height: var(--tap); padding: 0.35rem 1rem; border: 0; border-radius: var(--radius-pill);
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+    font-weight: 700; line-height: 1.2; color: var(--ink); background: var(--fill); cursor: pointer; transition: background-color 0.12s;
+  }
+  button:active, button[aria-pressed='true'] { background: var(--fill-pressed); }
+  .round { width: var(--tap); padding: 0; flex: none; }
+  .main { background: var(--action); color: var(--on-action); }
+  .main:active { background: var(--action-pressed); }
+  .plain { background: none; }
+  .floating { background: var(--surface); box-shadow: var(--shadow); }
+  button[aria-pressed='true'].floating { background: var(--selected); color: var(--on-selected); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  @media (hover: hover) {
+    button:not(:disabled):hover { background: var(--fill-pressed); }
+    .main:not(:disabled):hover { background: var(--action-pressed); }
+    button[aria-pressed='true'].floating:hover { background: var(--selected); }
+  }
+</style>
