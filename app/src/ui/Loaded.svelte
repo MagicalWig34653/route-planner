@@ -1,6 +1,7 @@
 <script lang="ts" generics="Data">
   // Shows what comes from the service: its shape while it loads, what to do when it fails, then the content.
   import { onMount, type Snippet } from 'svelte';
+  import { ApiError } from '../account/api';
   import Button from './Button.svelte';
   import Note from './Note.svelte';
 
@@ -9,7 +10,7 @@
   let { load, every, children }: Props = $props();
   let data = $state.raw<Data>();
   let phase = $state<'loading' | 'loaded' | 'failed'>('loading');
-  let problem = $state('');
+  let problem = $state<Error>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let gone = false;
 
@@ -20,7 +21,7 @@
       data = await load();
       phase = 'loaded';
     } catch (error) {
-      problem = (error as Error).message;
+      problem = error as Error;
       phase = 'failed';
     }
     const wait = !gone && data !== undefined && every?.(data);
@@ -36,8 +37,9 @@
 </script>
 
 {#if phase === 'failed'}
-  <Note alert>{problem}</Note>
-  <Button onclick={reload}>Erneut versuchen</Button>
+  <Note alert>{problem?.message}</Note>
+  <!-- What is gone does not come back. -->
+  {#if !(problem instanceof ApiError && problem.status === 404)}<Button onclick={reload}>Erneut versuchen</Button>{/if}
 {/if}
 {#if data !== undefined}
   {@render children(data, reload)}

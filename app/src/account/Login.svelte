@@ -89,7 +89,7 @@
           </div>
           {#if server.password_allowed}
             <p class="or soft">oder mit Passwort</p>
-            <Form {task} submit={enterPassword} action="Weiter">
+            <Form {task} submit={enterPassword} action="Weiter" look="quiet">
               <Field label="E-Mail" type="email" autocomplete="username" bind:value={email} />
               <Field label="Passwort" type="password" autocomplete="current-password" bind:value={password} />
             </Form>

@@ -45,7 +45,7 @@
     try {
       link = await api<Link>('POST', '/api/links/check', { token });
     } catch (error) {
-      if (error instanceof ApiError && error.status === 404) throw new ApiError('Dieser Link gilt nicht mehr. Bitte die Person, von der du ihn hast, um einen neuen.', 'not_found');
+      if (error instanceof ApiError && error.status === 404) throw new ApiError('Dieser Link gilt nicht mehr. Bitte die Person, von der du ihn hast, um einen neuen.', 'not_found', 404);
       throw error;
     }
     email = link.email ?? '';

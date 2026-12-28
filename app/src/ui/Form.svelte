@@ -6,14 +6,14 @@
   import type { IconName } from './Icon.svelte';
   import Note from './Note.svelte';
 
-  interface Props { task: Task; submit: () => Promise<unknown>; action: string; icon?: IconName; disabled?: boolean; children?: Snippet; after?: Snippet }
-  let { task, submit, action, icon, disabled = false, children, after }: Props = $props();
+  interface Props { task: Task; submit: () => Promise<unknown>; action: string; icon?: IconName; /** main, unless the page has a more likely action. */ look?: 'main' | 'quiet'; children?: Snippet; after?: Snippet }
+  let { task, submit, action, icon, look = 'main', children, after }: Props = $props();
 </script>
 
 <form novalidate onsubmit={(event) => { event.preventDefault(); task.run(submit); }}>
   {#if task.message}<Note alert>{task.message}</Note>{/if}
   {@render children?.()}
-  <Button look="main" type="submit" {icon} disabled={disabled || task.busy} aria-busy={task.busy}>{action}</Button>
+  <Button {look} type="submit" {icon} disabled={task.busy} aria-busy={task.busy}>{action}</Button>
   {@render after?.()}
 </form>
 

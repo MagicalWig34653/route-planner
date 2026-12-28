@@ -67,7 +67,7 @@ jobs:
     if: needs.scope.outputs.scope == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    services:
+    services: &services
       mariadb:
         image: mariadb:lts
         env:
@@ -99,6 +99,7 @@ jobs:
     if: needs.scope.outputs.scope == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services: *services
     defaults:
       run:
         working-directory: app
@@ -124,6 +125,7 @@ jobs:
       - run: npm run check && npm test && npm run build
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:e2e
+      - run: cargo build --locked -p route-planner && npm run test:service
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:

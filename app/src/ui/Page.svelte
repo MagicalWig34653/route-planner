@@ -21,7 +21,7 @@
 </script>
 
 <div class="page">
-  <div class="inner">
+  <div class={['inner', { notice: session.me?.moved_to }]}>
     <nav aria-label="Zurück"><Button look="plain" icon="back" onclick={() => navigate(back.path)}>{back.text}</Button></nav>
     <header>
       <h1 bind:this={heading} tabindex="-1">{title}</h1>
@@ -45,6 +45,8 @@
 <style>
   .page { position: fixed; inset: 0; z-index: 10; overflow: auto; overscroll-behavior: contain; background: var(--surface); }
   .inner { max-width: 34rem; margin: 0 auto; padding: calc(0.6rem + env(safe-area-inset-top)) 1.1rem calc(2.5rem + env(safe-area-inset-bottom)); display: grid; gap: 1.1rem; }
+  /* Room for the notice about the new address (Moved.svelte). */
+  .notice { padding-bottom: 14rem; }
   nav { margin-left: -1rem; }
   header { display: grid; gap: 0.35rem; }
   h1 { font-size: 1.7rem; outline: none; overflow-wrap: anywhere; }
