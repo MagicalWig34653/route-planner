@@ -4,6 +4,17 @@ Neueste oben. Jede Zeile: was gilt, warum, wann.
 
 | Datum | Entscheidung | Grund |
 |---|---|---|
+| 28.12.2026 | Fertiges bleibt fertig: Jeder Abschnitt hat eine Kennung, und zu einer Kennung gehört immer dieselbe Linie. Ein neuer, verschobener oder gelöschter Punkt gibt nur den direkt angrenzenden Abschnitten eine neue | Nichts, was schon passt, darf sich von selbst ändern. Rückgängig kommt so ohne neues Rechnen aus |
+| 28.12.2026 | Radwechsel und „Große Straßen meiden“ rechnen alle Abschnitte neu, die nicht festgehalten sind. Das ist ein einziger Schritt für Rückgängig | Beides ist eine bewusste Ansage für die ganze Strecke. Wer etwas behalten will, hält es fest |
+| 28.12.2026 | Ein festgehaltener Abschnitt hält auch seine beiden Punkte fest. Verschieben oder Löschen erklärt das, statt es stillschweigend zu tun | Sonst müsste sich die Linie doch ändern |
+| 28.12.2026 | Umdrehen nimmt dieselbe Linie rückwärts. Nur wo eine Einbahnstraße es verbietet, wird neu gerechnet | Der Rückweg soll derselbe Weg sein, aber niemanden gegen die Fahrtrichtung schicken |
+| 28.12.2026 | Eine geöffnete GPX-Datei kommt unverändert, Zeichen für Zeichen, wieder heraus, solange nichts geändert wurde. Lücken schließt eine gerade Linie, und die App sagt es | Eigene Strecken gehören dem Nutzer. Auch Zusätze anderer Programme bleiben so erhalten |
+| 28.12.2026 | Große Straßen sind Bundesstraßen und gleichrangige Straßen (trunk, primary) ohne eigenen Radweg. Stücke unter 50 m, etwa Querungen, zählen nicht. Gemieden werden sie immer, abschaltbar, aber eine Bundesstraße ist fürs Rennrad besser als ein Wanderweg | An Pässen führte das Meiden sonst über Wanderwege. An 80 Strecken liegt der Anteil großer Straßen beim Rennrad bei 0,6 %, ohne Meiden bei 16,7 % |
+| 28.12.2026 | Die Suche zeigt zuerst Treffer im Kartenausschnitt, darunter „Weiter weg“ | Wer eine Gegend ansieht, meint meist diese |
+| 28.12.2026 | „Vorlesefunktion“ heißt: Die Seite lässt sich mit VoiceOver und Tastatur ganz bedienen. Eine eigene Vorlesestimme gibt es nicht | Handys bringen das Vorlesen mit, eine zweite Stimme würde stören |
+| 28.12.2026 | Höhen-, Such- und Streckenrechner laufen je in einem eigenen Hintergrundprozess. Die Karte lädt erst, wenn sie gezeigt wird, nicht unter einer Kontoseite | Die Karte bleibt beim Rechnen bedienbar, und Kontoseiten öffnen auch auf schwachen Geräten schnell |
+| 28.12.2026 | Die App läuft nicht offline (kein Service Worker). Die geplante Strecke bleibt im Browser gespeichert | Ohne Kartendaten wäre die App unterwegs nutzlos, und die Karte der EU passt nicht auf ein Handy |
+| 28.12.2026 | Satellitenbilder kommen von EOX und laden erst nach einem Hinweis | Es ist der einzige Abruf bei einem fremden Anbieter, der dabei die Adresse des Geräts und die Gegend sieht |
 | 28.12.2026 | Bis der Name feststeht, baut der Server das Image selbst aus dem Quelltext. Deshalb gibt es zuerst nur Docker Compose, noch kein Swarm | Es darf kein Image unter einem vorläufigen Namen erscheinen, und Swarm braucht eines aus einer Registry |
 | 28.12.2026 | Vor jeder Umstellung prüft die neue Fassung selbst, ob sie mit den Einstellungen und dem Datenschlüssel startet | Bei einem Fehler läuft die alte Fassung weiter |
 | 28.12.2026 | Eine S3-Verbindung für Karten und Bilder, Adresse, Region, Bucket und Schlüssel sind reine Einstellungen. Der Server probiert sie aus, bevor er sie behält | Jeder S3-Anbieter passt, und ein Tippfehler fällt sofort auf statt erst bei der ersten Karte |
