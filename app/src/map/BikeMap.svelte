@@ -70,6 +70,7 @@
   .map :global(.maplibregl-ctrl-attrib) { background: color-mix(in srgb, var(--surface) 85%, transparent); color: var(--ink); font: min(0.72rem, 15px) var(--font); }
   .map :global(.maplibregl-ctrl-attrib a) { color: var(--ink); }
   .map :global(.maplibregl-ctrl-attrib.maplibregl-compact) { background-color: var(--surface); }
+  .map :global(.maplibregl-ctrl-attrib-button::after) { content: ''; position: absolute; inset: -10px; } /* large enough for a thumb */
   @media (prefers-color-scheme: dark) {
     .map :global(.maplibregl-ctrl-attrib-button) { filter: invert(1); }
   }

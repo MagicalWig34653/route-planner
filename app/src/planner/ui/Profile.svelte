@@ -21,7 +21,11 @@
   const y = (height: number) => HEIGHT - 6 - ((height - scale.bottom) / scale.span) * (HEIGHT - 12);
   const line = $derived(Array.from({ length: COLUMNS + 1 }, (_, i) => `${((i / COLUMNS) * WIDTH).toFixed(1)},${y(heightAt((i / COLUMNS) * total)).toFixed(1)}`).join(' '));
   const marked = $derived(planner.marked);
-  const surface = $derived(marked === null ? null : SURFACES.find((s) => s.surface === stretches(profile.route).find((part) => marked <= part.to)?.surface)?.text);
+  const surface = $derived.by(() => {
+    if (marked === null) return null;
+    const { surface, text } = SURFACES.find((s) => s.surface === stretches(profile.route).find((part) => marked <= part.to)?.surface) ?? { surface: 'unknown', text: 'unbekannt' };
+    return surface === 'unknown' ? `Belag ${text}` : text;
+  });
 
   function point(event: PointerEvent) {
     const { left, width } = box.getBoundingClientRect();

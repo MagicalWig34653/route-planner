@@ -22,6 +22,8 @@
       {:else}<Button onclick={() => planner.straighten(trouble.leg, true)}>Gerade Linie ziehen</Button>{/if}</div>
   {:else if message}
     <div class="notice"><p>{message}</p><Button look="plain" icon="close" label="Hinweis schließen" onclick={() => (message = null)} /></div>
+  {:else if planner.drawing}
+    <div class="notice"><p>Du zeichnest von Hand: gerade Linien von Punkt zu Punkt.</p><Button onclick={() => (planner.drawing = false)}>Fertig</Button></div>
   {/if}
 </div>
 
