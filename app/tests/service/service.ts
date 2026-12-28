@@ -1,0 +1,176 @@
+// Every test gets the real service with its own database, and people with their own browser and passkeys.
+import { execFileSync, spawn } from 'node:child_process';
+import { createHmac, randomBytes } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { createServer, type AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { test as base, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { createBucket } from './s3';
+import { openMailbox } from './mailbox';
+import { createPool } from 'mysql2/promise';
+
+export { expect };
+
+const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+const PROGRAM = process.env.SERVICE_PROGRAM ?? here('../../../target/debug/route-planner');
+const DATABASE = process.env.TEST_DATABASE_URL ?? 'mysql://root:test@127.0.0.1:33317';
+
+const freePort = () => new Promise<number>((resolve) => {
+  const server = createServer().listen(0, '127.0.0.1', () => {
+    const { port } = server.address() as AddressInfo;
+    server.close(() => resolve(port));
+  });
+});
+
+async function startService() {
+  const name = `rp_ui_${randomBytes(6).toString('hex')}`;
+  const root = createPool(DATABASE);
+  await root.query(`CREATE DATABASE ${name}`);
+  const port = await freePort(), url = `http://localhost:${port}`;
+  const cache = mkdtempSync(join(tmpdir(), 'route-planner-'));
+  const env = {
+    PATH: process.env.PATH, RUST_LOG: 'warn', DATABASE_URL: `${DATABASE}/${name}`,
+    ROUTE_PLANNER_LISTEN: `127.0.0.1:${port}`, ROUTE_PLANNER_PUBLIC_URL: url, ROUTE_PLANNER_DATA_KEY: 'ab'.repeat(32),
+    ROUTE_PLANNER_APP_DIR: here('../../dist'), ROUTE_PLANNER_DATA_DIR: here('../data'), ROUTE_PLANNER_CACHE_DIR: cache,
+    ROUTE_PLANNER_COUNTRIES: here('../../../crates/server/tests/fixtures/countries.mmdb'),
+  };
+  const child = spawn(PROGRAM, [], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let log = '';
+  child.stdout.on('data', (d) => (log += d));
+  child.stderr.on('data', (d) => (log += d));
+  for (let i = 0; !(await fetch(`${url}/ready`).catch(() => null))?.ok; i++) {
+    if (i > 200 || child.exitCode !== null) throw new Error(`the service did not start:\n${log}`);
+    await new Promise((next) => setTimeout(next, 50));
+  }
+  const db = createPool(`${DATABASE}/${name}`);
+  return {
+    url, port, db,
+    log: () => log,
+    /** Address of the first admin's page, as the command on the server prints it. */
+    adminLink: () => execFileSync(PROGRAM, ['admin-link'], { env, encoding: 'utf8' }).match(/http\S+#\S+/)![0],
+    async stop() {
+      child.kill('SIGKILL');
+      await db.end();
+      await root.query(`DROP DATABASE ${name}`);
+      await root.end();
+      rmSync(cache, { recursive: true, force: true });
+    },
+  };
+}
+
+/** A browser of its own with a device that holds passkeys and always agrees. */
+async function newPerson(browser: Browser, options: object) {
+  const context: BrowserContext = await browser.newContext(options);
+  const page = await context.newPage();
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(error.message));
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  const add = async () => (await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+  })).authenticatorId;
+  let authenticatorId = await add();
+  return {
+    page, context, problems,
+    /** Another device: the passkeys made so far are not on it. */
+    async changeDevice() {
+      await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId });
+      authenticatorId = await add();
+    },
+    /** Somebody who turns the question of the device down. */
+    refuse: (refuses: boolean) => cdp.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified: !refuses }),
+  };
+}
+
+export type Person = Awaited<ReturnType<typeof newPerson>>;
+export type Service = Awaited<ReturnType<typeof startService>>;
+
+interface Fixtures {
+  service: Service;
+  mailbox: Awaited<ReturnType<typeof openMailbox>>;
+  person: (options?: object) => Promise<Person>;
+  /** Mara, the first admin, signed in and on the map. */
+  mara: Person;
+  bucket: string;
+}
+
+export const test = base.extend<Fixtures>({
+  service: async ({}, use, info) => {
+    const service = await startService();
+    await use(service);
+    if (info.status !== info.expectedStatus) console.log(service.log());
+    await service.stop();
+  },
+  mailbox: async ({}, use) => {
+    const mailbox = await openMailbox();
+    await use(mailbox);
+    mailbox.close();
+  },
+  person: async ({ browser, contextOptions, viewport, isMobile, hasTouch, userAgent, deviceScaleFactor, colorScheme }, use) => {
+    const people: Person[] = [];
+    await use(async (options = {}) => {
+      const person = await newPerson(browser, { ...contextOptions, viewport, isMobile, hasTouch, userAgent, deviceScaleFactor, colorScheme, locale: 'de-DE', timezoneId: 'Europe/Berlin', serviceWorkers: 'block', ...options });
+      people.push(person);
+      return person;
+    });
+    for (const person of people) {
+      expect(person.problems).toEqual([]);
+      await person.context.close();
+    }
+  },
+  mara: async ({ service, person }, use) => {
+    const mara = await person();
+    await joinWithPasskey(mara.page, service.adminLink(), 'Mara', 'mara@example.org');
+    await mara.page.getByRole('button', { name: 'Später' }).click();
+    await expect(mara.page.getByRole('button', { name: 'Konto', exact: true })).toBeVisible();
+    await use(mara);
+  },
+  bucket: async ({}, use) => {
+    const name = `rp-ui-${randomBytes(6).toString('hex')}`;
+    await createBucket(name);
+    await use(name);
+  },
+});
+
+/** Fills in the page behind a link and creates a passkey. */
+export async function joinWithPasskey(page: Page, link: string, name: string, email: string) {
+  await page.goto(link);
+  await page.getByLabel('Name').fill(name);
+  const address = page.getByLabel('E-Mail');
+  if (await address.isEditable()) await address.fill(email);
+  await page.getByRole('button', { name: /^(Passkey|Konto) anlegen$/ }).click();
+}
+
+/** Somebody Mara invited, signed in and on the map. */
+export async function invite(mara: Person, guest: Person, name: string, email: string) {
+  const { link } = await call(mara.page, 'POST', '/api/admin/invitations', {});
+  await joinWithPasskey(guest.page, link, name, email);
+  await guest.page.getByRole('button', { name: 'Ich habe sie gesichert' }).click();
+  await expect(guest.page.getByRole('button', { name: 'Konto', exact: true })).toBeVisible();
+}
+
+/** A request as the signed-in person, for what a test only needs as a starting point. */
+export async function call(page: Page, method: string, path: string, body?: unknown) {
+  return page.evaluate(async ([method, path, body]) => {
+    const answer = await fetch(path as string, { method: method as string, headers: body === undefined ? {} : { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const json = await answer.json();
+    if (!answer.ok) throw new Error(`${method} ${path}: ${JSON.stringify(json)}`);
+    return json;
+  }, [method, path, body] as const);
+}
+
+export const useMailbox = (mara: Person, port: number) =>
+  call(mara.page, 'PUT', '/api/admin/mail', { host: '127.0.0.1', port, security: 'none', from: 'planer@example.org' });
+
+/** What an authenticator app shows, `later` half minutes from now. */
+export function appCode(secret: string, later = 0) {
+  let bits = '';
+  for (const letter of secret.replaceAll(' ', '')) bits += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(letter).toString(2).padStart(5, '0');
+  const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)));
+  const step = Buffer.alloc(8);
+  step.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + later));
+  const h = createHmac('sha1', key).update(step).digest();
+  return String((h.readUInt32BE(h[19] & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+}

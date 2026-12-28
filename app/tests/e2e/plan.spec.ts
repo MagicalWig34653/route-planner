@@ -218,7 +218,7 @@ test('the downloaded file is valid GPX', async ({ page, open }) => {
   await page.getByRole('button', { name: 'Herunterladen' }).click();
   await page.getByLabel('Name').fill('Harz & Heide');
   const { name, text } = await download(page);
-  expect(name).toBe('Harz & Heide.gpx');
+  expect(name).toMatch(/^Harz[ _]&[ _]Heide\.gpx$/); // WebKit on Linux replaces spaces
   expect(text).toContain('<name>Harz &amp; Heide</name>');
   const whole = track(text);
   expect(whole.length).toBeGreaterThan(20);
@@ -233,7 +233,7 @@ test('an opened file comes out unchanged, also after closing the page', async ({
   await openFile(page);
   await expect(page.getByText('Die Strecke bleibt genau so, wie sie ist.')).toBeVisible();
   await finished(page);
-  expect(await download(page)).toEqual({ name: 'Alte Runde.gpx', text: FILE });
+  expect(await download(page)).toEqual({ name: expect.stringMatching(/^Alte[ _]Runde\.gpx$/), text: FILE });
   await page.waitForTimeout(500);
   await page.reload();
   await mapReady(page);

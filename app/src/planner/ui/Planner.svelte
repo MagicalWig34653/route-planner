@@ -1,10 +1,11 @@
 <script lang="ts">
   // Puts the planner on the screen: a panel at the bottom on phones, beside the map on wider screens.
   import type { Map as MapLibre } from 'maplibre-gl';
-  import { onMount, untrack } from 'svelte';
+  import { onMount, untrack, type Snippet } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import type { Manifest } from '../../data/manifest';
   import Button from '../../ui/Button.svelte';
+  import { location, viewFor } from '../../ui/views.svelte';
   import type { Bounds, Hit } from '../../workers/search.worker';
   import { Planner } from '../planner.svelte';
   import { indexAt } from '../route';
@@ -20,7 +21,7 @@
   import SearchBox from './SearchBox.svelte';
   import SelectionCard from './SelectionCard.svelte';
 
-  let { map, manifest, onmaps }: { map: MapLibre; manifest: Manifest; onmaps: () => void } = $props();
+  let { map, manifest, onmaps, children }: { map: MapLibre; manifest: Manifest; onmaps: () => void; /** more buttons on the map */ children: Snippet } = $props();
   const planner = untrack(() => new Planner(manifest));
   const wide = new MediaQuery('min-width: 760px');
   let covered = $state(0), high = $state(false), downloading = $state(false), message = $state<string | null>(null);
@@ -73,7 +74,8 @@
   }
 
   function keys(event: KeyboardEvent) {
-    if ((event.target as HTMLElement).closest?.('input, dialog')) return;
+    // not while another page lies on top
+    if (viewFor(location.path) || (event.target as HTMLElement).closest?.('input, dialog')) return;
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
       event.preventDefault();
       if (event.shiftKey) planner.redo();
@@ -108,6 +110,7 @@
   <Button look="floating" icon="redo" label="Wiederholen" disabled={!planner.canRedo} onclick={() => planner.redo()} />
   <Button look="floating" icon="pencil" label="Von Hand zeichnen" aria-pressed={planner.drawing} onclick={() => (planner.drawing = !planner.drawing)} />
   <Button look="floating" icon="locate" label="Mein Standort" disabled={locating} onclick={locate} />
+  {@render children()}
 {/snippet}
 
 {#if wide.current}
@@ -149,7 +152,7 @@
   .top { position: absolute; z-index: 2; top: calc(0.8rem + env(safe-area-inset-top)); left: 0.8rem; right: 0.8rem; display: flex; gap: 0.6rem; align-items: start; pointer-events: none; }
   .top > :global(*) { pointer-events: auto; }
   .column { display: grid; gap: 0.55rem; }
-  @media (max-height: 700px) { .column { grid-auto-flow: column; grid-template-rows: repeat(3, auto); direction: rtl; } }
+  @media (max-height: 760px) { .column { grid-auto-flow: column; grid-template-rows: repeat(3, auto); direction: rtl; } }
   .column, .tools { pointer-events: none; }
   .column > :global(*), .tools > :global(*) { pointer-events: auto; }
   .over { position: absolute; left: 0; right: 0; pointer-events: none; }
