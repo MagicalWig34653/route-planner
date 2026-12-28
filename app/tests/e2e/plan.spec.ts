@@ -182,8 +182,8 @@ test('big roads are avoided, and marked and listed when somebody allows them', a
 test('shows ways out at a place in the profile', async ({ page, open }) => {
   await open({ view: VIEW });
   await plan(page, RAILWAY, REDDEBER, SILSTEDT);
-  const profile = (await page.getByRole('figure', { name: 'Höhenprofil' }).boundingBox())!;
-  await page.mouse.click(profile.x + profile.width * 0.5, profile.y + 25);
+  const profile = page.getByRole('figure', { name: 'Höhenprofil' }).getByRole('presentation'), { width } = (await profile.boundingBox())!;
+  await profile.click({ position: { x: width / 2, y: 25 } });
   const exits = page.getByRole('region', { name: 'Abkürzen' });
   await expect(exits).toContainText(/Abkürzen bei \d+,\d km/);
   await expect(exits).toContainText(/zurück zum Start\s*\d/, { timeout: 15_000 });
