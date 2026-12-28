@@ -3,20 +3,13 @@
 use crate::error::{Error, Result, invalid};
 use crate::settings;
 use crate::sites;
-<<<<<<< HEAD
 use crate::storage::is_near;
-=======
->>>>>>> origin/main
 use crate::web::App;
 use lettre::message::{Mailbox, header::ContentType};
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::transport::smtp::client::{Tls, TlsParameters};
 use lettre::{Address, AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
 use serde::{Deserialize, Serialize};
-<<<<<<< HEAD
-=======
-use std::net::IpAddr;
->>>>>>> origin/main
 use std::time::Duration;
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq)]
@@ -61,18 +54,6 @@ pub fn masked(address: &str) -> String {
     format!("{first}…@{domain}")
 }
 
-<<<<<<< HEAD
-=======
-/// Hosts in the same machine or network, where a missing encryption is nobody else's business.
-fn is_near(host: &str) -> bool {
-    match host.parse::<IpAddr>() {
-        Ok(IpAddr::V4(ip)) => ip.is_loopback() || ip.is_private(),
-        Ok(IpAddr::V6(ip)) => ip.is_loopback() || ip.is_unique_local(),
-        Err(_) => !host.contains('.') || sites::is_local(host),
-    }
-}
-
->>>>>>> origin/main
 pub async fn settings(app: &App) -> Result<Option<Settings>> {
     settings::get(&app.db, "mail")
         .await?
@@ -211,17 +192,4 @@ mod tests {
         }
         assert_eq!(masked("tom@example.org"), "t…@example.org");
     }
-<<<<<<< HEAD
-=======
-
-    #[test]
-    fn near_hosts() {
-        for near in ["localhost", "127.0.0.1", "10.0.0.5", "mailserver"] {
-            assert!(is_near(near), "{near}");
-        }
-        for far in ["smtp.example.org", "203.0.113.4"] {
-            assert!(!is_near(far), "{far}");
-        }
-    }
->>>>>>> origin/main
 }

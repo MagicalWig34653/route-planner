@@ -6,11 +6,7 @@ use crate::error::{Error, Result, invalid};
 use crate::invitations::{self, Kind, New};
 use crate::sessions::{self, Confirmed, SignedIn};
 use crate::web::{App, Caller, Input};
-<<<<<<< HEAD
 use crate::{mail, moving, passkeys, settings, signin, storage_admin, traffic};
-=======
-use crate::{mail, moving, passkeys, settings, signin, traffic};
->>>>>>> origin/main
 use axum::extract::{Path, State};
 use axum::routing::{any, delete, get, patch, post};
 use axum::{Json, Router};
@@ -30,10 +26,7 @@ pub fn routes() -> Router<App> {
         .route("/mail", get(show_mail).put(save_mail).delete(remove_mail))
         .route("/mail/test", post(test_mail))
         .merge(moving::admin_routes())
-<<<<<<< HEAD
         .merge(storage_admin::routes())
-=======
->>>>>>> origin/main
         .fallback(any(|| async { Error::NotFound }))
 }
 

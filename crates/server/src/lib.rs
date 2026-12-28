@@ -4,10 +4,7 @@
 pub mod account;
 pub mod accounts;
 pub mod admin;
-<<<<<<< HEAD
 pub mod blockcache;
-=======
->>>>>>> origin/main
 pub mod brake;
 pub mod cleanup;
 pub mod config;
@@ -22,10 +19,7 @@ pub mod mapfiles;
 pub mod moving;
 pub mod passkeys;
 pub mod passwords;
-<<<<<<< HEAD
 pub mod pictures;
-=======
->>>>>>> origin/main
 pub mod proxy;
 pub mod register;
 pub mod sessions;
