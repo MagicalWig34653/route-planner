@@ -271,13 +271,14 @@ async fn send_mail_code(
     code: &str,
 ) -> Result<()> {
     let country = countries::name(&caller.country);
+    let time = clock();
     let why = match reason {
         "country" => format!(
-            "jemand möchte sich aus {country} an deinem Konto anmelden ({}). Von dort kennen wir dich noch nicht.",
+            "um {time} wollte sich jemand aus {country} an deinem Konto anmelden ({}). Von dort kennen wir dich noch nicht.",
             caller.device
         ),
         _ => format!(
-            "jemand möchte sich aus {country} an deinem Konto anmelden ({}). Vorher wurde mehrmals ein falsches Passwort oder ein falscher Code eingegeben.",
+            "um {time} wollte sich jemand aus {country} an deinem Konto anmelden ({}). Vorher wurde mehrmals ein falsches Passwort oder ein falscher Code eingegeben.",
             caller.device
         ),
     };

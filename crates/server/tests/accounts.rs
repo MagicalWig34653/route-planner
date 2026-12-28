@@ -595,6 +595,7 @@ async fn a_new_country_needs_a_code_by_mail() {
         "a way to change the password: {}",
         mail.text
     );
+    assert!(mail.text.contains(" Uhr "), "when it was: {}", mail.text);
     let wrong = if mail.code() == "123456" {
         "123457"
     } else {
