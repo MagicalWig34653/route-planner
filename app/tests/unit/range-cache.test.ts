@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { BLOCK, copyRange, missingRuns, store } from './public/range-cache.js';
+import { test } from 'vitest';
+import { BLOCK, copyRange, forgetOldest, missingRuns, store } from '../../src/workers/router/range-cache.js';
 
 test('joins neighbouring blocks and skips known ones', () => {
   const have = new Map([[2, null]]);
@@ -16,4 +16,10 @@ test('copies a range that crosses a block edge', () => {
   const have = new Map(), bytes = Uint8Array.from({ length: BLOCK + 10 }, (_, i) => i % 251);
   store(have, 0, bytes);
   assert.deepEqual(copyRange(have, BLOCK - 5, 12), bytes.slice(BLOCK - 5, BLOCK + 7));
+});
+
+test('forgets the oldest blocks when there are too many', () => {
+  const first = new Map([[1, null], [2, null]]), second = new Map([[7, null]]);
+  forgetOldest([first, second], 2);
+  assert.deepEqual([[...first.keys()], [...second.keys()]], [[2], [7]]);
 });

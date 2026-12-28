@@ -9,7 +9,7 @@ use wasm_bindgen::prelude::*;
 
 use crate::source::{RangeFetcher, RangeSource};
 use crate::corridor::{self, Reach};
-use crate::engine;
+use crate::engine::{self, Preferences};
 
 #[wasm_bindgen]
 extern "C" {
@@ -49,8 +49,9 @@ fn pairs(flat: &[f64]) -> Vec<(f64, f64)> {
 
 /// Route through `points` (lon, lat, lon, lat, ...) as a JSON string.
 #[wasm_bindgen]
-pub fn route(points: &[f64], bike: &str) -> std::result::Result<String, JsError> {
-    engine::route(source(), &pairs(points), bike, Some(Arc::new(|| js_sys::Date::now() as u64)))
+pub fn route(points: &[f64], bike: &str, avoid_big_roads: bool) -> std::result::Result<String, JsError> {
+    let wish = Preferences { bike: bike.parse().map_err(|e: String| JsError::new(&e))?, avoid_big_roads };
+    engine::route(source(), &pairs(points), wish, Some(Arc::new(|| js_sys::Date::now() as u64)))
         .map(|value| value.to_string())
         .map_err(|e| JsError::new(&e))
 }

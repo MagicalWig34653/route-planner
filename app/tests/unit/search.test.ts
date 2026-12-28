@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { fold, search, SearchFile } from "./public/search.js";
+import { test } from 'vitest';
+import { fold, search, SearchFile } from '../../src/workers/search.js';
 
 const NONE = 0xffffffff;
 

@@ -2,7 +2,9 @@
 
 pub mod corridor;
 pub mod engine;
+pub mod folder;
 pub mod source;
+pub mod ways;
 
 #[cfg(target_arch = "wasm32")]
 mod browser;
