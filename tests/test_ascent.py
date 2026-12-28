@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "tools" / "elevation"))
-from ascent import ascent_m, distance_m, resample, smooth  # noqa: E402
+from ascent import ascent_m, combine, distance_m, resample, smooth  # noqa: E402
 
 
 class AscentTest(unittest.TestCase):
@@ -28,6 +28,9 @@ class AscentTest(unittest.TestCase):
         gaps = [distance_m(a, b) for a, b in zip(points, points[1:])]
         self.assertLessEqual(max(gaps), 25.01)
         self.assertAlmostEqual(points[1][2], 10 * 25 / distance_m(line[0], line[1]), places=3)
+
+    def test_tunnel_uses_the_road_height(self):
+        self.assertEqual(combine([100, 290, 120], [102, 110, None], 15), [100, 110, 120])
 
     def test_smooth_keeps_a_constant(self):
         self.assertEqual(smooth([5, 5, 5, 5], 2), [5, 5, 5, 5])

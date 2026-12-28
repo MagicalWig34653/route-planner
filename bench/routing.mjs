@@ -25,7 +25,7 @@ for (const km of DISTANCES_KM) {
     const points = randomPair(random, REGIONS[region], km);
     let first;
     try {
-      first = await plan({ points, bike, corridorKm: Math.max(4, km * 0.15) });
+      first = await plan({ points, bike, reach: { stretch: 1.4, marginKm: 2 } });
     } catch (error) {
       if (!done && tries > 30) console.error(region, bike, km, error.message);
       continue; // random points far from any road, or in a lake

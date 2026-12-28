@@ -1,6 +1,7 @@
 // Keeps parts of large remote files in memory and joins neighbouring requests.
-export const BLOCK = 65536;
-const MAX_REQUEST_BLOCKS = 16;
+// ?block= lets the benchmark try other sizes
+export const BLOCK = Number(new URLSearchParams(globalThis.location?.search).get('block')) || 32768;
+const MAX_REQUEST_BLOCKS = 1048576 / BLOCK;
 
 /** Runs [firstBlock, count] that are needed for the byte ranges and not in `have`. */
 export function missingRuns(ranges, have) {

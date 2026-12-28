@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from ascent import ascent_m, resample, smooth
+from ascent import ascent_m, combine, resample, smooth
 
 TILES = "https://tiles.mapterhorn.com/{z}/{x}/{y}.webp"
 CACHE = Path(os.environ["ROUTE_PLANNER_DATA"]) / "terrain"
@@ -28,6 +28,7 @@ STEP_M = 20
 REFERENCE_ZOOM = 14
 ZOOMS = [10, 11, 12]
 THRESHOLDS_M = [2, 5, 10]
+JUMPS_M = [10, 15, 20, 30]
 
 
 def pixel(z, lon, lat):
@@ -79,6 +80,9 @@ def main():
         profiles = {"network": [p[2] for p in points]}
         for zoom in [*ZOOMS, REFERENCE_ZOOM]:
             profiles[f"terrain{zoom}"] = heights(points, zoom)
+        for jump in JUMPS_M:
+            if profiles["terrain11"]:
+                profiles[f"combined{jump}"] = combine(profiles["terrain11"], profiles["network"], jump)
         row = {"name": job["name"], "known_ascent_m": job.get("known_ascent_m"), "km": round(route["distance_m"] / 1000, 1),
                "router_ascent_m": route["ascent_m"]}
         for name, profile in profiles.items():

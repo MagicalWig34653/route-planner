@@ -1,7 +1,8 @@
 """Build the place search files the browser searches on its own.
 
   build_index.py places            cities, towns, villages, suburbs of all blocks -> places.idx.gz
-  build_index.py region <block>    streets, hamlets and stops of one block -> <block>.idx.gz
+  build_index.py region <block>    streets, hamlets and stops of one block -> 8-<x>-<y>.idx.gz,
+                                   one per map tile of zoom 8 (about 100 km wide)
 
 Input are the small extracts build_map.py writes to $ROUTE_PLANNER_DATA/search.
 
@@ -17,6 +18,7 @@ File layout (little endian, gzip around everything):
 
 import gzip
 import json
+import math
 import os
 import sys
 from collections import defaultdict
@@ -37,6 +39,19 @@ TAGS = {("natural", "peak"): 5, ("natural", "saddle"): 6, ("railway", "station")
         ("tourism", "hostel"): 14}
 NONE = 0xFFFFFFFF
 MAX_ENTRIES = 65535
+REGION_ZOOM = 8
+
+
+def tile_name(lon, lat):
+    n = 2**REGION_ZOOM
+    y = (1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n
+    return f"{REGION_ZOOM}-{int((lon + 180) / 360 * n)}-{int(y)}"
+
+
+def tiles_of(block):
+    x, y = map(int, block.split("-"))
+    side = 2 ** (REGION_ZOOM - 6)
+    return {f"{REGION_ZOOM}-{x * side + dx}-{y * side + dy}" for dx in range(side) for dy in range(side)}
 
 
 def population(text):
@@ -122,6 +137,7 @@ def places():
 
 
 def region(block):
+    wanted = tiles_of(block)  # the extract reaches a little into its neighbours
     own = np.load(DATA / "out" / "search" / "places.npy")
     tree = cKDTree(flat(own[:, 0], own[:, 1]))
     rows = []
@@ -139,17 +155,23 @@ def region(block):
             lon, lat = spot.lon, spot.lat
         else:
             continue
+        if tile_name(lon, lat) not in wanted:
+            continue
         rows.append((clean(item.tags["name"]), lon, lat, kind))
+    if not rows:
+        return
     _, nearest = tree.query(flat([r[1] for r in rows], [r[2] for r in rows]))
-    names, seen = defaultdict(list), set()
+    tiles, seen = defaultdict(lambda: defaultdict(list)), set()
     for (name, lon, lat, kind), i in zip(rows, nearest):
         near = int(own[i, 2])
-        if (name, near, kind) not in seen:
-            seen.add((name, near, kind))
-            names[name].append((lon, lat, near, kind))
-    for some in names.values():
-        some.sort(key=lambda row: (row[3], row[2]))
-    write(block, sorted(names.items(), key=lambda pair: (pair[1][0][3], -len(pair[1]), pair[0])))
+        tile = tile_name(lon, lat)
+        if (tile, name, near, kind) not in seen:
+            seen.add((tile, name, near, kind))
+            tiles[tile][name].append((lon, lat, near, kind))
+    for tile, names in sorted(tiles.items()):
+        for some in names.values():
+            some.sort(key=lambda row: (row[3], row[2]))
+        write(tile, sorted(names.items(), key=lambda pair: (pair[1][0][3], -len(pair[1]), pair[0])))
 
 
 if __name__ == "__main__":

@@ -8,7 +8,8 @@ test('joins neighbouring blocks and skips known ones', () => {
 });
 
 test('splits very long runs into several requests', () => {
-  assert.deepEqual(missingRuns([[0, 20 * BLOCK]], new Map()), [[0, 16], [16, 4]]);
+  const most = 1048576 / BLOCK;
+  assert.deepEqual(missingRuns([[0, 1048576 + 4 * BLOCK]], new Map()), [[0, most], [most, 4]]);
 });
 
 test('copies a range that crosses a block edge', () => {

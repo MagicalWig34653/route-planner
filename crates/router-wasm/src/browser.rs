@@ -8,7 +8,8 @@ use brouter_mapaccess::source::SegmentSource;
 use wasm_bindgen::prelude::*;
 
 use crate::source::{RangeFetcher, RangeSource};
-use crate::{corridor, engine};
+use crate::corridor::{self, Reach};
+use crate::engine;
 
 #[wasm_bindgen]
 extern "C" {
@@ -56,11 +57,11 @@ pub fn route(points: &[f64], bike: &str) -> std::result::Result<String, JsError>
 
 /// Byte ranges to load before routing, as JSON `[[file, offset, length], ...]`.
 #[wasm_bindgen]
-pub fn corridor_ranges(points: &[f64], width_km: f64) -> std::result::Result<String, JsError> {
+pub fn ranges_to_load(points: &[f64], stretch: f64, margin_km: f64) -> std::result::Result<String, JsError> {
     let version = engine::lookups().map_err(|e| JsError::new(&e))?.lookup_version;
     let mut all = Vec::new();
     for pair in pairs(points).windows(2) {
-        let ranges = corridor::ranges_near_line(&source(), pair[0], pair[1], width_km, Some(version))
+        let ranges = corridor::ranges_between(&source(), pair[0], pair[1], Reach { stretch, margin_km }, Some(version))
             .map_err(|e| JsError::new(&e.to_string()))?;
         all.extend(ranges.into_iter().map(|r| serde_json::json!([r.file, r.offset, r.length])));
     }

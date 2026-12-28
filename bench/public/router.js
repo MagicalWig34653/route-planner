@@ -1,7 +1,7 @@
-// Routing with on-demand road data. Loads the corridor in parallel first; whatever the
+// Routing with on-demand road data. Loads the likely area in parallel first; whatever the
 // search needs beyond that is fetched synchronously. Meant for a worker; the benchmark
 // also runs it on the page, because browsers only throttle the main thread.
-import init, { corridor_ranges, route } from './pkg/router_wasm.js';
+import init, { ranges_to_load, route } from './pkg/router_wasm.js';
 import { BLOCK, copyRange, missingRuns, store } from './range-cache.js';
 
 const files = new Map();
@@ -43,9 +43,9 @@ globalThis.readRoadBytes = (name, offset, length) => {
   return copyRange(blocks, offset, length);
 };
 
-async function prefetch(points, widthKm) {
+async function prefetch(points, { stretch, marginKm }) {
   const perFile = new Map();
-  for (const [name, offset, length] of JSON.parse(corridor_ranges(points, widthKm))) {
+  for (const [name, offset, length] of JSON.parse(ranges_to_load(points, stretch, marginKm))) {
     if (!perFile.has(name)) perFile.set(name, []);
     perFile.get(name).push([offset, length]);
   }
@@ -71,15 +71,16 @@ export function calibrate() {
 
 export const ready = init();
 
-export async function plan({ points, bike, corridorKm }) {
+export async function plan({ points, bike, reach }) {
   await ready;
   const before = { ...stats }, started = performance.now();
-  if (corridorKm) await prefetch(points, corridorKm);
+  if (reach) await prefetch(points, reach);
+  const early = stats.lateRequests;
   const loaded = performance.now();
   const answer = route(points, bike);
   const done = performance.now();
   return {
     ...JSON.parse(answer), load_ms: loaded - started, route_ms: done - loaded,
-    requests: stats.requests - before.requests, late_requests: stats.lateRequests - before.lateRequests, bytes: stats.bytes - before.bytes,
+    requests: stats.requests - before.requests, index_requests: early - before.lateRequests, late_requests: stats.lateRequests - early, bytes: stats.bytes - before.bytes,
   };
 }

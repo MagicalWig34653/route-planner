@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "tools" / "search"))
-from build_index import NONE, pack, population, small_kind  # noqa: E402
+from build_index import NONE, pack, population, small_kind, tile_name  # noqa: E402
 
 
 class SearchIndexTest(unittest.TestCase):
@@ -21,6 +21,10 @@ class SearchIndexTest(unittest.TestCase):
     def test_population_with_separators(self):
         self.assertEqual(population("12 345"), 12345)
         self.assertEqual(population(None), 0)
+
+    def test_tile_names(self):
+        self.assertEqual(tile_name(0.0, 0.0), "8-128-128")
+        self.assertEqual(tile_name(6.96, 50.94), "8-132-85")
 
     def test_kinds(self):
         self.assertEqual(small_kind({"highway": "residential"}), 15)

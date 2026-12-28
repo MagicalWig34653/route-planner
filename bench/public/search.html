@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Place search benchmark</title>
+<script type="module">
+  import { loadSearchFile, search } from './search.js';
+  window.bench = {
+    files: {},
+    async load(name) {
+      const buffer = await (await fetch(`/search/${name}.idx.gz`)).arrayBuffer();
+      const url = URL.createObjectURL(new Blob([buffer]));
+      const started = performance.now(); // without the network: unpacking and preparing
+      this.files[name] = await loadSearchFile(url);
+      return { bytes: buffer.byteLength, names: this.files[name].names.length, ms: performance.now() - started };
+    },
+    find(region, text, center) {
+      const started = performance.now();
+      const hits = search(this.files.places, this.files[region], text, center);
+      return { ms: performance.now() - started, hits };
+    },
+  };
+</script>

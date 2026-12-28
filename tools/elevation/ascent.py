@@ -56,3 +56,8 @@ def ascent_m(heights, threshold_m):
             elif h - low >= threshold_m:
                 high, climbing = h, True
     return total + (high - low if climbing else 0.0)
+
+
+def combine(ground, network, jump_m):
+    """Terrain height, except where the road is far above or below it (tunnel, bridge)."""
+    return [n if n is not None and abs(g - n) > jump_m else g for g, n in zip(ground, network)]

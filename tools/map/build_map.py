@@ -29,9 +29,8 @@ PMTILES = os.environ.get("PMTILES", "pmtiles")
 MIN_FREE_GB = 12
 OVERVIEW_FILTER = [
     "w/highway=motorway,trunk",
-    "n/place=city,town",
-    "r/boundary=administrative",
-    "w/boundary=administrative",
+    "n/place=city",
+    "r/admin_level=2",
 ]
 SEARCH_FILTER = [
     "n/place",
