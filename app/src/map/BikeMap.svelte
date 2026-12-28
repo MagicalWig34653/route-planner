@@ -67,11 +67,11 @@
   .map :global(canvas:focus-visible) { outline: 3px solid var(--focus); outline-offset: -3px; }
   .map :global(.maplibregl-ctrl-bottom-left), .map :global(.maplibregl-ctrl-bottom-right) { bottom: var(--map-bottom, 0); }
   .map :global(.maplibregl-ctrl-bottom-left) { left: var(--map-left, 0); }
-  .map :global(.maplibregl-ctrl-attrib) { background: color-mix(in srgb, var(--surface) 85%, transparent); color: var(--ink); font: 0.72rem var(--font); }
+  .map :global(.maplibregl-ctrl-attrib) { background: color-mix(in srgb, var(--surface) 85%, transparent); color: var(--ink); font: min(0.72rem, 15px) var(--font); }
   .map :global(.maplibregl-ctrl-attrib a) { color: var(--ink); }
   .map :global(.maplibregl-ctrl-attrib.maplibregl-compact) { background-color: var(--surface); }
   @media (prefers-color-scheme: dark) {
     .map :global(.maplibregl-ctrl-attrib-button) { filter: invert(1); }
   }
-  .map :global(.maplibregl-ctrl-scale) { background: color-mix(in srgb, var(--surface) 75%, transparent); border-color: var(--ink); color: var(--ink); font: 0.72rem var(--font); }
+  .map :global(.maplibregl-ctrl-scale) { background: color-mix(in srgb, var(--surface) 75%, transparent); border-color: var(--ink); color: var(--ink); font: min(0.72rem, 15px) var(--font); }
 </style>

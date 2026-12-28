@@ -55,7 +55,8 @@
 {#if confirmation.answer}<Confirm answer={confirmation.answer} />{/if}
 
 <style>
-  main { position: relative; height: 100%; overflow: clip; }
+  /* A container, so that views can go by their size in relation to the text size. */
+  main { position: relative; height: 100%; overflow: clip; container-type: size; }
   /* Stays alive under a page, but nobody gets to it with keyboard or screen reader. */
   .covered { visibility: hidden; }
   /* The page before the map is there: same places, same sizes. */

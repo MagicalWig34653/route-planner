@@ -311,18 +311,25 @@ test('text twice as large stays readable and leaves the map usable', async ({ pa
   await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => document.head.insertAdjacentHTML('beforeend', '<style>html { font-size: 200% !important }</style>')));
   await open({ view: VIEW });
   await plan(page, RAILWAY, REDDEBER);
-  const problems = await page.evaluate(() => {
+  const problems = () => page.evaluate(() => {
     const box = (e: Element) => e.getBoundingClientRect(), name = (e: Element) => e.getAttribute('aria-label') ?? e.textContent!.trim();
     const hit = (a: Element, b: Element) => { const p = box(a), q = box(b); return p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1; };
     const all = (what: string) => [...document.querySelectorAll(what)], found: string[] = [];
     /** The width a text really needs, not the box it was given. */
     const text = (e: Element) => { const range = document.createRange(); e.matches('dd') ? range.selectNode(e.firstChild!) : range.selectNodeContents(e); return { getBoundingClientRect: () => range.getBoundingClientRect(), getAttribute: () => null, textContent: e.textContent } as unknown as Element; };
-    const parts = all('.figures > *, dt, dd').map(text);
+    const parts = all('dialog[open] h2, dialog[open] header button, .figures > *, dt, dd, .scroll h3, .scroll .main, .notice p, .notice button').filter((e) => e.checkVisibility() && !e.closest('.visually-hidden')).map(text);
     parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => hit(a, b) && found.push(`${name(a)} over ${name(b)}`)));
     const tools = all('button.floating');
-    for (const panel of all('.sheet, aside')) for (const tool of tools) if (hit(tool, panel)) found.push(`${name(tool)} over the panel`);
+    for (const panel of all('.sheet:not(.high), aside')) for (const tool of tools) if (hit(tool, panel)) found.push(`${name(tool)} over the panel`);
+    for (const e of all('section[aria-label=Abkürzen] b').map(text)) if (box(e).right > box(document.querySelector('section[aria-label=Abkürzen]')!).right + 1) found.push(`${name(e)} sticks out`);
     for (const e of all('.sheet button, aside button, .figures > *, dd, button.floating')) if (box(e).right > innerWidth + 1) found.push(`${name(e)} sticks out`);
     return found;
   });
-  expect(problems).toEqual([]);
+  expect(await problems()).toEqual([]);
+  await page.getByRole('slider', { name: 'Stelle auf der Strecke' }).press('ArrowRight');
+  await expect(page.getByRole('region', { name: 'Abkürzen' })).toContainText(/zurück zum Start/);
+  expect(await problems()).toEqual([]);
+  await openDetails(page);
+  await page.getByRole('button', { name: 'Herunterladen' }).click();
+  expect(await problems()).toEqual([]);
 });

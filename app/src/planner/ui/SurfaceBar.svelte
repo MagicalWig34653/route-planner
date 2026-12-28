@@ -19,7 +19,7 @@
 <style>
   .bar { display: flex; gap: 2px; height: 0.85rem; border-radius: 0.5rem; overflow: hidden; }
   .bar i { flex-basis: 0; min-width: 3px; }
-  dl { display: grid; grid-template-columns: 1fr 1fr; gap: 0.15rem 1rem; font-size: 0.88rem; }
+  dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.6rem), 1fr)); gap: 0.15rem 1rem; font-size: 0.88rem; }
   dl div { display: flex; align-items: center; gap: 0.45rem; }
   dl i { width: 1.25rem; height: 0.5rem; border-radius: 0.2rem; flex: none; }
   dd { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }

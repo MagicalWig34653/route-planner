@@ -29,8 +29,8 @@
 
 <style>
   .hint { padding: 0.3rem 0.1rem; font-size: 1.05rem; font-weight: 600; }
-  .figures { display: flex; align-items: center; gap: 1rem; min-height: 2.7rem; }
-  strong { font-size: 2.6rem; line-height: 1; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; }
+  .figures { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 1rem; min-height: 2.7rem; }
+  strong { font-size: min(2.6rem, 60px); line-height: 1; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; }
   p { color: var(--ink-soft); font-size: 0.92rem; }
   .hint { color: var(--ink); }
 </style>

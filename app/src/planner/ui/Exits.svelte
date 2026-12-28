@@ -24,11 +24,11 @@
 </section>
 
 <style>
-  section { display: grid; gap: 0.3rem; align-content: center; font-size: 0.92rem; }
+  section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.3rem; align-content: center; font-size: 0.92rem; }
   section:not(:has(h3)) { position: absolute; } /* keeps announcing, takes no room */
   header { display: flex; align-items: center; justify-content: space-between; }
   i { height: 1rem; margin: 0.12rem 0; }
   i:last-of-type { width: 80%; }
   p { display: flex; align-items: center; gap: 0.5rem; }
-  b { margin-left: auto; white-space: nowrap; }
+  b { flex: none; margin-left: auto; white-space: nowrap; }
 </style>

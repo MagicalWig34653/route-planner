@@ -70,11 +70,11 @@
 </div>
 
 <style>
-  .search { position: relative; flex: 1; }
-  label { position: absolute; left: 0; top: 0; height: 3rem; width: 3rem; display: grid; place-items: center; color: var(--ink-soft); pointer-events: none; }
-  input { width: 100%; height: 3rem; border: 0; border-radius: var(--radius-pill); padding: 0 1rem 0 2.8rem; background: var(--search-fill, var(--surface)); box-shadow: var(--search-shadow, var(--shadow), inset 0 0 0 1px var(--floating-edge)); appearance: none; }
+  .search { position: relative; flex: 1; font-size: min(1rem, 23px); }
+  label { position: absolute; left: 0; top: 0; height: 3em; width: 3em; display: grid; place-items: center; color: var(--ink-soft); pointer-events: none; }
+  input { width: 100%; height: 3em; border: 0; border-radius: var(--radius-pill); padding: 0 0.6em 0 2.8em; background: var(--search-fill, var(--surface)); box-shadow: var(--search-shadow, var(--shadow), inset 0 0 0 1px var(--floating-edge)); appearance: none; }
   input::placeholder { color: var(--ink-soft); opacity: 1; }
-  .hits { position: absolute; z-index: 5; inset: 3.4rem 0 auto; max-height: min(26rem, 55dvh); overflow: auto; overscroll-behavior: contain; background: var(--surface); border-radius: var(--radius); box-shadow: 0 4px 24px light-dark(#0d3b4540, #000000a0); padding: 0.6rem 0.9rem; }
+  .hits { position: absolute; z-index: 5; inset: 3.4em 0 auto; max-height: min(26rem, 55dvh); overflow: auto; overscroll-behavior: contain; background: var(--surface); border-radius: var(--radius); box-shadow: 0 4px 24px light-dark(#0d3b4540, #000000a0); padding: 0.6rem 0.9rem; }
   .waiting { height: 1.2rem; margin: 0.6rem 0; }
   .waiting + .waiting { width: 65%; }
   h3 { font-size: 0.85rem; color: var(--ink-soft); margin-top: 0.3rem; }
