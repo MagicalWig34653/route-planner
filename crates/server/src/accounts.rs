@@ -2,6 +2,7 @@
 
 use crate::connections;
 use crate::error::{Error, Result, invalid};
+use crate::invitations;
 use crate::passkeys::{self, Passkey, Uuid};
 use crate::passwords;
 use crate::pictures;
@@ -140,6 +141,7 @@ pub async fn delete(app: &App, id: u64) -> Result<()> {
     lock_admins(&mut tx).await?;
     keep_an_admin(&mut tx, id).await?;
     pictures::leave_behind(&mut *tx, id).await?;
+    invitations::withdraw_from(&mut *tx, id).await?;
     let done = sqlx::query("DELETE FROM users WHERE id = ?")
         .bind(id)
         .execute(&mut *tx)
@@ -204,6 +206,17 @@ pub async fn set_up_login(
     Ok(Some(
         passwords::renew_recovery_codes(db, key, user_id).await?,
     ))
+}
+
+/// After a new password or address: links and codes sent before open nothing any more.
+pub async fn void_sent_links(db: &mut MySqlConnection, user_id: u64) -> Result<()> {
+    for sql in [
+        "DELETE FROM flows WHERE user_id = ?",
+        "DELETE FROM invitations WHERE user_id = ? AND used_at IS NULL",
+    ] {
+        sqlx::query(sql).bind(user_id).execute(&mut *db).await?;
+    }
+    Ok(())
 }
 
 /// Before the sign-in is set up again: nothing old opens the account any more.

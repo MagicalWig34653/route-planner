@@ -28,15 +28,15 @@ CREATE TABLE connections (
   access_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   access_expires_at DATETIME NOT NULL,
   refresh_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  -- Shown again, it was copied.
-  previous_refresh_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  -- The part all refresh tokens of this connection share. With another rest it is an old one, so it was copied.
+  family_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   refresh_expires_at DATETIME NOT NULL,
   created_at DATETIME NOT NULL,
   last_used_at DATETIME NULL,
   UNIQUE KEY connections_access (access_hash),
   UNIQUE KEY connections_refresh (refresh_hash),
   UNIQUE KEY connections_one_each (user_id, client_id),
-  KEY connections_previous (previous_refresh_hash),
+  UNIQUE KEY connections_family (family_hash),
   CONSTRAINT connections_client FOREIGN KEY (client_id) REFERENCES oauth_clients (id) ON DELETE CASCADE,
   CONSTRAINT connections_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;

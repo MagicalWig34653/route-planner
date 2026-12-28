@@ -1103,7 +1103,7 @@ async fn admins_have_a_passkey_and_no_password() {
         "needs a passkey first"
     );
     let start = tom.ok("/api/account/passkeys/options", json!({})).await;
-    let (_, credential) = Passkey::create(&start["options"], &tom.origin);
+    let (mut passkey, credential) = Passkey::create(&start["options"], &tom.origin);
     tom.ok(
         "/api/account/passkeys",
         json!({"flow": start["flow"], "credential": credential, "name": "Handy"}),
@@ -1122,6 +1122,8 @@ async fn admins_have_a_passkey_and_no_password() {
             .0,
         400
     );
+    assert_eq!(tom.get("/api/me").await.0, 401, "signed in by password");
+    passkey.sign_in(&tom).await;
     assert_eq!(
         tom.post("/api/account/password", json!({"password": PASSWORD}))
             .await

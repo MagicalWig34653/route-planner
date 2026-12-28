@@ -23,8 +23,6 @@ const MAX_BODY: usize = 24 * 1024 * 1024;
 const MAX_PICTURE: usize = 300 * 1024;
 const MAX_ROUTES: i64 = 5_000;
 const MAX_FOLDERS: i64 = 500;
-/// All routes of one account, compressed.
-const MAX_STORED: i64 = 1024 * 1024 * 1024;
 const MAX_PLACES: usize = 30;
 
 pub fn routes() -> Router<App> {
@@ -232,25 +230,46 @@ async fn own_folder(db: &mut MySqlConnection, user_id: u64, folder: Option<u64>)
         .ok_or(Error::NotFound)
 }
 
-/// Puts a route into the account; returns its number.
-pub async fn create(db: &MySqlPool, user_id: u64, save: Save) -> Result<u64> {
-    let folder = save.folder_id.flatten();
-    let c = check(save)?;
-    let mut tx = db.begin().await?;
-    // One after the other, so that nobody gets past the limits.
+/// One after the other, so that nobody gets past the limits.
+async fn lock_account(db: &mut MySqlConnection, user_id: u64) -> Result<()> {
     sqlx::query("SELECT id FROM users WHERE id = ? FOR UPDATE")
         .bind(user_id)
-        .execute(&mut *tx)
+        .execute(db)
         .await?;
-    let (count, bytes): (i64, i64) = sqlx::query_as(
-        "SELECT COUNT(*), CAST(COALESCE(SUM(LENGTH(drawing)), 0) AS SIGNED) FROM routes WHERE user_id = ?",
+    Ok(())
+}
+
+/// Whether another `size` bytes fit in, for a new route or in place of `id`. A route may always get smaller.
+async fn make_room(
+    app: &App,
+    db: &mut MySqlConnection,
+    user_id: u64,
+    id: Option<u64>,
+    size: usize,
+) -> Result<()> {
+    let (count, others, before): (i64, i64, i64) = sqlx::query_as(
+        "SELECT COUNT(*), CAST(COALESCE(SUM(IF(id <=> ?, 0, LENGTH(drawing))), 0) AS SIGNED), \
+         CAST(COALESCE(SUM(IF(id <=> ?, LENGTH(drawing), 0)), 0) AS SIGNED) FROM routes WHERE user_id = ?",
     )
+    .bind(id)
+    .bind(id)
     .bind(user_id)
-    .fetch_one(&mut *tx)
+    .fetch_one(db)
     .await?;
-    if count >= MAX_ROUTES || bytes >= MAX_STORED {
+    let (size, room) = (size as i64, i64::from(app.config.account_mb) * 1024 * 1024);
+    if (id.is_none() && count >= MAX_ROUTES) || (size > before && others + size > room) {
         return invalid("Dein Konto ist voll. Lösche zuerst Routen, die du nicht mehr brauchst.");
     }
+    Ok(())
+}
+
+/// Puts a route into the account; returns its number.
+pub async fn create(app: &App, user_id: u64, save: Save) -> Result<u64> {
+    let folder = save.folder_id.flatten();
+    let c = check(save)?;
+    let mut tx = app.db.begin().await?;
+    lock_account(&mut tx, user_id).await?;
+    make_room(app, &mut tx, user_id, None, c.packed.len()).await?;
     own_folder(&mut tx, user_id, folder).await?;
     let id = sqlx::query(
         "INSERT INTO routes (user_id, folder_id, name, bike, is_loop, length_m, climb_m, asphalt_m, rough_m, gravel_m, \
@@ -295,14 +314,16 @@ async fn version(db: &mut MySqlConnection, user_id: u64, id: u64) -> Result<u32>
 }
 
 /// Replaces a route by a newer state; returns the new version.
-pub async fn change(db: &MySqlPool, user_id: u64, id: u64, save: Save) -> Result<u32> {
+pub async fn change(app: &App, user_id: u64, id: u64, save: Save) -> Result<u32> {
     let (folder, base) = (save.folder_id, save.version);
     let c = check(save)?;
-    let mut tx = db.begin().await?;
+    let mut tx = app.db.begin().await?;
+    lock_account(&mut tx, user_id).await?;
     let version = version(&mut tx, user_id, id).await?;
     if base != Some(version) {
         return Err(Error::ChangedElsewhere);
     }
+    make_room(app, &mut tx, user_id, Some(id), c.packed.len()).await?;
     if let Some(folder) = folder {
         own_folder(&mut tx, user_id, folder).await?;
         sqlx::query("UPDATE routes SET folder_id = ? WHERE id = ?")
@@ -439,24 +460,28 @@ fn folder_exists(e: sqlx::Error) -> Error {
 
 pub async fn create_folder(db: &MySqlPool, user_id: u64, name: &str) -> Result<u64> {
     let name = folder_name(name)?;
+    let mut tx = db.begin().await?;
+    lock_account(&mut tx, user_id).await?;
     let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM folders WHERE user_id = ?")
         .bind(user_id)
-        .fetch_one(db)
+        .fetch_one(&mut *tx)
         .await?;
     if count >= MAX_FOLDERS {
         return invalid(
             "Mehr Ordner gehen nicht. Lösche zuerst einen, den du nicht mehr brauchst.",
         );
     }
-    Ok(sqlx::query(
+    let id = sqlx::query(
         "INSERT INTO folders (user_id, name, created_at) VALUES (?, ?, UTC_TIMESTAMP())",
     )
     .bind(user_id)
     .bind(name)
-    .execute(db)
+    .execute(&mut *tx)
     .await
     .map_err(folder_exists)?
-    .last_insert_id())
+    .last_insert_id();
+    tx.commit().await?;
+    Ok(id)
 }
 
 pub async fn change_folder(db: &MySqlPool, user_id: u64, id: u64, name: &str) -> Result<()> {
@@ -512,7 +537,7 @@ async fn add(
     me: SignedIn,
     Input(save): Input<Save>,
 ) -> Result<Json<Value>> {
-    let id = create(&app.db, me.user.id, save).await?;
+    let id = create(&app, me.user.id, save).await?;
     Ok(Json(json!({"id": id, "version": 1})))
 }
 
@@ -522,7 +547,7 @@ async fn replace(
     Path(id): Path<u64>,
     Input(save): Input<Save>,
 ) -> Result<Json<Value>> {
-    let version = change(&app.db, me.user.id, id, save).await?;
+    let version = change(&app, me.user.id, id, save).await?;
     Ok(Json(json!({"id": id, "version": version})))
 }
 

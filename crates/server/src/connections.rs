@@ -242,12 +242,6 @@ struct Request {
     resource: Option<String>,
 }
 
-struct Known {
-    name: String,
-    /// What is wrong with the request; the assistant is told.
-    refused: Option<&'static str>,
-}
-
 fn is_ours(origin: &str, resource: Option<&str>) -> bool {
     resource.is_none_or(|r| {
         let r = r.trim_end_matches('/');
@@ -255,8 +249,9 @@ fn is_ours(origin: &str, resource: Option<&str>) -> bool {
     })
 }
 
-/// Fails for an unknown assistant or address: then nothing is sent anywhere.
-async fn examine(db: &MySqlPool, origin: &str, request: &Request) -> Result<Known> {
+/// Name of the assistant. A bad request is told to the person and not to the assistant: anybody can register an
+/// address, and nobody should be led there without having agreed to anything.
+async fn examine(db: &MySqlPool, origin: &str, request: &Request) -> Result<String> {
     let row = sqlx::query("SELECT name, redirect_uris FROM oauth_clients WHERE id = ?")
         .bind(&request.client_id)
         .fetch_optional(db)
@@ -282,16 +277,15 @@ async fn examine(db: &MySqlPool, origin: &str, request: &Request) -> Result<Know
             .code_challenge
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
-    let refused = if request.response_type != "code" {
-        Some("unsupported_response_type")
-    } else if !is_challenge {
-        Some("invalid_request")
-    } else if !is_ours(origin, request.resource.as_deref()) {
-        Some("invalid_target")
-    } else {
-        None
-    };
-    Ok(Known { name, refused })
+    if request.response_type != "code"
+        || !is_challenge
+        || !is_ours(origin, request.resource.as_deref())
+    {
+        return invalid(
+            "Diese KI fragt auf eine Art, die hier nicht geht. Beginne die Verbindung dort noch einmal von vorn.",
+        );
+    }
+    Ok(name)
 }
 
 /// The registered address with the answer; `iss` says whose answer it is (RFC 9207).
@@ -320,10 +314,7 @@ async fn question(
     Input(q): Input<Question>,
 ) -> Result<Json<Value>> {
     let origin = &caller.site.origin;
-    let known = examine(&app.db, origin, &q.request).await?;
-    if let Some(error) = known.refused {
-        return go_back(origin, &q.request, "error", error);
-    }
+    let name = examine(&app.db, origin, &q.request).await?;
     let url = Url::parse(&q.request.redirect_uri).map_err(|e| Error::Internal(e.to_string()))?;
     let returns_to = if on_this_computer(&url) {
         "deinem Computer"
@@ -335,7 +326,7 @@ async fn question(
         access.push(Access::Admin);
     }
     Ok(Json(
-        json!({"name": known.name, "returns_to": returns_to, "access": access}),
+        json!({"name": name, "returns_to": returns_to, "access": access}),
     ))
 }
 
@@ -353,17 +344,18 @@ async fn answer(
     Input(a): Input<Answer>,
 ) -> Result<Json<Value>> {
     let (origin, request) = (&caller.site.origin, &a.request);
-    let known = examine(&app.db, origin, request).await?;
-    if let Some(error) = known.refused {
-        return go_back(origin, request, "error", error);
-    }
+    let name = examine(&app.db, origin, request).await?;
     let Some(access) = a.access else {
         return go_back(origin, request, "error", "access_denied");
     };
     if access == Access::Admin && !me.user.is_admin {
         return Err(Error::Forbidden("Das können nur Admins."));
     }
-    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM connections WHERE user_id = ?")
+    // Codes count too: each can become a connection.
+    let count: i64 = sqlx::query_scalar(
+        "SELECT (SELECT COUNT(*) FROM connections WHERE user_id = ?) + (SELECT COUNT(*) FROM oauth_codes WHERE user_id = ?)",
+    )
+        .bind(me.user.id)
         .bind(me.user.id)
         .fetch_one(&app.db)
         .await?;
@@ -395,7 +387,7 @@ async fn answer(
         format!(
             "Hallo {},\n\n„{}“ darf jetzt {allowed}. Unter „Konto“ kannst du die Verbindung jederzeit trennen.\n\n\
              Warst du das nicht? Dann trenne sie dort sofort und melde alle anderen Geräte ab:\n{origin}/account",
-            me.user.name, known.name
+            me.user.name, name
         ),
     );
     go_back(origin, request, "code", &code)
@@ -422,10 +414,11 @@ struct Keys {
 }
 
 impl Keys {
-    fn new() -> Self {
+    /// `family` is the same for all refresh tokens of one connection.
+    fn new(family: &str) -> Self {
         Self {
             access: secret(),
-            refresh: secret(),
+            refresh: format!("{family}.{}", secret()),
         }
     }
 
@@ -487,11 +480,12 @@ async fn redeem(db: &MySqlPool, request: KeyRequest) -> std::result::Result<Keys
         tx.commit().await?;
         return Err(BAD_GRANT);
     }
-    let keys = Keys::new();
+    let family = secret();
+    let keys = Keys::new(&family);
     // The same assistant again: the new permission takes the place of the old one.
     sqlx::query(
         "REPLACE INTO connections (user_id, client_id, access, access_hash, access_expires_at, refresh_hash, \
-         refresh_expires_at, created_at) VALUES (?, ?, ?, ?, UTC_TIMESTAMP() + INTERVAL ? SECOND, ?, \
+         family_hash, refresh_expires_at, created_at) VALUES (?, ?, ?, ?, UTC_TIMESTAMP() + INTERVAL ? SECOND, ?, ?, \
          UTC_TIMESTAMP() + INTERVAL ? DAY, UTC_TIMESTAMP())",
     )
     .bind(row.try_get::<u64, _>("user_id")?)
@@ -500,6 +494,7 @@ async fn redeem(db: &MySqlPool, request: KeyRequest) -> std::result::Result<Keys
     .bind(digest(&keys.access))
     .bind(KEY_SECONDS)
     .bind(digest(&keys.refresh))
+    .bind(digest(&family))
     .bind(DAYS)
     .execute(&mut *tx)
     .await?;
@@ -508,11 +503,11 @@ async fn redeem(db: &MySqlPool, request: KeyRequest) -> std::result::Result<Keys
 }
 
 async fn renew(db: &MySqlPool, request: KeyRequest) -> std::result::Result<Keys, Failure> {
-    let hash = digest(&request.refresh_token);
-    let keys = Keys::new();
+    let (family, _) = request.refresh_token.split_once('.').ok_or(BAD_GRANT)?;
+    let keys = Keys::new(family);
     let renewed = sqlx::query(
         "UPDATE connections c JOIN users u ON u.id = c.user_id \
-         SET c.previous_refresh_hash = c.refresh_hash, c.refresh_hash = ?, c.access_hash = ?, \
+         SET c.refresh_hash = ?, c.access_hash = ?, \
          c.access_expires_at = UTC_TIMESTAMP() + INTERVAL ? SECOND, \
          c.refresh_expires_at = UTC_TIMESTAMP() + INTERVAL ? DAY \
          WHERE c.refresh_hash = ? AND c.client_id = ? AND c.refresh_expires_at > UTC_TIMESTAMP() AND NOT u.is_blocked",
@@ -521,7 +516,7 @@ async fn renew(db: &MySqlPool, request: KeyRequest) -> std::result::Result<Keys,
     .bind(digest(&keys.access))
     .bind(KEY_SECONDS)
     .bind(DAYS)
-    .bind(&hash)
+    .bind(digest(&request.refresh_token))
     .bind(&request.client_id)
     .execute(db)
     .await?;
@@ -529,12 +524,11 @@ async fn renew(db: &MySqlPool, request: KeyRequest) -> std::result::Result<Keys,
         return Ok(keys);
     }
     // One that was already exchanged turns up again: somebody has a copy, so nobody keeps the connection.
-    let ended =
-        sqlx::query("DELETE FROM connections WHERE previous_refresh_hash = ? AND client_id = ?")
-            .bind(&hash)
-            .bind(&request.client_id)
-            .execute(db)
-            .await?;
+    let ended = sqlx::query("DELETE FROM connections WHERE family_hash = ? AND client_id = ?")
+        .bind(digest(family))
+        .bind(&request.client_id)
+        .execute(db)
+        .await?;
     if ended.rows_affected() > 0 {
         tracing::warn!("a connection was ended because an old key was shown again");
     }
@@ -623,9 +617,10 @@ async fn end(State(app): State<App>, me: SignedIn, Path(id): Path<u64>) -> Resul
 
 /// Somebody secures the account again: whatever was let in is out.
 pub async fn end_all(db: &mut MySqlConnection, user_id: u64) -> Result<()> {
+    // Codes first: one that is being exchanged right now is a connection by the time those are deleted.
     for sql in [
-        "DELETE FROM connections WHERE user_id = ?",
         "DELETE FROM oauth_codes WHERE user_id = ?",
+        "DELETE FROM connections WHERE user_id = ?",
     ] {
         sqlx::query(sql).bind(user_id).execute(&mut *db).await?;
     }

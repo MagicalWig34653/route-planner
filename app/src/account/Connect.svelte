@@ -11,7 +11,7 @@
   import { session } from './session.svelte';
   import { Task } from './task.svelte';
 
-  type Question = { go_to: string } | { go_to?: undefined; name: string; returns_to: string; access: Access[] };
+  type Question = { name: string; returns_to: string; access: Access[] };
 
   const request = Object.fromEntries(new URLSearchParams(window.location.search));
   const task = new Task();
@@ -20,10 +20,7 @@
   /** Stays busy until the browser has left. */
   const leave = (to: string) => new Promise<never>(() => window.location.assign(to));
 
-  async function ask() {
-    const question = await api<Question>('POST', '/api/connections/check', { request });
-    return question.go_to === undefined ? question : leave(question.go_to);
-  }
+  const ask = () => api<Question>('POST', '/api/connections/check', { request });
   const answer = async (access: Access | null) => leave((await api<{ go_to: string }>('POST', '/api/connections', { request, access })).go_to);
 </script>
 

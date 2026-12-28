@@ -166,6 +166,8 @@ async fn start(
                 "Dieser Link gilt nur für die Adresse, an die er ging.".into(),
             ));
         }
+        // Per link, from wherever: the answer tells whether somebody has an account.
+        brake::count(&app.db, &format!("link {}", found.id), 20, 60).await?;
         if accounts::email_taken(&app.db, &email).await? {
             return Err(accounts::email_is_taken());
         }

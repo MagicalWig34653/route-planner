@@ -197,7 +197,7 @@ async fn an_assistant_asks_about_routes_and_sorts_them() {
 async fn an_assistant_may_only_what_its_person_allowed() {
     let s = Server::start().await;
     let mara = first_admin(&s).await;
-    let tom = invited(&s, &mara, "Tom", "tom@example.org").await;
+    let mut tom = invited(&s, &mara, "Tom", "tom@example.org").await;
     let hers = mara.browser.ok("/api/routes", loop_of("Maras")).await["id"].clone();
     let his = tom.browser.ok("/api/routes", loop_of("Toms")).await["id"].clone();
 
@@ -265,7 +265,11 @@ async fn an_assistant_may_only_what_its_person_allowed() {
             .len()
             == 2
     );
-    let link = writer.call("invite", json!({})).await.unwrap()["link"].clone();
+    let link = writer
+        .call("invite", json!({"confirm": true}))
+        .await
+        .unwrap()["link"]
+        .clone();
     assert!(link.as_str().unwrap().contains("/invite#"));
     let open = writer.call("invitations_list", json!({})).await.unwrap();
     let invitation = open["invitations"][0]["id"].clone();
@@ -302,6 +306,7 @@ async fn an_assistant_may_only_what_its_person_allowed() {
             json!({"is_admin": true}),
         )
         .await;
+    tom.passkey.sign_in(&tom.browser).await;
     let (_, users) = tom.browser.get("/api/admin/users").await;
     let marked: u64 = sqlx::query_scalar("SELECT id FROM users WHERE name = 'Mara'")
         .fetch_one(&s.db)
@@ -428,10 +433,15 @@ async fn long_stretches_are_planned_here_for_people_with_an_account() {
     let (status, _) = s.browser().post("/api/legs", leg.clone()).await;
     assert_eq!(status, 401, "nobody else makes the server calculate");
     let mara = first_admin(&s).await;
-    let (status, line) = mara.browser.post("/api/legs", leg).await;
+    let (status, line) = mara.browser.post("/api/legs", leg.clone()).await;
     assert_eq!(status, 200, "{line}");
     assert!(line["coordinates"].as_array().unwrap().len() > 100);
     assert_eq!(line["sections"][0]["start"], 0);
+    // One at a time, so that nobody takes the turns of everybody else.
+    let all = (0..4).map(|_| mara.browser.post("/api/legs", leg.clone()));
+    let status = futures::future::join_all(all).await;
+    assert!(status.iter().any(|(s, _)| *s == 200) && status.iter().any(|(s, _)| *s == 503));
+    assert_eq!(mara.browser.post("/api/legs", leg).await.0, 200);
 }
 
 #[tokio::test]
@@ -515,12 +525,7 @@ async fn keys_are_renewed_and_a_copied_one_ends_the_connection() {
     assert_eq!(ai.renew().await.0, 200);
     assert_eq!(ai.renew().await.0, 200);
     // Somebody shows the one before: it was copied.
-    let current = std::mem::replace(&mut ai.refresh, old_refresh);
-    assert_eq!(ai.renew().await.0, 400);
-    assert!(ai.is_in().await, "an older one than that proves nothing");
-    ai.refresh = current.clone();
-    assert_eq!(ai.renew().await.0, 200);
-    ai.refresh = current;
+    ai.refresh = old_refresh;
     assert_eq!(ai.renew().await.0, 400);
     assert!(!ai.is_in().await);
     assert!(connections(&mara).await.is_empty());
@@ -635,22 +640,16 @@ async fn nobody_is_talked_into_a_connection() {
         assert_eq!(status, 400, "{field}");
         assert!(v["go_to"].is_null(), "{v}");
     }
-    // A known one hears what is wrong.
-    for (field, value, error) in [
-        ("response_type", json!("token"), "unsupported_response_type"),
-        ("code_challenge_method", json!("plain"), "invalid_request"),
-        ("code_challenge", json!("short"), "invalid_request"),
-        (
-            "resource",
-            json!("https://other.example/mcp"),
-            "invalid_target",
-        ),
+    // A known one neither: the person did not agree to go there.
+    for (field, value) in [
+        ("response_type", json!("token")),
+        ("code_challenge_method", json!("plain")),
+        ("code_challenge", json!("short")),
+        ("resource", json!("https://other.example/mcp")),
     ] {
         let (status, v) = check(&spoil(field, value)).await;
-        assert_eq!(status, 200, "{field}: {v}");
-        let to = v["go_to"].as_str().unwrap();
-        assert_eq!(part(to, "error").as_deref(), Some(error), "{field}");
-        assert_eq!(part(to, "iss"), Some(s.url.clone()));
+        assert_eq!(status, 400, "{field}");
+        assert!(v["go_to"].is_null(), "{v}");
     }
     let no = mara
         .browser
@@ -659,6 +658,10 @@ async fn nobody_is_talked_into_a_connection() {
     assert_eq!(
         part(no["go_to"].as_str().unwrap(), "error").as_deref(),
         Some("access_denied")
+    );
+    assert_eq!(
+        part(no["go_to"].as_str().unwrap(), "iss"),
+        Some(s.url.clone())
     );
     // Letting somebody in needs the person itself, at this very page.
     let r = reqwest::Client::new()

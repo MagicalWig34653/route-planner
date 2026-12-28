@@ -151,6 +151,9 @@ async fn change_user(
         ] {
             sqlx::query(sql).bind(id).execute(&mut *tx).await?;
         }
+        // Whoever is signed in or let in did not come through that passkey for sure.
+        sessions::end_all(&mut *tx, id, None).await?;
+        connections::end_all(&mut tx, id).await?;
     }
     sqlx::query(
         "UPDATE users SET is_admin = COALESCE(?, is_admin), is_blocked = COALESCE(?, is_blocked) WHERE id = ?",
@@ -162,9 +165,12 @@ async fn change_user(
     .await?;
     if change.is_admin == Some(false) {
         connections::no_longer_admin(&mut *tx, id).await?;
+        invitations::withdraw_from(&mut *tx, id).await?;
     }
     if change.is_blocked == Some(true) {
         sessions::end_all(&mut *tx, id, None).await?;
+        connections::end_all(&mut tx, id).await?;
+        invitations::withdraw_from(&mut *tx, id).await?;
         sqlx::query("DELETE FROM flows WHERE user_id = ?")
             .bind(id)
             .execute(&mut *tx)
@@ -249,7 +255,7 @@ struct Invite {
 /// With an address and mails the link is sent, otherwise it is shown once to be handed over.
 async fn invite(
     State(app): State<App>,
-    me: SignedIn,
+    Confirmed(me): Confirmed,
     Input(i): Input<Invite>,
 ) -> Result<Json<Value>> {
     let email = i

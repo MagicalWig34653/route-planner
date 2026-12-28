@@ -17,11 +17,11 @@ use router_wasm::engine::{self, Preferences};
 use router_wasm::source::{RangeFetcher, RangeSource};
 use serde::Deserialize;
 use serde_json::Value;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::runtime::Handle;
-use tokio::sync::Semaphore;
+use tokio::sync::{Semaphore, SemaphorePermit};
 use uuid::Uuid;
 
 const MAX_POINTS: usize = 50;
@@ -33,6 +33,40 @@ const PER_HOUR: i64 = 300;
 const TIME: Duration = Duration::from_secs(50);
 /// The search takes a whole core and a lot of memory.
 static AT_ONCE: Semaphore = Semaphore::const_new(2);
+const WAIT: Duration = Duration::from_secs(20);
+
+/// One search per person, so that nobody keeps the others waiting.
+static BUSY: Mutex<BTreeSet<u64>> = Mutex::new(BTreeSet::new());
+
+struct Turn {
+    user_id: u64,
+    _permit: Option<SemaphorePermit<'static>>,
+}
+
+impl Turn {
+    async fn take(user_id: u64) -> Result<Self> {
+        const LATER: &str = "Gerade wird schon viel geplant. Versuche es gleich noch einmal.";
+        if !BUSY.lock().expect("no panics while locked").insert(user_id) {
+            return Err(Error::Unavailable(LATER.into()));
+        }
+        let mut turn = Self {
+            user_id,
+            _permit: None,
+        };
+        let permit = tokio::time::timeout(WAIT, AT_ONCE.acquire()).await;
+        let permit = permit.map_err(|_| Error::Unavailable(LATER.into()))?;
+        turn._permit = Some(permit.expect("never closed"));
+        Ok(turn)
+    }
+}
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        BUSY.lock()
+            .expect("no panics while locked")
+            .remove(&self.user_id);
+    }
+}
 
 #[derive(Deserialize)]
 struct Stop {
@@ -141,7 +175,7 @@ async fn ways(
         };
     }
     brake::count(&app.db, &format!("plan {user_id}"), PER_HOUR, 60).await?;
-    let turn = AT_ONCE.acquire().await.expect("never closed");
+    let turn = Turn::take(user_id).await?;
 
     let source = Arc::new(RangeSource::new(Arc::new(Roads {
         files: app.files.clone(),
@@ -246,7 +280,7 @@ pub async fn plan(app: &App, user_id: u64, wish: &Value) -> Result<u64> {
         folder_id: Some(wish.folder_id),
         version: None,
     };
-    routes::create(&app.db, user_id, save).await
+    routes::create(app, user_id, save).await
 }
 
 #[derive(Deserialize)]

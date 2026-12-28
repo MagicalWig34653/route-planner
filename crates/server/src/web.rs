@@ -3,10 +3,10 @@
 use crate::config::Config;
 use crate::countries::Countries;
 use crate::error::{Error, Result};
-use crate::links;
+use crate::links::{self, Sender};
 use crate::mapfiles::{MapFiles, Range, parse_range};
 use crate::proxy;
-use crate::sessions;
+use crate::sessions::{self, SignedIn};
 use crate::sites::{self, Site};
 use crate::storage::Storage;
 use crate::traffic::{Counted, Traffic};
@@ -59,12 +59,21 @@ pub struct Caller {
 /// JSON of a request; anything else is answered in words.
 pub struct Input<T>(pub T);
 
-impl<T: DeserializeOwned> FromRequest<App> for Input<T> {
+impl<T: DeserializeOwned + Send> FromRequest<App> for Input<T> {
     type Rejection = Error;
 
     async fn from_request(request: Request, app: &App) -> Result<Self> {
+        let known = request.extensions();
+        let checked = known.get::<SignedIn>().cloned();
+        let caller = known.get::<Caller>().cloned();
         match Json::from_request(request, app).await {
-            Ok(Json(value)) => Ok(Self(value)),
+            Ok(Json(value)) => {
+                // The rest of a request can come much later than its beginning. What was true then may be over.
+                if let Some((me, caller)) = checked.zip(caller) {
+                    me.check_again(app, &caller).await?;
+                }
+                Ok(Self(value))
+            }
             Err(e) => {
                 tracing::debug!("request not understood: {e}");
                 Err(Error::Invalid(
@@ -89,11 +98,14 @@ pub fn client_ip(app: &App, parts: &Parts) -> IpAddr {
         .extensions
         .get::<ConnectInfo<SocketAddr>>()
         .map_or(IpAddr::from([0, 0, 0, 0]), |c| c.0.ip());
-    let forwarded = parts
+    // Whatever bytes the sender put in front, the part of the proxy at the end still counts.
+    let forwarded: Vec<_> = parts
         .headers
         .get_all("x-forwarded-for")
         .iter()
-        .filter_map(|v| v.to_str().ok());
+        .map(|v| String::from_utf8_lossy(v.as_bytes()))
+        .collect();
+    let forwarded = forwarded.iter().map(|v| v.as_ref());
     app.config.proxies.client_ip(peer, forwarded)
 }
 
@@ -217,8 +229,18 @@ async fn map_file(
     build(base, body)
 }
 
-async fn create_link(State(app): State<App>, caller: Caller, gpx: Bytes) -> Result<Response> {
-    let shared = links::create(&app.db, &caller.network, &gpx).await?;
+async fn create_link(
+    State(app): State<App>,
+    caller: Caller,
+    me: std::result::Result<SignedIn, Error>,
+    gpx: Bytes,
+) -> Result<Response> {
+    let sender = match me {
+        Ok(me) => Sender::Account(me.user.id),
+        Err(Error::NotSignedIn) => Sender::Network(&caller.network),
+        Err(e) => return Err(e),
+    };
+    let shared = links::create(&app.db, sender, &gpx).await?;
     let url = format!("{}/l/{}.gpx", caller.site.origin, shared.token);
     Ok((
         StatusCode::CREATED,

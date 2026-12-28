@@ -5,7 +5,7 @@
 use crate::connections::{self, Access, Visitor};
 use crate::drawing::distance;
 use crate::error::{Error, Result, invalid};
-use crate::links;
+use crate::links::{self, Sender};
 use crate::planning;
 use crate::routes;
 use crate::sessions::SignedIn;
@@ -216,7 +216,7 @@ const TOOLS: &[Tool] = &[
         name: "invite",
         needs: Access::Admin,
         does: Does::Ask(Method::POST, "/admin/invitations"),
-        is_grave: false,
+        is_grave: true,
         description: "Invite somebody. With an email and a mail server the link is mailed, otherwise it is returned once: \
             whoever has it can make an account within 14 days.",
         arguments: || json!({"email": {"type": "string", "optional": true}}),
@@ -236,14 +236,6 @@ const TOOLS: &[Tool] = &[
         is_grave: false,
         description: "Whether only invited people can make an account (invite) or everybody (open).",
         arguments: nothing,
-    },
-    Tool {
-        name: "registration_set",
-        needs: Access::Admin,
-        does: Does::Ask(Method::PUT, "/admin/settings"),
-        is_grave: true,
-        description: "Let only invited people make an account (invite), or everybody (open, needs a mail server).",
-        arguments: || json!({"registration": {"type": "string", "enum": ["invite", "open"]}}),
     },
     Tool {
         name: "storage_status",
@@ -451,8 +443,7 @@ async fn call(
         }
         Does::ShareLink => {
             let (_, drawing) = routes::read(&app.db, user_id, route_id(arguments)?).await?;
-            let shared =
-                links::create(&app.db, &format!("account {user_id}"), &drawing.gpx()?).await?;
+            let shared = links::create(&app.db, Sender::Account(user_id), &drawing.gpx()?).await?;
             Ok(json!({
                 "url": format!("{}/l/{}.gpx", caller.site.origin, shared.token),
                 "expires_at": shared.expires_at,
