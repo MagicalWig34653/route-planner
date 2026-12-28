@@ -9,7 +9,7 @@
 
   const middle = $derived(Math.min(GRIP + firstHeight, sheetHeight));
   const rest = $derived(high ? sheetHeight : low ? Math.min(LOW, middle) : middle);
-  const shown = $derived(Math.max(LOW, Math.min(sheetHeight, rest - pull)));
+  const shown = $derived(Math.max(Math.min(LOW, middle), Math.min(sheetHeight, rest - pull)));
   $effect(() => { if (!start && !high) visible = rest; });
   $effect(() => { if (!high) scroller.scrollTop = 0; });
 

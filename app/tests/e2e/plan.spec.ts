@@ -70,6 +70,18 @@ test('tapping the map plans a route with surface, climbing and time', async ({ p
   await expect(point(page, 1)).toHaveAccessibleName(/^Punkt 1, Wernigerode/);
 });
 
+test('quick taps at different places all count, a double tap only zooms', async ({ page, open }) => {
+  await open({ view: VIEW });
+  const spots = await Promise.all([RAILWAY, REDDEBER, SILSTEDT].map((place) => onScreen(page, place)));
+  for (const { x, y } of spots) await page.mouse.click(x, y);
+  await expect(page.locator('.route-point')).toHaveCount(3);
+  await finished(page);
+  const { x, y } = await onScreen(page, CHARLOTTENLUST);
+  await page.mouse.dblclick(x, y);
+  await page.waitForTimeout(600);
+  await expect(page.locator('.route-point')).toHaveCount(3);
+});
+
 test('undo and redo bring back exactly the same route', async ({ page, open }) => {
   await open({ view: VIEW });
   await plan(page, RAILWAY, REDDEBER);

@@ -15,6 +15,7 @@
   const LINE_REACH = 16;
   /** Time in which a second tap means zooming. */
   const DOUBLE_TAP_MS = 260;
+  const DOUBLE_TAP_REACH = 40;
 
   const lonLat = (line: Coordinate[]) => line.map(([lon, lat]) => [lon, lat]);
   const feature = (coordinates: number[][], properties: Record<string, unknown> = {}): Feature => ({ type: 'Feature', properties, geometry: { type: 'LineString', coordinates } });
@@ -162,7 +163,7 @@
 
   // ---- taps ----
   onMount(() => {
-    let waiting: ReturnType<typeof setTimeout> | undefined;
+    let waiting: { timer: ReturnType<typeof setTimeout>; at: { x: number; y: number }; go: () => void } | undefined;
     const tap = ({ lng, lat }: { lng: number; lat: number }) => {
       if (planner.selection) { planner.selection = null; return; }
       const at: LonLat = [lng, lat];
@@ -175,9 +176,16 @@
       }
       planner.add(at);
     };
-    const click = ({ lngLat }: { lngLat: { lng: number; lat: number } }) => {
-      if (waiting) { clearTimeout(waiting); waiting = undefined; return; }
-      waiting = setTimeout(() => { waiting = undefined; tap(lngLat); }, DOUBLE_TAP_MS);
+    const click = ({ lngLat, point: at }: { lngLat: { lng: number; lat: number }; point: { x: number; y: number } }) => {
+      const before = waiting;
+      if (before) {
+        clearTimeout(before.timer);
+        waiting = undefined;
+        if (Math.hypot(at.x - before.at.x, at.y - before.at.y) < DOUBLE_TAP_REACH) return;
+        before.go(); // somewhere else: two quick taps, not one double tap
+      }
+      const go = () => { waiting = undefined; tap(lngLat); };
+      waiting = { timer: setTimeout(go, DOUBLE_TAP_MS), at, go };
     };
     const canvas = map.getCanvas();
     const key = (event: KeyboardEvent) => { if (event.key === 'Enter') tap(map.getCenter()); };
@@ -194,7 +202,7 @@
     style();
     ahead();
     return () => {
-      clearTimeout(waiting);
+      clearTimeout(waiting?.timer);
       canvas.removeEventListener('keydown', key);
       map.off('click', click);
       map.off('style.load', style);
