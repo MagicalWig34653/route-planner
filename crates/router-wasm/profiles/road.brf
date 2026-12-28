@@ -1,3 +1,6 @@
+# Road bike. Based on fastbike.brf of BRouter; changed for this planner:
+# big roads only when there is hardly another way (avoid_big_roads), no zigzag through
+# side streets, gravel and cobbles cost extra on every class of road.
 #
 # A fastbike could be a racing bike or a speed pedelec.
 # But also at night or in rainy weather you might want
@@ -21,6 +24,7 @@ assign validForBikes = true
 # Use the following switches to change behaviour
 assign allow_steps           = true   # %allow_steps% | Set to false to disallow steps | boolean
 assign allow_ferries         = true   # %allow_ferries% | set to false to disallow ferries | boolean
+assign avoid_big_roads       = true   # %avoid_big_roads% | Use trunk and primary roads only when there is hardly another way | boolean
 assign allow_motorways       = false  # %allow_motorways% | Set to true to allow motorways (useful in Asia / Oceania for example) | boolean
 
 assign use_proposed_cycleroutes = false  # %use_proposed_cycleroutes% | Set to true to consider proposed and regular cycleroutes as equals | boolean
@@ -75,7 +79,7 @@ assign ispaved or surface=paved or surface=asphalt or surface=concrete or surfac
 assign isunpaved not or ispaved or ( and surface= smoothness= ) or surface=fine_gravel or surface=cobblestone smoothness=intermediate
 
 assign turncost = if junction=roundabout then 0
-                  else 90
+                  else 150
 assign initialclassifier =
      if route=ferry then 1
      else 0
@@ -148,6 +152,13 @@ assign badoneway =
 
 assign hascycleway = not
   and ( or cycleway= cycleway=no|none ) and ( or cycleway:left= cycleway:left=no ) and ( or cycleway:right= cycleway:right=no ) ( or cycleway:both= cycleway:both=no )
+
+# a track beside the road, on the side of the direction of travel
+assign hastrack = or cycleway=track|opposite_track
+                  or cycleway:both=track
+                  if reversedirection=yes then cycleway:left=track else cycleway:right=track
+
+assign iscobbled surface=cobblestone|sett
 
 assign onewaypenalty =
        if ( badoneway ) then
@@ -245,18 +256,19 @@ assign costfactor
 
 
   switch or highway=motorway highway=motorway_link    switch allow_motorways 1.5 10000
-  switch or highway=trunk highway=trunk_link          switch allow_motorways 1.5 10
-  switch or highway=primary highway=primary_link      1.2
-  switch or highway=secondary highway=secondary_link  1.1
-  switch or highway=tertiary highway=tertiary_link    1.0
+  switch or highway=trunk highway=trunk_link          switch hastrack 1.3 switch avoid_big_roads 25 4
+  switch or highway=primary highway=primary_link      switch hastrack 1.2 switch avoid_big_roads 8 switch isunpaved 10 switch iscobbled 3 1.2
+  switch or highway=secondary highway=secondary_link  switch isunpaved 10 switch iscobbled 3 1.1
+  switch or highway=tertiary highway=tertiary_link    switch isunpaved 10 switch iscobbled 3 1.0
   switch    highway=unclassified                      switch isunpaved 10 1.1
   switch    highway=pedestrian                        switch hascycleway 1.3 5
-  switch    highway=steps                             switch allow_steps 120 10000
+  switch    highway=steps                             switch allow_steps 2000 10000
   switch    route=ferry                               switch allow_ferries 5.67 10000
   switch    highway=bridleway                         5
   switch    highway=cycleway                          1.3
-  switch    isresidentialorliving                     switch isunpaved 10 1.2
-  switch    highway=service                           switch isunpaved 10 1.2
+  switch    or highway=living_street living_street=yes switch isunpaved 10 switch iscobbled 3.5 2.0
+  switch    isresidentialorliving                     switch isunpaved 10 switch iscobbled 3.5 1.6
+  switch    highway=service                           switch isunpaved 10 switch iscobbled 3.5 1.8
   switch or highway=track or highway=road or highway=path highway=footway
    switch tracktype=grade1 switch isunpaved 3 1.2
    switch tracktype=grade2 switch isunpaved 10 3

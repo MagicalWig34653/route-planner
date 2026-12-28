@@ -5,7 +5,10 @@
 pub mod mailbox;
 pub mod passkey;
 pub mod people;
+<<<<<<< HEAD
 pub mod s3;
+=======
+>>>>>>> origin/main
 
 use reqwest::{Method, StatusCode};
 use serde_json::Value;

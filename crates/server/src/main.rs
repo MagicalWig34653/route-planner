@@ -2,10 +2,16 @@ use route_planner::config::Config;
 use route_planner::countries::Countries;
 use route_planner::invitations::{self, Kind, New};
 use route_planner::mapfiles::MapFiles;
+<<<<<<< HEAD
 use route_planner::storage::Storage;
 use route_planner::traffic::{self, Traffic};
 use route_planner::web::{self, App};
 use route_planner::{accounts, cleanup, mail, pictures, sites, storage_admin};
+=======
+use route_planner::traffic::{self, Traffic};
+use route_planner::web::{self, App};
+use route_planner::{accounts, cleanup, mail, sites};
+>>>>>>> origin/main
 use sqlx::mysql::{MySqlConnectOptions, MySqlPoolOptions};
 use sqlx::{Connection, MySqlConnection, MySqlPool};
 use std::net::SocketAddr;
@@ -13,8 +19,12 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Duration;
 
+<<<<<<< HEAD
 const USAGE: &str =
     "usage: route-planner [serve | healthcheck | admin-link [--email ADDRESS] | data push]";
+=======
+const USAGE: &str = "usage: route-planner [serve | healthcheck | admin-link [--email ADDRESS]]";
+>>>>>>> origin/main
 
 type Failure = Box<dyn std::error::Error>;
 
@@ -34,7 +44,10 @@ async fn main() -> ExitCode {
         ["healthcheck"] => healthcheck().await,
         ["admin-link"] => admin_link(None).await,
         ["admin-link", "--email", email] => admin_link(Some(email)).await,
+<<<<<<< HEAD
         ["data", "push"] => push_data().await,
+=======
+>>>>>>> origin/main
         _ => Err(USAGE.into()),
     };
     match done {
@@ -104,11 +117,18 @@ async fn serve() -> Result<(), Failure> {
         pictures_changed: Arc::default(),
         traffic: traffic.clone(),
         countries: Arc::new(Countries::open(&config.countries)),
+<<<<<<< HEAD
         config,
     };
     tokio::spawn(traffic::save_regularly(db.clone(), traffic.clone()));
     tokio::spawn(cleanup::regularly(db.clone()));
     tokio::spawn(pictures::work(app.clone()));
+=======
+        config: Arc::new(config),
+    };
+    tokio::spawn(traffic::save_regularly(db.clone(), traffic.clone()));
+    tokio::spawn(cleanup::regularly(db.clone()));
+>>>>>>> origin/main
     let listener = tokio::net::TcpListener::bind(app.config.listen).await?;
     tracing::info!(
         "listening on {}, public address {}",
@@ -155,6 +175,7 @@ async fn admin_link(email: Option<&str>) -> Result<(), Failure> {
     Ok(())
 }
 
+<<<<<<< HEAD
 /// Copies the map files of this server to the S3 connection entered in the app.
 async fn push_data() -> Result<(), Failure> {
     let config = Arc::new(Config::from_env()?);
@@ -165,6 +186,8 @@ async fn push_data() -> Result<(), Failure> {
     Ok(())
 }
 
+=======
+>>>>>>> origin/main
 async fn shutdown() {
     let mut terminate = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
         .expect("signals are available");

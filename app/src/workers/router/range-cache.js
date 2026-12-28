@@ -30,3 +30,14 @@ export function copyRange(have, offset, length) {
 export function store(have, firstBlock, bytes) {
   for (let i = 0; i * BLOCK < bytes.length; i++) have.set(firstBlock + i, bytes.subarray(i * BLOCK, (i + 1) * BLOCK));
 }
+
+/** Drops the blocks loaded first until at most `most` are left in all files together. */
+export function forgetOldest(caches, most) {
+  let count = caches.reduce((sum, have) => sum + have.size, 0);
+  for (const have of caches)
+    for (const key of have.keys()) {
+      if (count <= most) return;
+      have.delete(key);
+      count--;
+    }
+}

@@ -153,6 +153,6 @@ Downloads and results need about 60 GB. Set `ROUTE_PLANNER_DATA` to a folder on 
 1. Map: download the Geofabrik extracts listed in `tools/map/countries.txt` to `$ROUTE_PLANNER_DATA/pbf`, then
    `tools/map/build_map.py split <country> ...`, `overview`, `ocean` and `build`.
 2. Search: `tools/search/build_all.sh`, then `node bench/search.mjs bench/queries.json`.
-3. Routing: download the `rd5` files from brouter.de to `$ROUTE_PLANNER_DATA/rd5`, `npm run build` in `bench`, then
+3. Routing: download the `rd5` files from brouter.de to `$ROUTE_PLANNER_DATA/rd5`, `npm ci && npm run build:router` in `app`, `npm ci` in `bench`, then
    `node routing.mjs <region> <road|gravel> 5`, `node loading.mjs <region> <slow|good> 32768 1.4 2` and `python3 summary.py <results>`.
 4. Ascent: `cargo run --release --example route`, then `tools/elevation/compare.py < routes.jsonl`.

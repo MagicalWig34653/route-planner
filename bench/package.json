@@ -2,12 +2,7 @@
   "name": "route-planner-bench",
   "private": true,
   "type": "module",
-  "scripts": {
-    "build": "./build-wasm.sh",
-    "test": "node --test"
-  },
   "devDependencies": {
-    "binaryen": "134.0.0",
     "playwright-core": "1.66.1"
   }
 }
