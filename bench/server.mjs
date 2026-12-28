@@ -12,6 +12,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
  */
 export function startServer({ mounts, port = 0, latencyMs = 0, bitsPerSecond = 0 }) {
   let lineFreeAt = 0;
+  const setNetwork = (network) => ({ latencyMs = 0, bitsPerSecond = 0 } = network);
   const throttled = async (chunk) => {
     if (!bitsPerSecond) return;
     lineFreeAt = Math.max(lineFreeAt, performance.now()) + (chunk.length * 8000) / bitsPerSecond;
@@ -40,5 +41,5 @@ export function startServer({ mounts, port = 0, latencyMs = 0, bitsPerSecond = 0
       res.headersSent ? res.destroy() : res.writeHead(404).end();
     }
   });
-  return new Promise((ready) => server.listen(port, '127.0.0.1', () => ready({ port: server.address().port, close: () => server.close() })));
+  return new Promise((ready) => server.listen(port, '127.0.0.1', () => ready({ port: server.address().port, setNetwork, close: () => server.close() })));
 }
