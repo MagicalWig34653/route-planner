@@ -1,8 +1,10 @@
 use route_planner::config::Config;
+use route_planner::countries::Countries;
+use route_planner::invitations::{self, Kind, New};
 use route_planner::mapfiles::MapFiles;
-use route_planner::sites;
 use route_planner::traffic::{self, Traffic};
 use route_planner::web::{self, App};
+use route_planner::{accounts, cleanup, mail, sites};
 use sqlx::mysql::{MySqlConnectOptions, MySqlPoolOptions};
 use sqlx::{Connection, MySqlConnection, MySqlPool};
 use std::net::SocketAddr;
@@ -10,7 +12,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Duration;
 
-const USAGE: &str = "usage: route-planner [serve | healthcheck]";
+const USAGE: &str = "usage: route-planner [serve | healthcheck | admin-link [--email ADDRESS]]";
 
 type Failure = Box<dyn std::error::Error>;
 
@@ -28,6 +30,8 @@ async fn main() -> ExitCode {
     let done = match args.as_slice() {
         [] | ["serve"] => serve().await,
         ["healthcheck"] => healthcheck().await,
+        ["admin-link"] => admin_link(None).await,
+        ["admin-link", "--email", email] => admin_link(Some(email)).await,
         _ => Err(USAGE.into()),
     };
     match done {
@@ -92,9 +96,11 @@ async fn serve() -> Result<(), Failure> {
         db: db.clone(),
         files: MapFiles::new(config.data_dir.clone()),
         traffic: traffic.clone(),
+        countries: Arc::new(Countries::open(&config.countries)),
         config: Arc::new(config),
     };
     tokio::spawn(traffic::save_regularly(db.clone(), traffic.clone()));
+    tokio::spawn(cleanup::regularly(db.clone()));
     let listener = tokio::net::TcpListener::bind(app.config.listen).await?;
     tracing::info!(
         "listening on {}, public address {}",
@@ -108,6 +114,36 @@ async fn serve() -> Result<(), Failure> {
     .with_graceful_shutdown(shutdown())
     .await?;
     traffic::save(&db, &traffic).await;
+    Ok(())
+}
+
+/// A link for the first admin, or for an admin who lost every passkey. Whoever reaches this command owns the server.
+async fn admin_link(email: Option<&str>) -> Result<(), Failure> {
+    let db = connect(&Config::from_env()?).await?;
+    let (kind, user_id) = match email {
+        None if accounts::has_admin(&db).await? => {
+            return Err(
+                "there is already an admin; a new way in for one of them: --email ADDRESS".into(),
+            );
+        }
+        None => (Kind::FirstAdmin, None),
+        Some(email) => {
+            let email = mail::address(email).ok_or("not an e-mail address")?;
+            let user = accounts::by_email(&db, &email).await?;
+            let admin = user
+                .filter(|u| u.is_admin)
+                .ok_or("no admin has this address")?;
+            (Kind::Setup, Some(admin.id))
+        }
+    };
+    let new = New {
+        kind,
+        user_id,
+        email: None,
+        created_by: None,
+    };
+    println!("{}", invitations::create(&db, new).await?.link);
+    eprintln!("Works once, for 60 minutes. Older links stopped working.");
     Ok(())
 }
 

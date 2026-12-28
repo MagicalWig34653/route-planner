@@ -4,6 +4,11 @@ Neueste oben. Jede Zeile: was gilt, warum, wann.
 
 | Datum | Entscheidung | Grund |
 |---|---|---|
+| 28.12.2026 | Beim Domainumzug fragt der Server die neue Adresse selbst und erkennt sich an einer Antwort, die nur er geben kann. Gibt es noch keinen Passkey, wird die Adresse nur berichtigt | Ein Tippfehler darf niemanden aussperren, und auf eine fremde Adresse darf niemand geführt werden |
+| 28.12.2026 | Admins bekommen keine Ersatzcodes. Sind alle Passkeys weg, hilft ein Link vom Server (`admin-link --email`) | Ein Ersatzcode wäre ein zweiter, schwächerer Weg in ein Konto, das alle anderen verwaltet |
+| 28.12.2026 | Ein Einrichtungslink ersetzt die ganze Anmeldung: frühere Passkeys, Passwort, Ersatzcodes und Geräte gelten danach nicht mehr | Er ist für verlorene Geräte da. Was verloren ist, soll nichts mehr öffnen |
+| 28.12.2026 | Anmelden mit Passwort gibt es erst, wenn ein Mailserver eingetragen ist | Ohne Mail gäbe es weder den Code bei auffälligen Anmeldungen noch einen Weg zu einem neuen Passwort |
+| 28.12.2026 | Wichtige Änderungen (Passkeys, Rechte, Adresse, Löschen) verlangen, dass man sich in den letzten 15 Minuten ausgewiesen hat | Ein offen liegendes Handy reicht so nicht, um ein Konto zu übernehmen |
 | 28.12.2026 | Der Dienst kennt seine Adressen aus der Datenbank. Schnittstelle, Links und Passkeys nutzen nur diese, nie den Namen aus der Anfrage | Sonst könnte eine fremde Adresse, die auf den Server zeigt, Anmeldungen oder Links unterschieben |
 | 28.12.2026 | Links für Radcomputer: höchstens 5 MB, 30 Tage, 30 je Stunde und Absender, nur echte GPX-Strecken, die Datei bleibt Zeichen für Zeichen gleich | Das ist das Einzige, was ohne Konto auf den Server kommt. Es soll kein kostenloser Dateispeicher werden |
 | 28.12.2026 | Datenbankänderungen fügen nur hinzu. Eine ältere Fassung läuft mit einer neueren Datenbank weiter | Der Rückweg nach einem Update braucht dann keine Sicherung |
