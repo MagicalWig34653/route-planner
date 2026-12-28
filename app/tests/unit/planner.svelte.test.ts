@@ -47,6 +47,38 @@ async function planned(...lons: number[]) {
 const routers = () => workers.filter(({ url }) => String(url).includes('router'));
 beforeEach(() => { hold = false; waiting = []; workers = []; });
 
+describe('long legs', () => {
+  const line = (from: LonLat, to: LonLat): Line => ({ coordinates: [[...from, 5], [...to, 5]], sections: sections('gravel') });
+  const start = async (afar: ConstructorParameters<typeof Planner>[1]) => {
+    indexedDB.deleteDatabase('route-planner');
+    const planner = new Planner({ version: '1', roads: {}, blocks: [], search: [] }, afar);
+    await settle();
+    return planner;
+  };
+
+  test('take the way the service knows, and the own search where it knows none', async () => {
+    const planner = await start(async (from, to) => (to[0] > 11 ? line(from, to) : null));
+    planner.add([10, 50]);
+    planner.add([12, 50]);
+    planner.add([10.5, 50]);
+    await settle();
+    expect(planner.plan.legs.map(({ id }) => planner.lines.get(id)!.sections[0].surface)).toEqual(['gravel', 'asphalt']);
+  });
+
+  test('do not keep the next one waiting once nobody wants them', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    const planner = await start((from, to, _bike, _avoid, signal) => (to[0] > 11 ? new Promise((resolve) => signal.addEventListener('abort', () => resolve(null))) : Promise.resolve(null)));
+    planner.add([10, 50]);
+    planner.add([12, 50]);
+    planner.undo();
+    planner.add([10.5, 50]);
+    await vi.advanceTimersByTimeAsync(2000);
+    vi.useRealTimers();
+    await settle();
+    expect([...planner.lines.values()].map(({ sections }) => sections[0].surface)).toEqual(['asphalt']);
+  });
+});
+
 describe('figures', () => {
   test('stay when the route gets a name', async () => {
     const planner = await planned(10, 10.1);

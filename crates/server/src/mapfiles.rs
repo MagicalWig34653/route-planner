@@ -7,7 +7,7 @@ use crate::crypto::digest;
 use crate::error::{Error, Result};
 use crate::storage::Storage;
 use bytes::Bytes;
-use futures::{Stream, StreamExt};
+use futures::{Stream, StreamExt, TryStreamExt};
 use object_store::aws::AmazonS3;
 use object_store::{GetOptions, ObjectStore, ObjectStoreExt, path::Path as ObjectPath};
 use std::collections::HashMap;
@@ -232,6 +232,17 @@ impl MapFiles {
                 }
             }
         })
+    }
+
+    /// The bytes `start..end` in one piece.
+    pub async fn read(&self, name: &str, found: &Found, start: u64, end: u64) -> Result<Vec<u8>> {
+        let parts = self.stream(name.to_owned(), found.clone(), start, end);
+        parts
+            .try_fold(Vec::new(), async |mut all, part| {
+                all.extend_from_slice(&part);
+                Ok(all)
+            })
+            .await
     }
 
     async fn block(

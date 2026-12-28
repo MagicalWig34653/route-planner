@@ -3,6 +3,7 @@
   import Sheet from '../../ui/Sheet.svelte';
   import Switch from '../../ui/Switch.svelte';
   import type { Planner } from '../planner.svelte';
+  import { suggestedName } from '../words';
 
   let { planner, open = $bindable(false) }: { planner: Planner; open?: boolean } = $props();
   let hideEnds = $state(false), busy = $state(false), copied = $state(false);
@@ -13,11 +14,7 @@
   const { plan } = $derived(planner);
   /** Below this, nothing much would be left between the hidden ends. */
   const mayHide = $derived(planner.route.length > 2000);
-  const suggestion = $derived.by(() => {
-    const names = plan.points.map(({ at }) => planner.nameOf(at)).filter((name) => name !== undefined);
-    const last = names.findLast((name) => name !== names[0]);
-    return plan.closed || !last ? `Runde ${names[0] ?? ''}`.trim() : `${names[0]} – ${last}`;
-  });
+  const suggestion = $derived(suggestedName(planner));
 
   // A link belongs to exactly what was shared. After any change there has to be a new one.
   $effect(() => {
@@ -90,7 +87,7 @@
     <Button icon="link" disabled={busy} onclick={share}>{busy ? 'Link wird angelegt …' : 'Link für den Radcomputer'}</Button>
   {/if}
   {#if problem}<p role="alert" class="problem">{problem}</p>{/if}
-  <p class="soft">Deine Strecke bleibt in diesem Browser. Erst der Link legt sie auf den Server, dort gilt er 30 Tage.</p>
+  <p class="soft">Der Link legt diese Datei auf den Server. Dort gilt er 30 Tage, für alle, die ihn haben.</p>
 </Sheet>
 
 <style>

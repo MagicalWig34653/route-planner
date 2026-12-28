@@ -4,6 +4,12 @@ Neueste oben. Jede Zeile: was gilt, warum, wann.
 
 | Datum | Entscheidung | Grund |
 |---|---|---|
+| 29.12.2026 | KI-Programme verbinden sich über OAuth mit PKCE und melden sich selbst an. Die Person wählt: nur ansehen, ansehen und ändern, oder als Admin auch den Server verwalten | So machen es Claude und ChatGPT. Niemand muss Schlüssel kopieren, und jede Verbindung lässt sich einzeln trennen |
+| 29.12.2026 | Eine KI kann nicht: Adminrechte vergeben, Konten sperren oder löschen, neue Zugänge ausstellen, die Registrierung öffnen, S3, Mailserver oder Adresse ändern | Eine fremde Anweisung in einem Text könnte sie dazu bringen. Was entscheidet, wer hereinkommt, macht ein Mensch in der App |
+| 29.12.2026 | Admins sehen keine Routen anderer, nur deren Anzahl | Routen zeigen, wo jemand wohnt |
+| 29.12.2026 | Sichern überschreibt eine Route nur, wenn sie aus der gesicherten Fassung entstanden ist. Hat ein anderes Gerät sie geändert, fragt die App | Zwei Geräte sollen sich nie still etwas wegnehmen |
+| 29.12.2026 | Neue Routenbilder kommen erst in die Datenbank und ziehen von dort nach S3 | Sichern geht auch, wenn S3 gerade nicht antwortet |
+| 29.12.2026 | Von der KI geplante Routen rechnet der Server mit demselben Rechner, demselben Wegenetz und derselben Höhenmessung wie die App | Die Zahlen in der Liste und auf der Karte sind gleich |
 | 28.12.2026 | Bis der Name feststeht, baut der Server das Image selbst aus dem Quelltext. Deshalb gibt es zuerst nur Docker Compose, noch kein Swarm | Es darf kein Image unter einem vorläufigen Namen erscheinen, und Swarm braucht eines aus einer Registry |
 | 28.12.2026 | Vor jeder Umstellung prüft die neue Fassung selbst, ob sie mit den Einstellungen und dem Datenschlüssel startet | Bei einem Fehler läuft die alte Fassung weiter |
 | 28.12.2026 | Eine S3-Verbindung für Karten und Bilder, Adresse, Region, Bucket und Schlüssel sind reine Einstellungen. Der Server probiert sie aus, bevor er sie behält | Jeder S3-Anbieter passt, und ein Tippfehler fällt sofort auf statt erst bei der ersten Karte |

@@ -18,6 +18,8 @@ use serde_json::{Value, json};
 /// From this many failures on, a password needs a code by mail as well.
 const SUSPICIOUS: i64 = 5;
 const WRONG_CODES: i64 = 20;
+/// Right ones count too. Enough for anybody, and a million codes stay out of reach.
+const CODES_A_DAY: i64 = 100;
 const MAIL_CODE_MINUTES: u32 = 10;
 
 pub fn routes() -> Router<App> {
@@ -173,9 +175,8 @@ pub async fn check_password(
             Ok(user)
         }
         user => {
-            if let Some(user) = user {
-                brake::note(&app.db, &failures(user.id)).await?;
-            }
+            // Without an account just as much work, so that the time tells nothing.
+            brake::note(&app.db, &failures(user.map_or(0, |u| u.id))).await?;
             invalid("E-Mail-Adresse oder Passwort stimmt nicht.")
         }
     }
@@ -186,6 +187,8 @@ pub async fn check_password(
 pub async fn check_code(app: &App, user: &User, code: &str) -> Result<bool> {
     let key = format!("codes {}", user.id);
     brake::count(&app.db, &key, WRONG_CODES, 15).await?;
+    let daily = format!("codes a day {}", user.id);
+    brake::count(&app.db, &daily, CODES_A_DAY, 24 * 60).await?;
     let is_app_code = code.chars().filter(|c| !c.is_whitespace()).count() == 6;
     let right = if is_app_code {
         passwords::use_totp(&app.db, &app.config.key, user.id, code).await?

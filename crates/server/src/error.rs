@@ -19,6 +19,8 @@ pub enum Error {
     ConfirmIdentity,
     Forbidden(&'static str),
     NotFound,
+    /// Somebody else, or the same person on another device, was faster.
+    ChangedElsewhere,
     TooMany {
         seconds: u64,
     },
@@ -52,6 +54,9 @@ impl Error {
             Error::ConfirmIdentity => "Bitte bestätige kurz, dass du es bist.".into(),
             Error::Forbidden(m) | Error::TooLarge(m) => (*m).into(),
             Error::NotFound => "Das gibt es hier nicht (mehr).".into(),
+            Error::ChangedElsewhere => {
+                "Diese Route wurde inzwischen auf einem anderen Gerät geändert.".into()
+            }
             Error::TooMany { seconds } if *seconds < 90 => {
                 format!("Das waren viele Versuche. Bitte warte {seconds} Sekunden.").into()
             }
@@ -76,6 +81,7 @@ impl Error {
             Error::ConfirmIdentity => (StatusCode::FORBIDDEN, "confirm_identity"),
             Error::Forbidden(_) => (StatusCode::FORBIDDEN, "forbidden"),
             Error::NotFound => (StatusCode::NOT_FOUND, "not_found"),
+            Error::ChangedElsewhere => (StatusCode::CONFLICT, "changed_elsewhere"),
             Error::TooMany { .. } => (StatusCode::TOO_MANY_REQUESTS, "too_many"),
             Error::TooLarge(_) => (StatusCode::PAYLOAD_TOO_LARGE, "too_large"),
             Error::WrongAddress => (StatusCode::MISDIRECTED_REQUEST, "wrong_address"),

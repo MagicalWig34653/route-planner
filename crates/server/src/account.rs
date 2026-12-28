@@ -1,6 +1,7 @@
 //! One's own account: name, address, ways to sign in, devices.
 
 use crate::accounts;
+use crate::connections;
 use crate::error::{Error, Result, invalid};
 use crate::passkeys::{self, PasskeyAuthentication, PasskeyRegistration};
 use crate::register::PendingPassword;
@@ -225,6 +226,8 @@ async fn change_email(
     Input(e): Input<Email>,
 ) -> Result<Json<Value>> {
     let email = mail::valid_address(&e.email)?;
+    // Counted first: the answer tells whether somebody has an account.
+    brake::count(&app.db, &format!("new address {}", me.user.id), 5, 60).await?;
     if accounts::email_taken(&app.db, &email).await? {
         return Err(accounts::email_is_taken());
     }
@@ -232,7 +235,6 @@ async fn change_email(
         set_email(&app, &me, &email, false).await?;
         return Ok(done());
     }
-    brake::count(&app.db, &format!("new address {}", me.user.id), 5, 60).await?;
     let empty = NewEmail {
         email: email.clone(),
         code: String::new(),
@@ -264,6 +266,7 @@ async fn set_email(app: &App, me: &SignedIn, email: &str, confirmed: bool) -> Re
         Err(e) => return Err(e.into()),
         Ok(_) => {}
     }
+    accounts::void_sent_links(&mut *app.db.acquire().await?, me.user.id).await?;
     mail::notify(
         app,
         me.user.email.clone(),
@@ -447,12 +450,16 @@ async fn set_password(
 /// Whoever knew the old password is out.
 async fn password_changed(app: &App, me: &SignedIn) -> Result<()> {
     sessions::end_all(&app.db, me.user.id, Some(me.session_id)).await?;
+    let mut db = app.db.acquire().await?;
+    connections::end_all(&mut db, me.user.id).await?;
+    accounts::void_sent_links(&mut db, me.user.id).await?;
+    drop(db);
     mail::notify(
         app,
         me.user.email.clone(),
         "Dein Passwort wurde geändert",
         format!(
-            "Hallo {},\n\ndein Passwort wurde gerade geändert, alle anderen Geräte sind abgemeldet.\n\n\
+            "Hallo {},\n\ndein Passwort wurde gerade geändert, alle anderen Geräte sind abgemeldet und verbundene KIs getrennt.\n\n\
              Warst du das nicht, sag bitte sofort der Person Bescheid, die den Server betreibt.",
             me.user.name
         ),

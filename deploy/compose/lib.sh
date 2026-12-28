@@ -46,6 +46,9 @@ valid() { # KEY VALUE
       { [[ $2 =~ ^[0-9]{1,5}$ ]] && [ "$2" -ge 1 ] && [ "$2" -le 65535 ]; } || { echo "Der Port muss eine Zahl von 1 bis 65535 sein."; return 1; } ;;
     ROUTE_PLANNER_CACHE_MB)
       [[ $2 =~ ^[0-9]{1,7}$ ]] || { echo "Der Zwischenspeicher ist eine Zahl in Megabyte."; return 1; } ;;
+    ROUTE_PLANNER_ACCOUNT_MB)
+      # Installations from before this setting have none.
+      [[ $2 =~ ^([1-9][0-9]{0,6})?$ ]] || { echo "Der Platz je Konto ist eine Zahl in Megabyte, mindestens 1."; return 1; } ;;
     ROUTE_PLANNER_MAP_DIR)
       [[ $2 =~ ^[^:\$\"\'\#\ ]+$ ]] || { echo "Trage einen Ordner ohne Leerzeichen und Sonderzeichen ein."; return 1; } ;;
     ROUTE_PLANNER_TRUSTED_PROXIES)

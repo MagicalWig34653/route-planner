@@ -2,6 +2,7 @@
 //! password with an authenticator app. The link is used up at the very end, so nobody is stuck half way.
 
 use crate::accounts::{self, Login, NewUser};
+use crate::connections;
 use crate::error::{Error, Result, invalid};
 use crate::flows::{self, Flow};
 use crate::invitations::{self, Invitation, Kind, New};
@@ -165,6 +166,8 @@ async fn start(
                 "Dieser Link gilt nur für die Adresse, an die er ging.".into(),
             ));
         }
+        // Per link, from wherever: the answer tells whether somebody has an account.
+        brake::count(&app.db, &format!("link {}", found.id), 20, 60).await?;
         if accounts::email_taken(&app.db, &email).await? {
             return Err(accounts::email_is_taken());
         }
@@ -512,13 +515,14 @@ async fn finish_reset(
         .execute(&mut *tx)
         .await?;
     sessions::end_all(&mut *tx, user.id, None).await?;
+    connections::end_all(&mut tx, user.id).await?;
     tx.commit().await?;
     mail::notify(
         &app,
         user.email,
         "Dein Passwort wurde geändert",
         format!(
-            "Hallo {},\n\ndein Passwort wurde gerade geändert, alle Geräte sind abgemeldet.\n\n\
+            "Hallo {},\n\ndein Passwort wurde gerade geändert, alle Geräte sind abgemeldet und verbundene KIs getrennt.\n\n\
              Warst du das nicht, sag bitte sofort der Person Bescheid, die den Server betreibt.",
             user.name
         ),

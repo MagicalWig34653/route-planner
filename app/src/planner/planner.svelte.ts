@@ -4,6 +4,7 @@ import { connect, stop, type Remote } from '../workers/rpc';
 import type { RouterActions } from '../workers/router.worker';
 import type { SearchActions } from '../workers/search.worker';
 import { terrain } from '../map/tiles';
+import type { Afar } from './afar';
 import { exportGpx, readGpx } from './gpx';
 import { length } from './heights';
 import { addPoint, closeLoop, drawLeg, emptyPlan, HeldLeg, holdLeg, legEnds, movePoint, removePoint, reverseLeg, reversePlan, setAvoidBigRoads, setBike, splitLeg, straight } from './plan';
@@ -74,12 +75,14 @@ export class Planner {
   #router!: Remote<RouterActions>;
   #manifest: Manifest;
   search: Remote<SearchActions>;
-  #running: { leg: string } | null = null;
+  #afar: Afar;
+  #running: { leg: string; given: AbortController } | null = null;
   #patience: ReturnType<typeof setTimeout> | undefined;
   #exitsFor = 0;
 
-  constructor(manifest: Manifest) {
+  constructor(manifest: Manifest, afar: Afar = async () => null) {
     this.#manifest = manifest;
+    this.#afar = afar;
     this.#startRouter();
     this.search = connect<SearchActions>(new Worker(new URL('../workers/search.worker.ts', import.meta.url), { type: 'module' }));
     void this.search.open(manifest);
@@ -186,6 +189,11 @@ export class Planner {
     const { plan, lines } = readGpx(bytes, fileName);
     this.#apply(() => ({ plan: { ...plan, bike: this.plan.bike, avoidBigRoads: this.plan.avoidBigRoads }, lines }));
   }
+  /** Puts another plan on the map, with the lines that are known. */
+  load(plan: Plan, lines: [string, Line][]) {
+    this.selection = null;
+    this.#apply(() => ({ plan, lines }));
+  }
   rename(name: string) {
     this.plan = { ...this.plan, name };
     this.#save();
@@ -220,8 +228,10 @@ export class Planner {
         continue;
       }
       try {
-        this.#running = { leg: leg.id };
-        this.#keep(leg.id, await this.#router.leg(from.at, to.at, bike, avoidBigRoads));
+        const { given } = (this.#running = { leg: leg.id, given: new AbortController() });
+        const line = await this.#afar(from.at, to.at, bike, avoidBigRoads, given.signal);
+        if (given.signal.aborted) continue;
+        this.#keep(leg.id, line ?? (await this.#router.leg(from.at, to.at, bike, avoidBigRoads)));
       } catch (error) {
         if (this.#leg(leg.id) >= 0) this.troubles = new Map(this.troubles).set(leg.id, troubleFrom((error as Error).message));
       } finally {
@@ -246,6 +256,7 @@ export class Planner {
     this.#patience = setTimeout(() => {
       this.#patience = undefined;
       if (this.#running !== running || this.#leg(running.leg) >= 0) return;
+      running.given.abort();
       this.#restartRouter();
     }, PATIENCE_MS);
   }

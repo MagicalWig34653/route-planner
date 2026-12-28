@@ -1,8 +1,23 @@
 //! Limits per sender, shared by all replicas through the database.
 
-use crate::crypto::digest;
+use crate::crypto::DataKey;
 use crate::error::{Error, Result};
 use sqlx::MySqlPool;
+use std::sync::OnceLock;
+
+static KEY: OnceLock<DataKey> = OnceLock::new();
+
+/// At the start of the service. The keys hold addresses, which a plain digest would give away to anybody with a copy
+/// of the database.
+pub fn keep_secret_with(key: DataKey) {
+    let _ = KEY.set(key);
+}
+
+pub fn digest(sender: &str) -> String {
+    KEY.get()
+        .expect("set at the start")
+        .digest("attempts", sender)
+}
 
 /// Counts an attempt and refuses it when `limit` were made within `minutes`. Counting comes first, so parallel
 /// attempts cannot slip through; a refused attempt does not extend the wait.

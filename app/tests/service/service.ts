@@ -1,7 +1,7 @@
 // Every test gets the real service with its own database, and people with their own browser and passkeys.
 import { execFileSync, spawn } from 'node:child_process';
 import { createHmac, randomBytes } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { closeSync, cpSync, ftruncateSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeSync } from 'node:fs';
 import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -24,16 +24,32 @@ const freePort = () => new Promise<number>((resolve) => {
   });
 });
 
+/** The test data as whole files: kept as ranges of a large file, which are mostly holes here. */
+function wholeData(to: string) {
+  cpSync(here('../data'), to, { recursive: true, filter: (path) => !path.endsWith('.part') });
+  for (const name of readdirSync(here('../data/roads'))) {
+    const part = readFileSync(here(`../data/roads/${name}`)), start = 4 + part.readUInt32LE();
+    const { size, ranges } = JSON.parse(part.toString('utf8', 4, start)) as { size: number; ranges: [number, number][] };
+    const file = openSync(join(to, 'roads', name.replace(/\.part$/, '')), 'w');
+    ftruncateSync(file, size);
+    let at = start;
+    for (const [offset, length] of ranges) at += writeSync(file, part, at, length, offset);
+    closeSync(file);
+  }
+}
+
 async function startService() {
   const name = `rp_ui_${randomBytes(6).toString('hex')}`;
   const root = createPool(DATABASE);
   await root.query(`CREATE DATABASE ${name}`);
   const port = await freePort(), url = `http://localhost:${port}`;
-  const cache = mkdtempSync(join(tmpdir(), 'route-planner-'));
+  const folder = mkdtempSync(join(tmpdir(), 'route-planner-')), data = join(folder, 'data');
+  wholeData(data);
+  mkdirSync(join(folder, 'cache'));
   const env = {
     PATH: process.env.PATH, RUST_LOG: 'warn', DATABASE_URL: `${DATABASE}/${name}`,
     ROUTE_PLANNER_LISTEN: `127.0.0.1:${port}`, ROUTE_PLANNER_PUBLIC_URL: url, ROUTE_PLANNER_DATA_KEY: 'ab'.repeat(32),
-    ROUTE_PLANNER_APP_DIR: here('../../dist'), ROUTE_PLANNER_DATA_DIR: here('../data'), ROUTE_PLANNER_CACHE_DIR: cache,
+    ROUTE_PLANNER_APP_DIR: here('../../dist'), ROUTE_PLANNER_DATA_DIR: data, ROUTE_PLANNER_CACHE_DIR: join(folder, 'cache'),
     ROUTE_PLANNER_COUNTRIES: here('../../../crates/server/tests/fixtures/countries.mmdb'),
   };
   const child = spawn(PROGRAM, [], { env, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -55,7 +71,7 @@ async function startService() {
       await db.end();
       await root.query(`DROP DATABASE ${name}`);
       await root.end();
-      rmSync(cache, { recursive: true, force: true });
+      rmSync(folder, { recursive: true, force: true });
     },
   };
 }
@@ -124,7 +140,7 @@ export const test = base.extend<Fixtures>({
     const mara = await person();
     await joinWithPasskey(mara.page, service.adminLink(), 'Mara', 'mara@example.org');
     await mara.page.getByRole('button', { name: 'Später' }).click();
-    await expect(mara.page.getByRole('button', { name: 'Konto', exact: true })).toBeVisible();
+    await onMap(mara.page);
     await use(mara);
   },
   bucket: async ({}, use) => {
@@ -133,6 +149,13 @@ export const test = base.extend<Fixtures>({
     await use(name);
   },
 });
+
+/** On the map and signed in. */
+export const onMap = (page: Page) => expect(page.getByRole('button', { name: 'Deine Routen' })).toBeVisible();
+export async function openAccount(page: Page) {
+  await page.getByRole('button', { name: 'Deine Routen' }).click();
+  await page.getByRole('button', { name: 'Konto', exact: true }).click();
+}
 
 /** Fills in the page behind a link and creates a passkey. */
 export async function joinWithPasskey(page: Page, link: string, name: string, email: string) {
@@ -148,7 +171,7 @@ export async function invite(mara: Person, guest: Person, name: string, email: s
   const { link } = await call(mara.page, 'POST', '/api/admin/invitations', {});
   await joinWithPasskey(guest.page, link, name, email);
   await guest.page.getByRole('button', { name: 'Ich habe sie gesichert' }).click();
-  await expect(guest.page.getByRole('button', { name: 'Konto', exact: true })).toBeVisible();
+  await onMap(guest.page);
 }
 
 /** A request as the signed-in person, for what a test only needs as a starting point. */

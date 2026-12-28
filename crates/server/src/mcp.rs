@@ -1,0 +1,560 @@
+//! MCP over HTTP (JSON-RPC, stateless) for assistants somebody connected. A tool is a request to the same addresses
+//! the app uses, with the same checks and the same words; only what an assistant needs in another shape has its own
+//! function. Nothing here changes who can sign in, and nothing hands out or takes passwords, passkeys or keys.
+
+use crate::connections::{self, Access, Visitor};
+use crate::drawing::distance;
+use crate::error::{Error, Result, invalid};
+use crate::links::{self, Sender};
+use crate::planning;
+use crate::routes;
+use crate::sessions::SignedIn;
+use crate::web::{self, App, Caller};
+use axum::body::Body;
+use axum::extract::State;
+use axum::http::{HeaderMap, Method, Request, StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use axum::routing::post;
+use axum::{Json, Router};
+use serde_json::{Value, json};
+use tower::ServiceExt;
+
+const PROTOCOLS: [&str; 3] = ["2025-11-25", "2025-06-18", "2025-03-26"];
+const MAX_ANSWER: usize = 16 * 1024 * 1024;
+
+pub fn routes() -> Router<App> {
+    Router::new().route("/mcp", post(receive))
+}
+
+enum Does {
+    /// The request of the app with this method and path; `{id}` comes from the arguments, the rest is the body.
+    Ask(Method, &'static str),
+    ListRoutes,
+    ReadRoute,
+    PlanRoute,
+    WriteGpx,
+    ShareLink,
+}
+
+struct Tool {
+    name: &'static str,
+    needs: Access,
+    does: Does,
+    /// The person has to be asked first.
+    is_grave: bool,
+    description: &'static str,
+    /// Properties of the arguments as JSON schema; all are required unless marked with "optional".
+    arguments: fn() -> Value,
+}
+
+fn nothing() -> Value {
+    json!({})
+}
+fn id() -> Value {
+    json!({"id": {"type": "integer"}})
+}
+fn ids() -> Value {
+    json!({"ids": {"type": "array", "items": {"type": "integer"}, "minItems": 1}})
+}
+fn name() -> Value {
+    json!({"name": {"type": "string"}})
+}
+fn id_and_name() -> Value {
+    json!({"id": {"type": "integer"}, "name": {"type": "string"}})
+}
+
+const TOOLS: &[Tool] = &[
+    Tool {
+        name: "account_read",
+        needs: Access::Read,
+        does: Does::Ask(Method::GET, "/me"),
+        is_grave: false,
+        description: "Whose account this is.",
+        arguments: nothing,
+    },
+    Tool {
+        name: "routes_list",
+        needs: Access::Read,
+        does: Does::ListRoutes,
+        is_grave: false,
+        description: "The saved bike routes, newest first, and the folders. Lengths and climbing in metres, riding time \
+            without breaks in minutes, metres by surface (rough: cobbles and bad roads), towns along the way. text searches \
+            names and towns.",
+        arguments: || {
+            json!({
+                "text": {"type": "string", "optional": true},
+                "folder_id": {"type": "integer", "optional": true},
+            })
+        },
+    },
+    Tool {
+        name: "route_read",
+        needs: Access::Read,
+        does: Does::ReadRoute,
+        is_grave: false,
+        description: "One route in detail: also metres on big roads, metres on steps, lowest and highest place, the points it was \
+            planned with and its course with few points, both as [lon, lat].",
+        arguments: id,
+    },
+    Tool {
+        name: "route_gpx",
+        needs: Access::Read,
+        does: Does::WriteGpx,
+        is_grave: false,
+        description: "The whole route as a GPX file, as text. Long: only if the exact course is needed.",
+        arguments: id,
+    },
+    Tool {
+        name: "route_link",
+        needs: Access::Write,
+        does: Does::ShareLink,
+        is_grave: false,
+        description: "A link to the GPX file of a route, for a bike computer or a friend. Whoever has the link can open it for 30 \
+            days; the route shows where it starts.",
+        arguments: id,
+    },
+    Tool {
+        name: "route_plan",
+        needs: Access::Write,
+        does: Does::PlanRoute,
+        is_grave: false,
+        description: "Plan a bike route on real roads through 2 to 50 points in this order, and save it. bike: road (asphalt) or \
+            gravel. closed leads back to the start. Name the towns at the points. Look at the answer (length, climbing, \
+            surfaces) and plan again with other points if it does not fit; delete what is not wanted.",
+        arguments: || {
+            json!({
+                "name": {"type": "string"},
+                "bike": {"type": "string", "enum": ["road", "gravel"]},
+                "points": {"type": "array", "minItems": 2, "maxItems": 50, "items": {
+                    "type": "object",
+                    "properties": {"lon": {"type": "number"}, "lat": {"type": "number"}, "name": {"type": "string"}},
+                    "required": ["lon", "lat"],
+                }},
+                "closed": {"type": "boolean", "optional": true},
+                "avoid_big_roads": {"type": "boolean", "default": true, "optional": true},
+                "folder_id": {"type": "integer", "optional": true},
+            })
+        },
+    },
+    Tool {
+        name: "route_change",
+        needs: Access::Write,
+        does: Does::Ask(Method::PATCH, "/routes/{id}"),
+        is_grave: false,
+        description: "Give a route another name.",
+        arguments: id_and_name,
+    },
+    Tool {
+        name: "routes_file",
+        needs: Access::Write,
+        does: Does::Ask(Method::PATCH, "/routes"),
+        is_grave: false,
+        description: "Put routes into a folder, or out of their folder with folder_id null.",
+        arguments: || {
+            let mut a = ids();
+            a["folder_id"] = json!({"type": ["integer", "null"]});
+            a
+        },
+    },
+    Tool {
+        name: "routes_delete",
+        needs: Access::Write,
+        does: Does::Ask(Method::DELETE, "/routes"),
+        is_grave: true,
+        description: "Delete routes for good.",
+        arguments: ids,
+    },
+    Tool {
+        name: "folder_create",
+        needs: Access::Write,
+        does: Does::Ask(Method::POST, "/folders"),
+        is_grave: false,
+        description: "Make a folder.",
+        arguments: name,
+    },
+    Tool {
+        name: "folder_change",
+        needs: Access::Write,
+        does: Does::Ask(Method::PATCH, "/folders/{id}"),
+        is_grave: false,
+        description: "Give a folder another name.",
+        arguments: id_and_name,
+    },
+    Tool {
+        name: "folder_delete",
+        needs: Access::Write,
+        does: Does::Ask(Method::DELETE, "/folders/{id}"),
+        is_grave: true,
+        description: "Delete a folder. The routes inside stay, without a folder.",
+        arguments: id,
+    },
+    Tool {
+        name: "server_overview",
+        needs: Access::Admin,
+        does: Does::Ask(Method::GET, "/admin/overview"),
+        is_grave: false,
+        description: "Numbers of the server: accounts, saved routes, traffic by month, size of the database, version.",
+        arguments: nothing,
+    },
+    Tool {
+        name: "users_list",
+        needs: Access::Admin,
+        does: Does::Ask(Method::GET, "/admin/users"),
+        is_grave: false,
+        description: "Everybody with an account. Their routes are private and not visible to admins.",
+        arguments: nothing,
+    },
+    Tool {
+        name: "invitations_list",
+        needs: Access::Admin,
+        does: Does::Ask(Method::GET, "/admin/invitations"),
+        is_grave: false,
+        description: "Invitations nobody has used yet.",
+        arguments: nothing,
+    },
+    Tool {
+        name: "invite",
+        needs: Access::Admin,
+        does: Does::Ask(Method::POST, "/admin/invitations"),
+        is_grave: true,
+        description: "Invite somebody. With an email and a mail server the link is mailed, otherwise it is returned once: \
+            whoever has it can make an account within 14 days.",
+        arguments: || json!({"email": {"type": "string", "optional": true}}),
+    },
+    Tool {
+        name: "invitation_take_back",
+        needs: Access::Admin,
+        does: Does::Ask(Method::DELETE, "/admin/invitations/{id}"),
+        is_grave: true,
+        description: "Take back an invitation; its link stops working.",
+        arguments: id,
+    },
+    Tool {
+        name: "registration_read",
+        needs: Access::Admin,
+        does: Does::Ask(Method::GET, "/admin/settings"),
+        is_grave: false,
+        description: "Whether only invited people can make an account (invite) or everybody (open).",
+        arguments: nothing,
+    },
+    Tool {
+        name: "storage_status",
+        needs: Access::Admin,
+        does: Does::Ask(Method::GET, "/admin/storage"),
+        is_grave: false,
+        description: "Where map files and pictures are kept (this server or S3) and how far a move is.",
+        arguments: nothing,
+    },
+    Tool {
+        name: "address_status",
+        needs: Access::Admin,
+        does: Does::Ask(Method::GET, "/admin/address"),
+        is_grave: false,
+        description: "The address of the server, and during a move who still signs in at the old one.",
+        arguments: nothing,
+    },
+    Tool {
+        name: "address_remind",
+        needs: Access::Admin,
+        does: Does::Ask(Method::POST, "/admin/address/remind"),
+        is_grave: true,
+        description: "Mail everybody who still signs in at the old address that they should move.",
+        arguments: nothing,
+    },
+];
+
+fn described(tool: &Tool) -> Value {
+    let mut properties = (tool.arguments)();
+    let mut required = Vec::new();
+    for (name, p) in properties.as_object_mut().into_iter().flatten() {
+        if p.as_object_mut()
+            .is_some_and(|p| p.remove("optional").is_none())
+        {
+            required.push(name.clone());
+        }
+    }
+    if tool.is_grave {
+        properties["confirm"] =
+            json!({"type": "boolean", "description": "true only after the person agreed"});
+        required.push("confirm".into());
+    }
+    let is_read = matches!(
+        tool.does,
+        Does::Ask(Method::GET, _) | Does::ListRoutes | Does::ReadRoute | Does::WriteGpx
+    );
+    json!({
+        "name": tool.name,
+        "description": tool.description,
+        "inputSchema": {"type": "object", "properties": properties, "required": required},
+        "annotations": {"readOnlyHint": is_read, "destructiveHint": tool.is_grave, "openWorldHint": false},
+    })
+}
+
+async fn receive(
+    State(app): State<App>,
+    caller: Caller,
+    headers: HeaderMap,
+    body: String,
+) -> Result<Response> {
+    let origin = &caller.site.origin;
+    if headers
+        .get(header::ORIGIN)
+        .is_some_and(|o| o != origin.as_str())
+    {
+        return Err(Error::Forbidden(
+            "Diese Anfrage kam von einer fremden Seite.",
+        ));
+    }
+    let key = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "));
+    let visitor = match key {
+        Some(key) => connections::by_key(&app.db, key).await?,
+        None => None,
+    };
+    let Some(visitor) = visitor else {
+        let hint = format!(
+            "Bearer resource_metadata=\"{origin}/.well-known/oauth-protected-resource/mcp\""
+        );
+        return Ok((
+            StatusCode::UNAUTHORIZED,
+            [(header::WWW_AUTHENTICATE, hint)],
+            Json(json!({"error": "invalid_token"})),
+        )
+            .into_response());
+    };
+    let failure = |code: i32, text: &str| {
+        let e = json!({"jsonrpc": "2.0", "id": null, "error": {"code": code, "message": text}});
+        (StatusCode::BAD_REQUEST, Json(e)).into_response()
+    };
+    let Ok(message) = serde_json::from_str::<Value>(&body) else {
+        return Ok(failure(-32700, "not JSON"));
+    };
+    if !message.is_object() {
+        return Ok(failure(-32600, "one message at a time"));
+    }
+    let Some(id) = message.get("id") else {
+        return Ok(StatusCode::ACCEPTED.into_response());
+    };
+    let params = &message["params"];
+    let result = match message["method"].as_str().unwrap_or_default() {
+        "initialize" => {
+            let asked = params["protocolVersion"].as_str().unwrap_or_default();
+            let version = PROTOCOLS
+                .into_iter()
+                .find(|p| *p == asked)
+                .unwrap_or(PROTOCOLS[0]);
+            Ok(json!({
+                "protocolVersion": version,
+                "capabilities": {"tools": {}},
+                "serverInfo": {"name": "route-planner", "title": "Routenplaner", "version": env!("CARGO_PKG_VERSION")},
+                "instructions": "Bike routes of one person. Answer in their language; metres become kilometres, minutes hours.",
+            }))
+        }
+        "ping" => Ok(json!({})),
+        "tools/list" => {
+            let tools: Vec<Value> = TOOLS
+                .iter()
+                .filter(|t| t.needs <= visitor.access)
+                .map(described)
+                .collect();
+            Ok(json!({"tools": tools}))
+        }
+        "tools/call" => {
+            let tool = params["name"].as_str().unwrap_or_default();
+            let (text, is_error) =
+                match call(&app, &caller, visitor, tool, &params["arguments"]).await {
+                    Ok(Value::String(text)) => (text, false),
+                    Ok(v) => (v.to_string(), false),
+                    Err(e) => {
+                        if let Error::Internal(cause) = &e {
+                            tracing::error!("{tool}: {cause}");
+                        }
+                        (e.message().into_owned(), true)
+                    }
+                };
+            Ok(json!({"content": [{"type": "text", "text": text}], "isError": is_error}))
+        }
+        _ => Err(json!({"code": -32601, "message": "method not found"})),
+    };
+    let mut answer = json!({"jsonrpc": "2.0", "id": id});
+    match result {
+        Ok(r) => answer["result"] = r,
+        Err(e) => answer["error"] = e,
+    }
+    Ok(Json(answer).into_response())
+}
+
+fn route_id(arguments: &Value) -> Result<u64> {
+    arguments["id"]
+        .as_u64()
+        .ok_or_else(|| Error::Invalid("id fehlt oder ist keine Nummer.".into()))
+}
+
+async fn call(
+    app: &App,
+    caller: &Caller,
+    visitor: Visitor,
+    name: &str,
+    arguments: &Value,
+) -> Result<Value> {
+    let Some(tool) = TOOLS
+        .iter()
+        .find(|t| t.name == name && t.needs <= visitor.access)
+    else {
+        return Err(Error::Forbidden(
+            "Das ist dieser Verbindung nicht erlaubt. Was sie darf, legt die Person beim Verbinden fest.",
+        ));
+    };
+    if tool.is_grave && arguments["confirm"] != true {
+        return invalid("Frage zuerst die Person und wiederhole es dann mit confirm: true.");
+    }
+    let user_id = visitor.user.id;
+    match &tool.does {
+        Does::Ask(method, path) => {
+            let path = if path.contains("{id}") {
+                path.replace("{id}", &route_id(arguments)?.to_string())
+            } else {
+                (*path).to_owned()
+            };
+            ask(
+                app,
+                caller,
+                visitor,
+                tool.is_grave,
+                method.clone(),
+                &path,
+                arguments,
+            )
+            .await
+        }
+        Does::ListRoutes => list_routes(app, user_id, arguments).await,
+        Does::ReadRoute => read_route(app, user_id, route_id(arguments)?).await,
+        Does::PlanRoute => {
+            let id = planning::plan(app, user_id, arguments).await?;
+            read_route(app, user_id, id).await
+        }
+        Does::WriteGpx => {
+            let (_, drawing) = routes::read(&app.db, user_id, route_id(arguments)?).await?;
+            Ok(Value::String(
+                String::from_utf8_lossy(&drawing.gpx()?).into_owned(),
+            ))
+        }
+        Does::ShareLink => {
+            let (_, drawing) = routes::read(&app.db, user_id, route_id(arguments)?).await?;
+            let shared = links::create(&app.db, Sender::Account(user_id), &drawing.gpx()?).await?;
+            Ok(json!({
+                "url": format!("{}/l/{}.gpx", caller.site.origin, shared.token),
+                "expires_at": shared.expires_at,
+            }))
+        }
+    }
+}
+
+/// Asks this very service like the app would, as the person the assistant acts for.
+async fn ask(
+    app: &App,
+    caller: &Caller,
+    visitor: Visitor,
+    is_confirmed: bool,
+    method: Method,
+    path: &str,
+    arguments: &Value,
+) -> Result<Value> {
+    let failed = |e: &dyn std::fmt::Display| Error::Internal(format!("tool: {e}"));
+    let body = if arguments.is_object() {
+        arguments.clone()
+    } else {
+        json!({})
+    };
+    let request = Request::builder()
+        .method(method)
+        .uri(path)
+        .header(header::CONTENT_TYPE, "application/json")
+        .extension(Caller {
+            session: None,
+            ..caller.clone()
+        })
+        .extension(SignedIn::through_assistant(visitor.user, is_confirmed))
+        .body(Body::from(body.to_string()))
+        .map_err(|e| failed(&e))?;
+    let response = web::api(app.clone())
+        .with_state(app.clone())
+        .oneshot(request)
+        .await
+        .map_err(|e| failed(&e))?;
+    let is_success = response.status().is_success();
+    let bytes = axum::body::to_bytes(response.into_body(), MAX_ANSWER)
+        .await
+        .map_err(|e| failed(&e))?;
+    let answer: Value = serde_json::from_slice(&bytes)?;
+    if is_success {
+        Ok(answer)
+    } else {
+        let text = answer["error"]
+            .as_str()
+            .unwrap_or("Das hat nicht geklappt.");
+        invalid(text.to_owned())
+    }
+}
+
+/// Without the course: a list is for choosing.
+async fn list_routes(app: &App, user_id: u64, arguments: &Value) -> Result<Value> {
+    let text = arguments["text"]
+        .as_str()
+        .unwrap_or_default()
+        .to_lowercase();
+    let folder = arguments["folder_id"].as_u64();
+    let found: Vec<Value> = routes::list(&app.db, user_id)
+        .await?
+        .into_iter()
+        .filter(|r| folder.is_none() || r.folder_id == folder)
+        .filter(|r| {
+            std::iter::once(&r.name)
+                .chain(&r.places)
+                .any(|t| t.to_lowercase().contains(&text))
+        })
+        .map(|r| {
+            let mut v = serde_json::to_value(r)?;
+            for field in ["outline", "picture", "version"] {
+                v.as_object_mut().and_then(|v| v.remove(field));
+            }
+            Ok(v)
+        })
+        .collect::<Result<_>>()?;
+    Ok(json!({"routes": found, "folders": routes::folders(&app.db, user_id).await?}))
+}
+
+async fn read_route(app: &App, user_id: u64, id: u64) -> Result<Value> {
+    let (summary, drawing) = routes::read(&app.db, user_id, id).await?;
+    let (mut big_road, mut steps) = (0.0, 0.0);
+    let mut heights = Vec::new();
+    for (_, line) in &drawing.lines {
+        heights.extend(line.coordinates.iter().filter_map(|c| c.2));
+        for (i, section) in line.sections.iter().enumerate() {
+            let end = line
+                .sections
+                .get(i + 1)
+                .map_or(line.coordinates.len() - 1, |s| s.start);
+            let metres: f64 = line.coordinates[section.start..=end]
+                .windows(2)
+                .map(|w| distance((w[0].0, w[0].1), (w[1].0, w[1].1)))
+                .sum();
+            if section.big_road {
+                big_road += metres;
+            }
+            if section.steps {
+                steps += metres;
+            }
+        }
+    }
+    let mut v = serde_json::to_value(summary)?;
+    v.as_object_mut().and_then(|v| v.remove("picture"));
+    v["big_road_m"] = json!(big_road.round() as u32);
+    v["steps_m"] = json!(steps.round() as u32);
+    v["lowest_m"] = json!(heights.iter().copied().reduce(f64::min));
+    v["highest_m"] = json!(heights.iter().copied().reduce(f64::max));
+    v["points"] = json!(drawing.plan.points.iter().map(|p| p.at).collect::<Vec<_>>());
+    Ok(v)
+}

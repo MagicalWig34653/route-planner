@@ -1,5 +1,5 @@
 // Numbers and messages the way the reader sees them.
-import type { Trouble } from './planner.svelte';
+import type { Planner, Trouble } from './planner.svelte';
 import type { Bike, Surface } from './types';
 
 const number = (digits: number) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -12,6 +12,13 @@ export const metres = (value: number) => `${whole.format(value)} m`;
 export function duration(minutes: number) {
   const rounded = Math.max(1, Math.round(minutes)), hours = Math.floor(rounded / 60);
   return hours ? `${hours} Std ${rounded % 60} Min` : `${rounded} Min`;
+}
+
+/** A name for a route that has none, from the towns along the way. */
+export function suggestedName({ plan, nameOf }: Planner) {
+  const names = plan.points.map(({ at }) => nameOf(at)).filter((name) => name !== undefined);
+  const last = names.findLast((name) => name !== names[0]);
+  return plan.closed || !last ? `Runde ${names[0] ?? ''}`.trim() : `${names[0]} – ${last}`;
 }
 
 export const SURFACES: { surface: Surface; text: string }[] = [

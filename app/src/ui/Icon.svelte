@@ -33,8 +33,11 @@
     device: 'M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15a1.5 1.5 0 0 1-1.5 1.5H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3ZM11 18h2',
     server: 'M4 5h16v6H4ZM4 13h16v6H4ZM7.5 8h.01M7.5 16h.01',
     folder: 'M3.5 6h6l2 2.5h9V19h-17Z',
+    bookmark: 'M6.5 3.5h11V20.5L12 16.5 6.5 20.5Z',
+    grid: 'M4 4h6.5v6.5H4ZM13.5 4H20v6.5h-6.5ZM4 13.5h6.5V20H4ZM13.5 13.5H20V20h-6.5Z',
     refresh: 'M20 12a8 8 0 1 1-2.5-5.8M20 3.5V8h-4.5',
     back: 'm15 5-7 7 7 7',
+    spark: 'M12 3.5l2 6.5 6.5 2-6.5 2-2 6.5-2-6.5-6.5-2 6.5-2Z',
     drop: 'M12 3.5c4 5 6 7.8 6 10.7a6 6 0 0 1-12 0c0-2.9 2-5.7 6-10.7Z',
   } as const;
   export type IconName = keyof typeof PATHS;

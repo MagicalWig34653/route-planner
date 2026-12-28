@@ -12,7 +12,7 @@ pieces of map, road network and place names it needs and does the rest on its ow
 |---|---|
 | `app` | The planner itself: a web app (Svelte 5, MapLibre) that runs in the browser |
 | `crates/router-wasm` | Routing engine for the browser: [brouter-rust](https://github.com/jb381/brouter-rust) compiled to WebAssembly, loading only parts of the road network files |
-| `crates/server` | The service: hands out the app and the map files, keeps links for bike computers and manages accounts: passkeys, passwords with a second factor, invitations, moving to another domain |
+| `crates/server` | The service: hands out the app and the map files, keeps links for bike computers, manages accounts (passkeys, passwords with a second factor, invitations, moving to another domain) and their saved routes, and lets assistants in over MCP |
 | `bench` | Measures routing and place search in a real, slowed-down browser |
 | `tools/map` | Builds the bike map of the EU as PMTiles, block by block, so it fits on a small disk |
 | `tools/search` | Builds place search files that work without a server |
@@ -20,7 +20,8 @@ pieces of map, road network and place names it needs and does the rest on its ow
 | `tools/elevation` | Compares ascent from several height sources with published values |
 
 Results: [docs/measurements/stage-0.md](docs/measurements/stage-0.md). Decisions (in German):
-[docs/entscheidungen.md](docs/entscheidungen.md).
+[docs/entscheidungen.md](docs/entscheidungen.md). Security review of sign-in and rights (in German):
+[docs/sicherheitspruefung.md](docs/sicherheitspruefung.md).
 
 ## Run the app
 
@@ -50,10 +51,16 @@ moving to another domain are settings in the app. Map files belong into `data/` 
 | Command | Purpose |
 |---|---|
 | `deploy/compose/update.sh` | Newest version; checks it and backs up the database first. `--rollback` goes back, `--dry-run` only checks |
-| `deploy/compose/settings.sh` | Address, port, map folder, cache, trusted proxies |
+| `deploy/compose/settings.sh` | Address, port, map folder, cache, room per account, trusted proxies |
 | `deploy/compose/admin.sh` | New link for the first admin, or with `--email` for an admin who lost every passkey |
 | `deploy/compose/backup.sh`, `restore.sh` | Database. Keep a copy of `.env` elsewhere: without its data key the secrets in a backup cannot be read |
 | `deploy/compose/healthcheck.sh` | Whether everything runs |
+
+### Connect an assistant
+
+Claude, ChatGPT and other programs that speak MCP over HTTP can look at your routes, sort them and plan new ones. Give them the
+address `https://routes.example.org/mcp`. They open a page of your server where you choose what they may do; under "Konto" you
+end it again. Assistants never see passwords, passkeys or keys, and nobody's routes but yours.
 
 `scripts/deploy-smoke.sh` goes through all of this in a temporary folder.
 

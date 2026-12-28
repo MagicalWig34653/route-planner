@@ -39,6 +39,71 @@ pub async fn leave_behind(db: impl MySqlExecutor<'_>, user_id: u64) -> Result<()
     Ok(())
 }
 
+/// Puts a picture into the database. If they belong in S3 it moves there like all others: keeping it does not depend
+/// on whether S3 answers right now.
+pub async fn add(
+    db: &mut MySqlConnection,
+    user_id: u64,
+    content_type: &str,
+    content: &[u8],
+) -> Result<u64> {
+    Ok(sqlx::query(
+        "INSERT INTO pictures (user_id, content_type, size, sha256, store, content, created_at) \
+         VALUES (?, ?, ?, ?, 'database', ?, UTC_TIMESTAMP())",
+    )
+    .bind(user_id)
+    .bind(content_type)
+    .bind(content.len() as u32)
+    .bind(hex(&Sha256::digest(content)))
+    .bind(content)
+    .execute(db)
+    .await?
+    .last_insert_id())
+}
+
+/// Content type and content.
+pub async fn read(app: &App, id: u64) -> Result<(String, Bytes)> {
+    let mut again = false;
+    loop {
+        let row: Option<(String, Option<Vec<u8>>, Option<String>)> =
+            sqlx::query_as("SELECT content_type, content, object_key FROM pictures WHERE id = ?")
+                .bind(id)
+                .fetch_optional(&app.db)
+                .await?;
+        let (content_type, content, key) = row.ok_or(Error::NotFound)?;
+        if let Some(content) = content {
+            return Ok((content_type, content.into()));
+        }
+        let s3 = app.storage.s3().await?;
+        match read_object(&s3, key.as_deref().unwrap_or_default()).await {
+            Ok(content) => return Ok((content_type, content)),
+            // It may have moved to the database between the two questions.
+            Err(_) if !again => again = true,
+            Err(e) => {
+                tracing::warn!("picture {id}: {e}");
+                return Err(Error::Unavailable(
+                    "Das Bild ist gerade nicht erreichbar.".into(),
+                ));
+            }
+        }
+    }
+}
+
+pub async fn remove(db: &mut MySqlConnection, id: u64) -> Result<()> {
+    sqlx::query(
+        "INSERT IGNORE INTO picture_leftovers (object_key, remove_after) \
+         SELECT object_key, UTC_TIMESTAMP() FROM pictures WHERE id = ? AND object_key IS NOT NULL",
+    )
+    .bind(id)
+    .execute(&mut *db)
+    .await?;
+    sqlx::query("DELETE FROM pictures WHERE id = ?")
+        .bind(id)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
 pub async fn status(db: &MySqlPool) -> Result<Value> {
     let target = target(db).await?;
     let mut shown = json!({"store": target, "is_paused": is_paused(db).await?});

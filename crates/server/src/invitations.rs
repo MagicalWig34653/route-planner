@@ -152,6 +152,15 @@ pub async fn create(db: &MySqlPool, new: New) -> Result<Created> {
     Ok(Created { id, link })
 }
 
+/// Somebody stops being an admin: the links they made stop working too.
+pub async fn withdraw_from(db: impl MySqlExecutor<'_>, admin_id: u64) -> Result<()> {
+    sqlx::query("DELETE FROM invitations WHERE created_by = ? AND used_at IS NULL")
+        .bind(admin_id)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
 /// The link went out by mail: whoever uses it owns the address.
 pub async fn mailed(db: &MySqlPool, id: u64) -> Result<()> {
     sqlx::query("UPDATE invitations SET was_mailed = TRUE WHERE id = ?")
