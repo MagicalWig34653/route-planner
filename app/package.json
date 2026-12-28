@@ -9,6 +9,7 @@
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:service": "playwright test -c playwright.service.config.ts",
     "serve": "node tests/server/main.mjs"
   },
   "devDependencies": {
@@ -20,6 +21,7 @@
     "binaryen": "^134.0.0",
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.3.0",
+    "mysql2": "^3.27.0",
     "svelte": "^5.63.0",
     "svelte-check": "^4.8.2",
     "typescript": "^7.1.2",

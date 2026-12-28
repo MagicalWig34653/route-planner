@@ -61,9 +61,15 @@ async fn me(State(app): State<App>, caller: Caller, me: SignedIn) -> Result<Resp
         .bind(me.user.id)
         .fetch_one(&app.db)
         .await?;
+    let moved_to = if caller.site.is_current() {
+        None
+    } else {
+        moving::hint(&app, &caller.site).await?.0
+    };
     let body = json!({
         "user": {"name": me.user.name, "email": me.user.email, "is_admin": me.user.is_admin},
         "recovery_codes_left": left,
+        "moved_to": moved_to,
     });
     // Every visit makes the sign-in last from the start again.
     let cookie = sessions::cookie(&caller.site, caller.session.as_deref())?;

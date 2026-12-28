@@ -1,0 +1,61 @@
+// Who is signed in. Without an account the app never asks the service, so planning stays private.
+import { navigate } from '../ui/views.svelte';
+import { api, ApiError } from './api';
+
+interface User { name: string; email: string; is_admin: boolean }
+/** moved_to: the service has a new address and this is the old one. */
+interface Me { user: User; recovery_codes_left: number; moved_to: string | null }
+
+const HINT = 'signed-in';
+/** undefined: not known yet */
+export const session = $state<{ me: Me | null | undefined }>({ me: hinted() ? undefined : null });
+
+function hinted() {
+  try {
+    return localStorage.getItem(HINT) === 'yes';
+  } catch {
+    return true;
+  }
+}
+
+function remember(signedIn: boolean) {
+  try {
+    if (signedIn) localStorage.setItem(HINT, 'yes');
+    else localStorage.removeItem(HINT);
+  } catch { /* no storage: the next visit asks the service */ }
+}
+
+export function signedOut() {
+  session.me = null;
+  remember(false);
+}
+
+/** Asks the service. Without a connection somebody who was signed in stays so. */
+export async function loadSession() {
+  try {
+    session.me = await api<Me>('GET', '/api/me');
+    remember(true);
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 401) throw error;
+  }
+}
+
+export async function signOut() {
+  await api('POST', '/api/logout', {});
+  signedOut();
+  navigate('/');
+}
+
+let next = '/';
+
+/** To the sign-in and afterwards back to this page. */
+export function askToSignIn() {
+  next = window.location.pathname;
+  navigate('/login');
+}
+
+export async function signedIn(to = next) {
+  await loadSession();
+  next = '/';
+  navigate(to);
+}
