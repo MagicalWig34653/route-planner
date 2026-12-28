@@ -122,6 +122,7 @@ test('account and server pages', async ({ service, mara, person, mailbox, bucket
   await expect(page.getByRole('button', { name: 'Zur neuen Adresse' })).toBeVisible();
   await look(mara, '21-address-moving');
   await tom.page.goto(service.url);
+  await expect(tom.page.getByRole('button', { name: 'Zur neuen Adresse' })).toBeVisible();
   await tom.page.getByRole('button', { name: 'Zur neuen Adresse' }).click();
   await expect(tom.page.getByRole('button', { name: 'Neuen Passkey anlegen' })).toBeVisible();
   await look(tom, '22-welcome');
