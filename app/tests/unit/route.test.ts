@@ -28,7 +28,7 @@ describe('climbing', () => {
   test.each(known)('$name: published $published m', ({ published, ascent: reference, coordinates, ground }) => {
     const samples = resample(coordinates);
     expect(samples).toHaveLength(ground.length);
-    const metres = ascent(samples, ground).metres;
+    const metres = ascent(samples, ground)!.metres;
     expect(Math.abs(metres - reference)).toBeLessThan(1);
     expect(Math.abs(metres / published - 1)).toBeLessThan(0.11);
   });

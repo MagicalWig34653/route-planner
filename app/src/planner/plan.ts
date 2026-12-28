@@ -8,12 +8,14 @@ export class HeldLeg extends Error {
   }
 }
 
-const newId = () => crypto.randomUUID();
-const newLeg = (kind: Leg['kind'] = 'routed'): Leg => ({ id: newId(), kind, held: false });
+export const newId = () => crypto.randomUUID();
+export const newLeg = (kind: Leg['kind'] = 'routed'): Leg => ({ id: newId(), kind, held: false });
 /** The leg that takes the place of one whose way has to change. */
 const renewed = (leg: Leg): Leg => newLeg(leg.kind === 'drawn' ? 'drawn' : 'routed');
 
 export const emptyPlan = (bike: Bike = 'road', avoidBigRoads = true): Plan => ({ name: '', bike, avoidBigRoads, points: [], legs: [], closed: false });
+
+export const straight = (from: Coordinate, to: Coordinate): Line => ({ coordinates: [from, to], sections: [{ start: 0, surface: 'unknown', bigRoad: false, oneWay: false, steps: false }] });
 
 export const legEnds = (plan: Plan, leg: number): [Point, Point] => [plan.points[leg], plan.points[(leg + 1) % plan.points.length]];
 
@@ -29,8 +31,7 @@ function mayChange(plan: Plan, legs: number[]) {
 }
 
 export function addPoint(plan: Plan, at: LonLat, { drawn = false } = {}): Plan {
-  const point: Point = drawn ? { id: newId(), at, free: true } : { id: newId(), at };
-  const points = [...plan.points, point];
+  const points = [...plan.points, { id: newId(), at }];
   if (!plan.points.length) return { ...plan, points };
   const leg = newLeg(drawn ? 'drawn' : 'routed');
   if (!plan.closed) return { ...plan, points, legs: [...plan.legs, leg] };
@@ -63,7 +64,7 @@ export function removePoint(plan: Plan, index: number): Plan {
   return { ...plan, points, legs };
 }
 
-/** A place on a line: between coordinate `after` and the next one. */
+/** A place on the line of a leg: between coordinate `after` and the next one. */
 export interface Spot { after: number; at: Coordinate }
 
 /** Puts a point on the line itself. Both halves together run exactly where the leg ran. */
@@ -85,20 +86,20 @@ export function splitLeg(plan: Plan, lines: Lines, index: number, spot: Spot): C
     },
   ];
   if (line.verbatim) {
-    const written = verbatim(spot.at);
+    const written = writtenPlace(spot.at);
     halves[0].verbatim = [...line.verbatim.slice(0, cut), written];
     halves[1].verbatim = [written, ...line.verbatim.slice(cut)];
   }
   const legs = halves.map(() => ({ ...leg, id: newId() }));
   const point: Point = { id: newId(), at: [spot.at[0], spot.at[1]] };
-  if (leg.kind !== 'routed') point.free = true;
   return {
     plan: { ...plan, points: plan.points.toSpliced(index + 1, 0, point), legs: plan.legs.toSpliced(index, 1, ...legs) },
     lines: legs.map((half, i) => [half.id, halves[i]]),
   };
 }
 
-export const verbatim = ([lon, lat, height]: Coordinate) => `${+lat.toFixed(7)} ${+lon.toFixed(7)} ${height === null ? '' : +height.toFixed(1)}`;
+/** "lat lon height", the height empty when unknown. */
+export const writtenPlace = ([lon, lat, height]: Coordinate) => `${+lat.toFixed(7)} ${+lon.toFixed(7)} ${height === null ? '' : +height.toFixed(1)}`;
 
 export function closeLoop(plan: Plan, closed: boolean): Plan {
   if (closed === plan.closed || plan.points.length < 2) return plan;
