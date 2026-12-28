@@ -6,6 +6,7 @@ use crate::connections::{self, Access, Visitor};
 use crate::drawing::distance;
 use crate::error::{Error, Result, invalid};
 use crate::links;
+use crate::planning;
 use crate::routes;
 use crate::sessions::SignedIn;
 use crate::web::{self, App, Caller};
@@ -30,6 +31,7 @@ enum Does {
     Ask(Method, &'static str),
     ListRoutes,
     ReadRoute,
+    PlanRoute,
     WriteGpx,
     ShareLink,
 }
@@ -110,6 +112,29 @@ const TOOLS: &[Tool] = &[
         description: "A link to the GPX file of a route, for a bike computer or a friend. Whoever has the link can open it for 30 \
             days; the route shows where it starts.",
         arguments: id,
+    },
+    Tool {
+        name: "route_plan",
+        needs: Access::Write,
+        does: Does::PlanRoute,
+        is_grave: false,
+        description: "Plan a bike route on real roads through 2 to 50 points in this order, and save it. bike: road (asphalt) or \
+            gravel. closed leads back to the start. Name the towns at the points. Look at the answer (length, climbing, \
+            surfaces) and plan again with other points if it does not fit; delete what is not wanted.",
+        arguments: || {
+            json!({
+                "name": {"type": "string"},
+                "bike": {"type": "string", "enum": ["road", "gravel"]},
+                "points": {"type": "array", "minItems": 2, "maxItems": 50, "items": {
+                    "type": "object",
+                    "properties": {"lon": {"type": "number"}, "lat": {"type": "number"}, "name": {"type": "string"}},
+                    "required": ["lon", "lat"],
+                }},
+                "closed": {"type": "boolean", "optional": true},
+                "avoid_big_roads": {"type": "boolean", "default": true, "optional": true},
+                "folder_id": {"type": "integer", "optional": true},
+            })
+        },
     },
     Tool {
         name: "route_change",
@@ -414,6 +439,10 @@ async fn call(
         }
         Does::ListRoutes => list_routes(app, user_id, arguments).await,
         Does::ReadRoute => read_route(app, user_id, route_id(arguments)?).await,
+        Does::PlanRoute => {
+            let id = planning::plan(app, user_id, arguments).await?;
+            read_route(app, user_id, id).await
+        }
         Does::WriteGpx => {
             let (_, drawing) = routes::read(&app.db, user_id, route_id(arguments)?).await?;
             Ok(Value::String(

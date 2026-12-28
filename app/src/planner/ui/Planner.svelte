@@ -7,6 +7,7 @@
   import Button from '../../ui/Button.svelte';
   import { location, viewFor } from '../../ui/views.svelte';
   import type { Bounds, Hit } from '../../workers/search.worker';
+  import { askService } from '../afar';
   import { Planner } from '../planner.svelte';
   import { session } from '../../account/session.svelte';
   import { followName, handOver, isSaved } from '../../routes/kept.svelte';
@@ -26,7 +27,7 @@
   import SelectionCard from './SelectionCard.svelte';
 
   let { map, manifest, onmaps, children }: { map: MapLibre; manifest: Manifest; onmaps: () => void; /** more buttons on the map */ children: Snippet } = $props();
-  const planner = untrack(() => new Planner(manifest));
+  const planner = untrack(() => new Planner(manifest, askService));
   const wide = new MediaQuery('min-width: 760px');
   let covered = $state(0), high = $state(false), downloading = $state(false), message = $state<string | null>(null);
   let aside: HTMLElement | undefined = $state(), strip: HTMLElement | undefined = $state();

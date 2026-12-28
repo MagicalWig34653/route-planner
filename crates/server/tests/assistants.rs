@@ -325,6 +325,115 @@ async fn an_assistant_may_only_what_its_person_allowed() {
     );
 }
 
+/// The test area as whole files: kept as ranges of a large file, which are mostly holes here.
+fn roads(s: &Server) {
+    let part = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../app/tests/data/roads/E10_N50.rd5.part"
+    ))
+    .unwrap();
+    let start = 4 + u32::from_le_bytes(part[..4].try_into().unwrap()) as usize;
+    let header: Value = serde_json::from_slice(&part[4..start]).unwrap();
+    std::fs::create_dir_all(s.dir.join("data/roads")).unwrap();
+    let file = std::fs::File::create(s.dir.join("data/roads/E10_N50.rd5")).unwrap();
+    file.set_len(header["size"].as_u64().unwrap()).unwrap();
+    let mut at = start;
+    for range in header["ranges"].as_array().unwrap() {
+        let length = range[1].as_u64().unwrap() as usize;
+        std::os::unix::fs::FileExt::write_all_at(
+            &file,
+            &part[at..at + length],
+            range[0].as_u64().unwrap(),
+        )
+        .unwrap();
+        at += length;
+    }
+    std::fs::create_dir_all(s.dir.join("data/terrain")).unwrap();
+    std::fs::copy(
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../app/tests/data/terrain/terrain.pmtiles"
+        ),
+        s.dir.join("data/terrain/terrain.pmtiles"),
+    )
+    .unwrap();
+}
+
+#[tokio::test]
+async fn an_assistant_plans_a_route_on_real_roads() {
+    let s = Server::start().await;
+    roads(&s);
+    let mara = first_admin(&s).await;
+    let ai = Assistant::connect(&s, &mara, "write").await;
+    let wish = json!({
+        "name": "Nach Silstedt", "bike": "gravel", "closed": true,
+        "points": [{"lon": 10.7905, "lat": 51.8425, "name": "Wernigerode"}, {"lon": 10.83, "lat": 51.86, "name": "Silstedt"}],
+    });
+    let planned = ai.call("route_plan", wish.clone()).await.unwrap();
+    let length = planned["length_m"].as_u64().unwrap();
+    assert!(
+        (6_000..14_000).contains(&length),
+        "there and back: {planned}"
+    );
+    assert_eq!(planned["places"], json!(["Wernigerode", "Silstedt"]));
+    let climb = planned["climb_m"].as_u64().unwrap();
+    assert!((20..60).contains(&climb), "{planned}");
+    let (_, full) = mara
+        .browser
+        .get(&format!("/api/routes/{}", planned["id"]))
+        .await;
+    assert_eq!(full["plan"]["closed"], true);
+    assert_eq!(full["plan"]["legs"][1]["kind"], "routed");
+    assert!(full["lines"][0][1]["coordinates"].as_array().unwrap().len() > 20);
+    let e = |field: &str, value: Value| {
+        let mut w = wish.clone();
+        w[field] = value;
+        ai.call("route_plan", w)
+    };
+    let sea = e(
+        "points",
+        json!([{"lon": 10.79, "lat": 51.84}, {"lon": 3.0, "lat": 56.0}]),
+    )
+    .await;
+    assert!(sea.unwrap_err().contains("km"), "too far");
+    let nowhere = e(
+        "points",
+        json!([{"lon": 10.79, "lat": 51.84}, {"lon": 10.2, "lat": 51.5}]),
+    )
+    .await;
+    assert!(nowhere.is_err());
+    let unmapped = e(
+        "points",
+        json!([{"lon": 15.1, "lat": 51.84}, {"lon": 15.2, "lat": 51.9}]),
+    )
+    .await;
+    assert!(unmapped.unwrap_err().contains("Karte"));
+    assert!(e("bike", json!("unicycle")).await.is_err());
+    assert_eq!(
+        ai.call("routes_list", json!({})).await.unwrap()["routes"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    let reader = Assistant::connect(&s, &mara, "read").await;
+    assert!(reader.call("route_plan", wish).await.is_err());
+}
+
+#[tokio::test]
+async fn long_stretches_are_planned_here_for_people_with_an_account() {
+    let s = Server::start().await;
+    roads(&s);
+    let leg = json!({"from": [10.68, 51.864], "to": [10.91, 51.87], "bike": "road", "avoidBigRoads": true});
+    let (status, _) = s.browser().post("/api/legs", leg.clone()).await;
+    assert_eq!(status, 401, "nobody else makes the server calculate");
+    let mara = first_admin(&s).await;
+    let (status, line) = mara.browser.post("/api/legs", leg).await;
+    assert_eq!(status, 200, "{line}");
+    assert!(line["coordinates"].as_array().unwrap().len() > 100);
+    assert_eq!(line["sections"][0]["start"], 0);
+}
+
 #[tokio::test]
 async fn a_code_is_good_for_one_assistant_once() {
     let s = Server::start().await;

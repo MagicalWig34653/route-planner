@@ -3,6 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { createServer } from 'node:http';
 import { call, expect, invite, openAccount, type Service, test } from './service';
+import { finished, openMap, RAILWAY, SILSTEDT } from './planning';
 
 /** The program of the assistant on this computer: waits for the browser to come back. */
 async function assistant(service: Service, name: string) {
@@ -85,4 +86,24 @@ test('everything can be taken along', async ({ service, mara }) => {
   await page.goto(`${service.url}/account`);
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Alles herunterladen' }).click()]);
   expect(download.suggestedFilename()).toBe('routenplaner.zip');
+});
+
+test('a route planned by an assistant looks the same on the map', async ({ service, mara }) => {
+  const { page } = mara, claude = await assistant(service, 'Claude');
+  await page.goto(claude.page);
+  await page.getByRole('radio', { name: /Ansehen und ändern/ }).check();
+  await page.getByRole('button', { name: 'Verbinden' }).click();
+  await claude.fetchKeys();
+  const { isError, content } = await claude.use('route_plan', { name: 'Nach Silstedt', bike: 'gravel', closed: true, points: [{ lon: RAILWAY[0], lat: RAILWAY[1], name: 'Wernigerode' }, { lon: SILSTEDT[0], lat: SILSTEDT[1], name: 'Silstedt' }] });
+  expect(isError, content[0].text).toBe(false);
+  await openMap(page, service.url);
+  await page.goto(`${service.url}/routes`);
+  const route = page.getByRole('listitem').filter({ hasText: 'Nach Silstedt' });
+  const listed = await route.innerText();
+  await route.getByText('Nach Silstedt').click();
+  await finished(page);
+  const figures = await page.getByRole('group', { name: 'Deine Strecke' }).innerText();
+  // Kilometres and climbing come from the service in the list, and from the browser on the map.
+  for (const figure of [/[\d,]+ km/, /\d+ m bergauf/]) expect(figures.replace(/\s+/g, ' ')).toContain(listed.replace(/\s+/g, ' ').match(figure)![0]);
+  claude.close();
 });

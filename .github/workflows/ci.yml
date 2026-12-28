@@ -91,7 +91,7 @@ jobs:
         with:
           key: server
       - run: cargo fmt --check -p route-planner
-      - run: cargo clippy --locked -p route-planner --all-targets -- -D warnings
+      - run: cargo clippy --locked -p route-planner --all-targets --no-deps -- -D warnings
       - run: cargo test --locked -p route-planner
 
   app:

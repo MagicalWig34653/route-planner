@@ -10,7 +10,7 @@ use crate::sessions;
 use crate::sites::{self, Site};
 use crate::storage::Storage;
 use crate::traffic::{Counted, Traffic};
-use crate::{account, admin, connections, export, mcp, moving, register, routes, signin};
+use crate::{account, admin, connections, export, mcp, moving, planning, register, routes, signin};
 use axum::body::Body;
 use axum::extract::{
     ConnectInfo, DefaultBodyLimit, FromRequest, FromRequestParts, Path, Request, State,
@@ -334,6 +334,7 @@ pub fn api(app: App) -> Router<App> {
         .merge(moving::routes())
         .merge(export::routes())
         .merge(connections::routes())
+        .merge(planning::routes())
         .nest("/admin", admins)
         .route(
             "/shared-links",

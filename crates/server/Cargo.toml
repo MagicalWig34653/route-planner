@@ -7,6 +7,9 @@ publish = false
 description = "Service of the route planner: files for the browser, accounts, routes, MCP"
 
 [dependencies]
+router-wasm = { path = "../router-wasm" }
+# The same revision as in router-wasm
+brouter-mapaccess = { git = "https://github.com/jb381/brouter-rust", rev = "cdfa294cda8a957eb1451483724955716d23ae2c" }
 aes-gcm = "0.11"
 argon2 = "0.6"
 axum = "0.8.9"
@@ -40,6 +43,8 @@ webauthn-rs = { version = "0.6.3", default-features = false, features = ["condit
 zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2", "deflate-flate2-zlib-rs"] }
 flate2 = "1.2.0"
 tower = { version = "0.5.3", default-features = false, features = ["util"] }
+pmtiles = { version = "0.28.1", default-features = false }
+image-webp = "0.2.5"
 
 [dev-dependencies]
 p256 = { version = "0.14", features = ["ecdsa"] }
