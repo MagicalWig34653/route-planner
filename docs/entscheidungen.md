@@ -4,6 +4,9 @@ Neueste oben. Jede Zeile: was gilt, warum, wann.
 
 | Datum | Entscheidung | Grund |
 |---|---|---|
+| 28.12.2026 | Eine S3-Verbindung für Karten und Bilder, Adresse, Region, Bucket und Schlüssel sind reine Einstellungen. Der Server probiert sie aus, bevor er sie behält | Jeder S3-Anbieter passt, und ein Tippfehler fällt sofort auf statt erst bei der ersten Karte |
+| 28.12.2026 | Karten aus S3 laufen durch den Server und werden dort in Stücken von 1 MB zwischengespeichert (Standard höchstens 2 GB) | Der Bucket muss nicht öffentlich sein, und beliebte Gegenden belasten S3 nur einmal |
+| 28.12.2026 | Bilder ziehen einzeln um: kopieren, vergleichen, umschalten, dann erst das alte löschen | Der Umzug kann jederzeit abbrechen oder pausieren, ohne dass ein Bild verloren geht |
 | 28.12.2026 | Beim Domainumzug fragt der Server die neue Adresse selbst und erkennt sich an einer Antwort, die nur er geben kann. Gibt es noch keinen Passkey, wird die Adresse nur berichtigt | Ein Tippfehler darf niemanden aussperren, und auf eine fremde Adresse darf niemand geführt werden |
 | 28.12.2026 | Admins bekommen keine Ersatzcodes. Sind alle Passkeys weg, hilft ein Link vom Server (`admin-link --email`) | Ein Ersatzcode wäre ein zweiter, schwächerer Weg in ein Konto, das alle anderen verwaltet |
 | 28.12.2026 | Ein Einrichtungslink ersetzt die ganze Anmeldung: frühere Passkeys, Passwort, Ersatzcodes und Geräte gelten danach nicht mehr | Er ist für verlorene Geräte da. Was verloren ist, soll nichts mehr öffnen |
