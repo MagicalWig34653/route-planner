@@ -25,10 +25,10 @@ Results: [docs/measurements/stage-0.md](docs/measurements/stage-0.md). Decisions
 ## Run the app
 
 ```sh
-cd app && npm ci && npm run build && npm run serve   # http://127.0.0.1:8090, small test area around Wernigerode
+cd app && npm ci && npm run build:router && npm run build && npm run serve   # http://127.0.0.1:8090, small test area around Wernigerode
 ```
 
-With your own data (see [Repeat it](docs/measurements/stage-0.md#repeat-it)): `python3 tools/data/assemble.py <folder>`, then
+`build:router` needs wasm-bindgen 0.2.131 and the target `wasm32-unknown-unknown`. With your own data (see [Repeat it](docs/measurements/stage-0.md#repeat-it)): `python3 tools/data/assemble.py <folder>`, then
 `DATA=<folder> npm run serve`. For changes to the app, `npm run dev` next to it.
 
 Addresses the app asks for, all plain files with byte ranges: `/data/manifest.json`, `/data/map/*.pmtiles`, `/data/roads/*.rd5`,
@@ -39,10 +39,9 @@ Addresses the app asks for, all plain files with byte ranges: `/data/manifest.js
 ```sh
 python3 -m venv .venv && .venv/bin/pip install -r tools/requirements.txt
 .venv/bin/python -m unittest discover -s tests
-(cd app && npm run check && npm test && npm run build && npm run test:e2e)
+(cd app && npm run build:router && npm run check && npm test && npm run build && npm run test:e2e)
 cargo test --release -p router-wasm
 cargo test -p route-planner                       # needs MariaDB, see crates/server/tests/common/mod.rs
-cd bench && npm ci && npm run build && npm test   # needs wasm-bindgen 0.2.131 and the wasm32-unknown-unknown target
 ```
 
 The measurements need large downloads, see [docs/measurements/stage-0.md](docs/measurements/stage-0.md#repeat-it).

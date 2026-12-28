@@ -2,18 +2,12 @@
 <meta charset="utf-8">
 <title>Routing benchmark</title>
 <script type="module">
-  import * as router from './router.js';
+  import * as router from '/workers/router/router.js';
+  const address = (name) => `/roads/${name}.rd5`, sizes = {};
+  for (const name of ['E5_N45', 'E5_N50', 'E10_N45', 'E10_N50']) {
+    const answer = await fetch(address(name), { method: 'HEAD' });
+    if (answer.ok) sizes[name] = Number(answer.headers.get('content-length'));
+  }
+  router.configure({ address, sizes });
   window.router = router;
-  const worker = new Worker('./worker.js', { type: 'module' });
-  const waiting = new Map();
-  let next = 0;
-  worker.onmessage = ({ data: { id, result, error } }) => {
-    const { resolve, reject } = waiting.get(id);
-    waiting.delete(id);
-    error ? reject(new Error(error)) : resolve(result);
-  };
-  window.call = (action, args) => new Promise((resolve, reject) => {
-    waiting.set(++next, { resolve, reject });
-    worker.postMessage({ id: next, action, args });
-  });
 </script>

@@ -8,7 +8,7 @@ import { startServer } from './server.mjs';
 
 const [region, bike, count = '5'] = process.argv.slice(2);
 const RATES = [1, 4, 6];
-const server = await startServer({ mounts: { '/': new URL('./public/', import.meta.url).pathname, '/roads/': `${process.env.ROUTE_PLANNER_DATA}/rd5/` } });
+const server = await startServer({ mounts: { '/': new URL('./public/', import.meta.url).pathname, '/workers/': new URL('../app/src/workers/', import.meta.url).pathname, '/roads/': `${process.env.ROUTE_PLANNER_DATA}/rd5/` } });
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
 const page = await browser.newPage();
 await page.goto(`http://127.0.0.1:${server.port}/`);

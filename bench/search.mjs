@@ -12,7 +12,7 @@ function regionOf([lon, lat]) {
 }
 
 const queries = JSON.parse(readFileSync(process.argv[2], 'utf8')).map((query) => ({ ...query, region: regionOf(query.center) }));
-const server = await startServer({ mounts: { '/': new URL('./public/', import.meta.url).pathname, '/search/': `${process.env.ROUTE_PLANNER_DATA}/out/search/` } });
+const server = await startServer({ mounts: { '/': new URL('./public/', import.meta.url).pathname, '/workers/': new URL('../app/src/workers/', import.meta.url).pathname, '/search/': `${process.env.ROUTE_PLANNER_DATA}/out/search/` } });
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
 for (const rate of [1, 4, 6]) {
   const page = await browser.newPage();

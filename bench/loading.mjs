@@ -8,7 +8,7 @@ import { startServer } from './server.mjs';
 const [region, network, block, stretch, margin, distances = '5,10,20,50', count = '4'] = process.argv.slice(2);
 const NETWORKS = { none: {}, slow: { latencyMs: 400, bitsPerSecond: 1e6 }, good: { latencyMs: 50, bitsPerSecond: 20e6 } };
 const roads = { '/roads/': `${process.env.ROUTE_PLANNER_DATA}/rd5/` };
-const app = { '/': new URL('./public/', import.meta.url).pathname };
+const app = { '/': new URL('./public/', import.meta.url).pathname, '/workers/': new URL('../app/src/workers/', import.meta.url).pathname };
 const server = await startServer({ mounts: { ...app, ...roads } });
 const net = NETWORKS[network];
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
