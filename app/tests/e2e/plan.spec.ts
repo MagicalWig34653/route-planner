@@ -198,11 +198,12 @@ test('big roads are avoided, and marked and listed when somebody allows them', a
   await expect(list.getByRole('button').first()).toContainText(/km \d+,\d bis \d+,\d/);
 });
 
-test('shows ways out at a place in the profile', async ({ page, open }) => {
+test('shows ways out at a place in the profile', async ({ page, open, hasTouch }) => {
   await open({ view: VIEW });
   await plan(page, RAILWAY, REDDEBER, SILSTEDT);
   const profile = page.getByRole('figure', { name: 'Höhenprofil' }).getByRole('presentation'), { width } = (await profile.boundingBox())!;
-  await profile.click({ position: { x: width / 2, y: 25 } });
+  const place = { position: { x: width / 2, y: 25 } };
+  await (hasTouch ? profile.tap(place) : profile.click(place));
   const exits = page.getByRole('region', { name: 'Abkürzen' });
   await expect(exits).toContainText(/Abkürzen bei \d+,\d km/);
   await expect(exits).toContainText(/zurück zum Start\s*\d/, { timeout: 15_000 });
@@ -216,6 +217,20 @@ test('shows ways out at a place in the profile', async ({ page, open }) => {
   await exits.getByRole('button', { name: 'Abkürzen schließen' }).click();
   await expect(exits).toBeEmpty();
   await expect(page.locator('.route-marked')).toHaveCount(0);
+});
+
+test('the profile stays under the finger until it is lifted', async ({ page, open }) => {
+  await open({ view: VIEW });
+  await plan(page, RAILWAY, REDDEBER, SILSTEDT);
+  const profile = page.getByRole('figure', { name: 'Höhenprofil' }).getByRole('presentation'), before = (await profile.boundingBox())!;
+  await page.mouse.move(before.x + before.width / 3, before.y + 25);
+  await page.mouse.down();
+  await page.mouse.move(before.x + before.width / 2, before.y + 25);
+  await expect(page.locator('.route-marked')).toBeVisible();
+  await page.waitForTimeout(400); // the panel would have moved by now
+  expect((await profile.boundingBox())!.y).toBeCloseTo(before.y, 0);
+  await page.mouse.up();
+  await expect(page.getByRole('region', { name: 'Abkürzen' })).toContainText(/zurück zum Start/);
 });
 
 test('a panel opens with its heading focused, not with a ring around the close button', async ({ page, open }) => {
