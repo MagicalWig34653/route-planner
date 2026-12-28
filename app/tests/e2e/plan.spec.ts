@@ -165,7 +165,14 @@ test('points can be joined by hand where the map knows no way', async ({ page, o
   await open({ view: VIEW });
   await page.getByRole('button', { name: 'Von Hand zeichnen' }).click();
   await plan(page, RAILWAY, REDDEBER);
+  await expect(page.getByText('Du zeichnest von Hand')).toBeVisible();
   expect(track((await download(page)).text)).toHaveLength(2);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Fertig' }).click();
+  await expect(page.getByText('Du zeichnest von Hand')).toHaveCount(0);
+  await tap(page, SILSTEDT);
+  await finished(page);
+  expect(track((await download(page)).text).length).toBeGreaterThan(20);
 });
 
 test('goes back to the start and turns around', async ({ page, open }) => {
