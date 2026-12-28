@@ -1,0 +1,51 @@
+<script lang="ts">
+  // A page over the map. The map stays as it is underneath.
+  import { onMount, type Snippet } from 'svelte';
+  import { askToSignIn, loadSession, session } from '../account/session.svelte';
+  import Button from './Button.svelte';
+  import Loaded from './Loaded.svelte';
+  import Note from './Note.svelte';
+  import { navigate } from './views.svelte';
+
+  /** back: where the button at the top leads; need: who may see the page. */
+  interface Props { title: string; intro?: string; back?: { path: string; text: string }; need?: 'account' | 'admin'; children: Snippet }
+  let { title, intro, back = { path: '/', text: 'Karte' }, need, children }: Props = $props();
+  let heading: HTMLHeadingElement;
+
+  // Screen readers and keyboard start where the page, or its next step, starts.
+  $effect(() => {
+    document.title = `${title} · Routenplaner`;
+    heading.focus({ preventScroll: true });
+  });
+  onMount(() => () => (document.title = 'Routenplaner'));
+</script>
+
+<div class="page">
+  <div class="inner">
+    <nav aria-label="Zurück"><Button look="plain" icon="back" onclick={() => navigate(back.path)}>{back.text}</Button></nav>
+    <header>
+      <h1 bind:this={heading} tabindex="-1">{title}</h1>
+      {#if intro}<p class="soft">{intro}</p>{/if}
+    </header>
+    {#if !need || session.me}
+      {#if need === 'admin' && !session.me?.user.is_admin}
+        <Note icon="lock" title="Diese Seite sehen nur Admins">Wer den Server betreibt, kann dich unter „Konten“ dazu machen.</Note>
+      {:else}
+        {@render children()}
+      {/if}
+    {:else if session.me === null}
+      <p>Dafür brauchst du ein Konto auf diesem Server.</p>
+      <Button look="main" onclick={askToSignIn}>Anmelden</Button>
+    {:else}
+      <Loaded load={loadSession}>{#snippet children()}{/snippet}</Loaded>
+    {/if}
+  </div>
+</div>
+
+<style>
+  .page { position: fixed; inset: 0; z-index: 10; overflow: auto; overscroll-behavior: contain; background: var(--surface); }
+  .inner { max-width: 34rem; margin: 0 auto; padding: calc(0.6rem + env(safe-area-inset-top)) 1.1rem calc(2.5rem + env(safe-area-inset-bottom)); display: grid; gap: 1.1rem; }
+  nav { margin-left: -1rem; }
+  header { display: grid; gap: 0.35rem; }
+  h1 { font-size: 1.7rem; outline: none; overflow-wrap: anywhere; }
+</style>

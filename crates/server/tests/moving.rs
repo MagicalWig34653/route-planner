@@ -85,6 +85,8 @@ async fn everybody_moves_with_a_new_passkey_and_then_the_old_address_goes() {
         "{v}"
     );
     assert_eq!(tom.passkey.sign_in(&old).await.0, 200);
+    let (_, v) = old.get("/api/me").await;
+    assert_eq!(v["moved_to"], json!(new), "whoever is still signed in there is told");
     let r = old
         .request(Method::GET, shared.strip_prefix(&s.url).unwrap())
         .send()
