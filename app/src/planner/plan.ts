@@ -17,7 +17,7 @@ export const emptyPlan = (bike: Bike = 'road', avoidBigRoads = true): Plan => ({
 
 export const straight = (from: Coordinate, to: Coordinate): Line => ({ coordinates: [from, to], sections: [{ start: 0, surface: 'unknown', bigRoad: false, oneWay: false, steps: false }] });
 
-export const legEnds = (plan: Plan, leg: number): [Point, Point] => [plan.points[leg], plan.points[(leg + 1) % plan.points.length]];
+export const legEnds = (plan: Pick<Plan, 'points'>, leg: number): [Point, Point] => [plan.points[leg], plan.points[(leg + 1) % plan.points.length]];
 
 /** The legs that end or start at a point, in riding order. */
 export function legsAt(plan: Plan, point: number): number[] {
@@ -99,7 +99,9 @@ export function splitLeg(plan: Plan, lines: Lines, index: number, spot: Spot): C
 }
 
 /** "lat lon height", the height empty when unknown. */
-export const writtenPlace = ([lon, lat, height]: Coordinate) => `${+lat.toFixed(7)} ${+lon.toFixed(7)} ${height === null ? '' : +height.toFixed(1)}`;
+export const writtenPlace = ([lon, lat, height]: Coordinate) => `${decimal(lat, 7)} ${decimal(lon, 7)} ${height === null ? '' : decimal(height, 1)}`;
+/** Without trailing zeros and never as "5e-7", which GPX does not know. */
+const decimal = (value: number, digits: number) => value.toFixed(digits).replace(/\.?0+$/, '').replace(/^-0$/, '0');
 
 export function closeLoop(plan: Plan, closed: boolean): Plan {
   if (closed === plan.closed || plan.points.length < 2) return plan;

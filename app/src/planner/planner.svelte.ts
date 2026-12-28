@@ -1,12 +1,13 @@
 // The planner: current plan, undo, and the workers that find ways, heights and names.
 import type { Manifest } from '../data/manifest';
-import { connect, type Remote } from '../workers/rpc';
+import { connect, stop, type Remote } from '../workers/rpc';
 import type { RouterActions } from '../workers/router.worker';
 import type { SearchActions } from '../workers/search.worker';
 import { terrain } from '../map/tiles';
 import { exportGpx, readGpx } from './gpx';
+import { length } from './heights';
 import { addPoint, closeLoop, drawLeg, emptyPlan, HeldLeg, holdLeg, legEnds, movePoint, removePoint, reverseLeg, reversePlan, setAvoidBigRoads, setBike, splitLeg, straight } from './plan';
-import { bigRoads, joinRoute, minutes, placeAt, surfaceShares, type Route, type RouteSpot } from './route';
+import { bigRoads, joinRoute, minutes, nearestSpot, placeAt, surfaceShares, type Route } from './route';
 import { restore, store } from './storage';
 import type { Bike, Change, Leg, Line, LonLat, Plan } from './types';
 
@@ -14,9 +15,12 @@ import type { Bike, Change, Leg, Line, LonLat, Plan } from './types';
 export type Trouble = 'offline' | 'no-way' | 'no-route' | 'too-long' | 'failed';
 export type Selection =
   | { what: 'point'; id: string }
-  | { what: 'leg'; id: string; spot: RouteSpot }
+  | { what: 'leg'; id: string; /** where it was tapped */ at: LonLat }
   | { what: 'place'; name: string; at: LonLat };
 export interface Exit { kind: 'start' | 'station'; name: string; metres: number; line: Line }
+
+/** Maps can be turned past the date line, places cannot. */
+const wrap = ([lon, lat]: LonLat): LonLat => (Math.abs(lon) < 180 ? [lon, lat] : [((((lon + 180) % 360) + 360) % 360) - 180, lat]);
 
 const MAX_UNDO = 100;
 /** A search for a leg nobody wants any more may finish on its own within this time. */
@@ -26,7 +30,7 @@ function troubleFrom(message: string): Trouble {
   if (/not mapped|datafile .* not found/.test(message)) return 'no-way';
   if (/timed out/.test(message)) return 'too-long';
   if (/no track|no route/.test(message)) return 'no-route';
-  if (/road data|fetch|network|load failed|I\/O/i.test(message)) return 'offline';
+  if (/road data|fetch|network|load|I\/O/i.test(message)) return 'offline';
   return 'failed';
 }
 
@@ -54,7 +58,10 @@ export class Planner {
 
   canUndo = $derived(this.#past.length > 0);
   canRedo = $derived(this.#future.length > 0);
-  route = $derived(joinRoute(this.plan, this.lines));
+  // A new name alone leaves points and legs, and with them the route and its figures, as they are.
+  #points = $derived(this.plan.points);
+  #legs = $derived(this.plan.legs);
+  route = $derived(joinRoute({ points: this.#points, legs: this.#legs }, this.lines));
   shares = $derived(surfaceShares(this.route));
   /** Metres that already have a way. */
   length = $derived(this.shares.asphalt + this.shares.rough + this.shares.gravel + this.shares.unknown);
@@ -67,7 +74,7 @@ export class Planner {
   #router!: Remote<RouterActions>;
   #manifest: Manifest;
   search: Remote<SearchActions>;
-  #running: { leg: string; stop: (reason: Error) => void } | null = null;
+  #running: { leg: string } | null = null;
   #patience: ReturnType<typeof setTimeout> | undefined;
   #exitsFor = 0;
 
@@ -83,6 +90,7 @@ export class Planner {
       }
       this.restored = true;
       this.#follow();
+      if (saved) this.#unsaved = false;
     });
   }
 
@@ -123,6 +131,7 @@ export class Planner {
 
   #show(plan: Plan) {
     this.plan = plan;
+    this.blockedBy = null;
     this.marked = null;
     this.exits = null;
     this.#exitsFor++;
@@ -136,8 +145,7 @@ export class Planner {
     if (!plan) return;
     this.#past = this.#past.slice(0, -1);
     this.#future = [...this.#future, this.plan];
-    this.blockedBy = null;
-    this.#show(plan);
+    this.#show(this.#named(plan));
   }
 
   redo() {
@@ -145,26 +153,31 @@ export class Planner {
     if (!plan) return;
     this.#future = this.#future.slice(0, -1);
     this.#past = [...this.#past, this.plan];
-    this.#show(plan);
+    this.#show(this.#named(plan));
   }
+
+  /** Naming is no step of its own, so stepping through the same route keeps the name. */
+  #named = (plan: Plan): Plan => (this.plan.name && this.plan.points.length && plan.original === this.plan.original ? { ...plan, name: this.plan.name } : plan);
 
   add(at: LonLat, name?: string) {
     if (name) this.#names = new Map(this.#names).set(at.join(), name);
-    return this.#apply(() => addPoint(this.plan, at, { drawn: this.drawing }));
+    return this.#apply(() => addPoint(this.plan, wrap(at), { drawn: this.drawing }));
   }
   move(id: string, at: LonLat) {
-    return this.#apply(() => movePoint(this.plan, this.#point(id), at));
+    return this.#apply(() => movePoint(this.plan, this.#point(id), wrap(at)));
   }
   remove(id: string) { this.#apply(() => removePoint(this.plan, this.#point(id))); }
-  insert({ leg, after, at }: RouteSpot) {
-    this.#apply(() => splitLeg(this.plan, this.lines, leg, { after, at }));
+  /** Puts a point on the line of a leg, as close as possible to the given place. */
+  insert(id: string, at: LonLat) {
+    const leg = this.#leg(id);
+    if (!this.#apply(() => splitLeg(this.plan, this.lines, leg, nearestSpot(this.route, at, leg)))) return;
     this.selection = { what: 'point', id: this.plan.points[leg + 1].id };
   }
   close(closed: boolean) { this.#apply(() => closeLoop(this.plan, closed)); }
   turnAround() { this.#apply(() => reversePlan(this.plan, this.lines)); }
-  turnLeg(id: string) { this.#apply(() => reverseLeg(this.plan, this.lines, this.#leg(id))); }
-  hold(id: string, held: boolean) { this.#apply(() => holdLeg(this.plan, this.#leg(id), held)); }
-  straighten(id: string, drawn: boolean) { this.#apply(() => drawLeg(this.plan, this.#leg(id), drawn)); }
+  turnLeg(id: string) { this.#applyTo(id, () => reverseLeg(this.plan, this.lines, this.#leg(id))); }
+  hold(id: string, held: boolean) { this.#applyTo(id, () => holdLeg(this.plan, this.#leg(id), held)); }
+  straighten(id: string, drawn: boolean) { this.#applyTo(id, () => drawLeg(this.plan, this.#leg(id), drawn)); }
   setBike(bike: Bike) { this.#apply(() => setBike(this.plan, bike)); }
   setAvoidBigRoads(avoid: boolean) { this.#apply(() => setAvoidBigRoads(this.plan, avoid)); }
   clear() { this.#apply(() => emptyPlan(this.plan.bike, this.plan.avoidBigRoads)); }
@@ -179,6 +192,8 @@ export class Planner {
   }
   export(options: { hideEnds: boolean }) { return exportGpx(this.plan, this.lines, options); }
 
+  /** The leg may be gone by the time somebody presses the button. */
+  #applyTo = (id: string, make: () => Plan | Change) => this.#leg(id) >= 0 && this.#apply(make);
   #point = (id: string) => this.plan.points.findIndex((point) => point.id === id);
   #leg = (id: string) => this.plan.legs.findIndex((leg) => leg.id === id);
 
@@ -205,8 +220,8 @@ export class Planner {
         continue;
       }
       try {
-        const stopped = new Promise<never>((_, reject) => (this.#running = { leg: leg.id, stop: reject }));
-        this.#keep(leg.id, await Promise.race([this.#router.leg(from.at, to.at, bike, avoidBigRoads), stopped]));
+        this.#running = { leg: leg.id };
+        this.#keep(leg.id, await this.#router.leg(from.at, to.at, bike, avoidBigRoads));
       } catch (error) {
         if (this.#leg(leg.id) >= 0) this.troubles = new Map(this.troubles).set(leg.id, troubleFrom((error as Error).message));
       } finally {
@@ -231,13 +246,18 @@ export class Planner {
     this.#patience = setTimeout(() => {
       this.#patience = undefined;
       if (this.#running !== running || this.#leg(running.leg) >= 0) return;
-      this.#routerWorker.terminate();
-      this.#startRouter();
-      running.stop(new Error('nobody needs this any more'));
+      this.#restartRouter();
     }, PATIENCE_MS);
   }
 
+  #restartRouter() {
+    stop(this.#routerWorker);
+    this.#startRouter();
+  }
+
+  /** A fresh worker, because the old one may never have loaded completely. */
   tryAgain() {
+    this.#restartRouter();
     this.troubles = new Map();
     void this.#findWays();
   }
@@ -263,33 +283,45 @@ export class Planner {
     }
   }
 
+  #searchingExits: Promise<void> | null = null;
   /** Ways out at the marked place: back to the start and to the nearest station. */
   async findExits(metres: number) {
-    const ticket = ++this.#exitsFor, here = placeAt(this.route, metres), at: LonLat = [here[0], here[1]], { bike, avoidBigRoads } = this.plan;
+    const ticket = ++this.#exitsFor, here = placeAt(this.route, metres), at: LonLat = [here[0], here[1]], { bike, avoidBigRoads, points } = this.plan;
     this.exits = 'searching';
+    // One question at a time. While somebody moves along the profile, only the last place counts.
+    await this.#searchingExits;
+    const outdated = () => ticket !== this.#exitsFor;
+    if (outdated()) return;
     const way = async (kind: Exit['kind'], name: string, to: LonLat): Promise<Exit | null> => {
-      try {
-        const line = await this.#router.leg(at, to, bike, avoidBigRoads);
-        return { kind, name, line, metres: joinRoute({ ...this.plan, closed: false, points: [{ id: 'a', at }, { id: 'b', at: to }], legs: [{ id: 'way', kind: 'routed', held: false }] }, new Map([['way', line]])).length };
-      } catch {
-        return null;
-      }
+      if (outdated()) return null;
+      const line = await this.#router.leg(at, to, bike, avoidBigRoads).catch(() => null);
+      return line && { kind, name, line, metres: length(line.coordinates) };
     };
-    const stations = await this.search.stationsNear(at).catch(() => []);
-    const found = await Promise.all([way('start', '', this.plan.points[0].at), ...stations.map((station) => way('station', station.name, station.at))]);
-    if (ticket !== this.#exitsFor) return;
-    const [start, ...others] = found, station = others.filter((exit) => exit !== null).sort((a, b) => a.metres - b.metres)[0];
-    this.exits = [start, station].filter((exit) => exit != null);
+    const search = async () => {
+      const stations = await this.search.stationsNear(at).catch(() => []);
+      const start = await way('start', '', points[0].at), found: Exit[] = [];
+      for (const station of stations) {
+        const exit = await way('station', station.name, station.at);
+        if (exit) found.push(exit);
+      }
+      const [station] = found.sort((a, b) => a.metres - b.metres);
+      if (!outdated()) this.exits = [start, station].filter((exit) => exit != null);
+    };
+    await (this.#searchingExits = search().finally(() => (this.#searchingExits = null)));
   }
 
   #saving: ReturnType<typeof setTimeout> | undefined;
+  #unsaved = false;
   #save() {
     if (!this.restored) return;
+    this.#unsaved = true;
     clearTimeout(this.#saving);
     this.#saving = setTimeout(() => this.saveNow(), 300);
   }
   saveNow() {
     clearTimeout(this.#saving);
-    if (this.restored) void store({ plan: this.plan, lines: this.plan.legs.flatMap(({ id }): [string, Line][] => (this.lines.has(id) ? [[id, this.lines.get(id)!]] : [])) });
+    if (!this.#unsaved) return;
+    this.#unsaved = false;
+    void store({ plan: this.plan, lines: this.plan.legs.flatMap(({ id }): [string, Line][] => (this.lines.has(id) ? [[id, this.lines.get(id)!]] : [])) });
   }
 }

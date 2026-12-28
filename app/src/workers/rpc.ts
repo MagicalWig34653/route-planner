@@ -18,8 +18,15 @@ export function serve(actions: Actions) {
   };
 }
 
+/** Ends a worker. Calls it still owes an answer fail. */
+export function stop(worker: Worker) {
+  worker.terminate();
+  worker.onerror?.(new ErrorEvent('error', { message: 'worker was stopped' }));
+}
+
 /** Page side. */
 export function connect<T extends Actions>(worker: Worker): Remote<T> {
+  let broken: Error | undefined;
   const waiting = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
   let next = 0;
   worker.onmessage = ({ data }: MessageEvent<Answer>) => {
@@ -29,11 +36,13 @@ export function connect<T extends Actions>(worker: Worker): Remote<T> {
     else call?.resolve(data.result);
   };
   worker.onerror = (event) => {
-    for (const call of waiting.values()) call.reject(new Error(event.message || 'worker failed'));
+    broken = new Error(event.message || 'worker failed to load');
+    for (const call of waiting.values()) call.reject(broken);
     waiting.clear();
   };
   return new Proxy({} as Remote<T>, {
     get: (_, action) => (...args: unknown[]) => new Promise((resolve, reject) => {
+      if (broken) return reject(broken);
       waiting.set(++next, { resolve, reject });
       worker.postMessage({ id: next, action, args });
     }),

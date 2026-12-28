@@ -22,7 +22,9 @@ export interface Route {
 
 const same = (a: Coordinate | undefined, b: Coordinate) => a?.[0] === b[0] && a[1] === b[1];
 
-export function joinRoute(plan: Plan, lines: Lines): Route {
+const UNKNOWN = { surface: 'unknown', bigRoad: false, oneWay: false, steps: false } as const;
+
+export function joinRoute(plan: Pick<Plan, 'points' | 'legs'>, lines: Lines): Route {
   const coordinates: Coordinate[] = [], sections: RouteSection[] = [], legStarts: number[] = [], ends: number[] = [];
   let complete = true;
   plan.legs.forEach((leg, i) => {
@@ -31,10 +33,12 @@ export function joinRoute(plan: Plan, lines: Lines): Route {
     const own: Coordinate[] = line?.coordinates ?? [[...from.at, null], [...to.at, null]];
     const shared = same(coordinates.at(-1), own[0]) ? 1 : 0;
     const start = coordinates.length - shared;
+    // The next leg starts beside this one: nobody knows what lies between.
+    if (!shared && coordinates.length) sections.push({ start: start - 1, ...UNKNOWN });
     legStarts.push(start);
     for (let k = shared; k < own.length; k++) coordinates.push(own[k]);
     ends.push(coordinates.length - 1);
-    for (const section of line?.sections ?? [{ start: 0, surface: 'unknown' as const, bigRoad: false, oneWay: false, steps: false, pending: true }]) sections.push({ ...section, start: section.start + start });
+    for (const section of line?.sections ?? [{ start: 0, ...UNKNOWN, pending: true }]) sections.push({ ...section, start: section.start + start });
   });
   if (!coordinates.length) for (const { at } of plan.points) coordinates.push([...at, null]);
   const along = [0];
@@ -86,11 +90,12 @@ export function placeAt(route: Route, metres: number): Coordinate {
 
 export interface RouteSpot extends Spot { leg: number; /** metres from the start */ along: number; /** metres from the wanted place */ away: number }
 
-/** The place on the route closest to a place on the map. */
-export function nearestSpot(route: Route, [lon, lat]: LonLat): RouteSpot {
+/** The place on the route, or on one leg of it, closest to a place on the map. */
+export function nearestSpot(route: Route, [lon, lat]: LonLat, only?: number): RouteSpot {
   const squeeze = Math.cos((lat * Math.PI) / 180);
   let best = Infinity, spot: RouteSpot | undefined;
   route.legStarts.forEach((start, leg) => {
+    if (only !== undefined && leg !== only) return;
     for (let i = start; i < route.legEnds[leg]; i++) {
       const a = route.coordinates[i], b = route.coordinates[i + 1];
       const dx = (b[0] - a[0]) * squeeze, dy = b[1] - a[1], px = (lon - a[0]) * squeeze, py = lat - a[1];

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // The planner with stand-ins for its workers: what happens when answers come late, wrong or never.
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -37,6 +38,7 @@ const settle = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms));
 async function planned(...lons: number[]) {
   indexedDB.deleteDatabase('route-planner');
   const planner = new Planner({ version: '1', roads: {}, blocks: [], search: [] });
+  $effect.root(() => { $effect(() => void planner.finished); }); // as the screen does
   await settle();
   for (const lon of lons) planner.add([lon, 50]);
   await settle();

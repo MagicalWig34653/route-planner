@@ -8,6 +8,8 @@
   let hideEnds = $state(false), busy = $state(false), copied = $state(false);
   let link = $state.raw<{ url: string; until: string } | null>(null), problem = $state<string | null>(null);
   const id = $props.id();
+  /** The service takes no more. */
+  const MAX_LINK_BYTES = 5 * 1024 * 1024;
   const { plan } = $derived(planner);
   /** Below this, nothing much would be left between the hidden ends. */
   const mayHide = $derived(planner.route.length > 2000);
@@ -39,12 +41,18 @@
   }
 
   async function share() {
-    const body = gpx();
+    const body = gpx(), { plan } = planner, hidden = hideEnds;
+    if (body.size > MAX_LINK_BYTES) {
+      problem = 'Die Strecke ist zu groß für einen Link. Lade stattdessen die Datei.';
+      return;
+    }
     busy = true;
     try {
       const response = await fetch('/api/shared-links', { method: 'POST', headers: { 'content-type': 'application/gpx+xml' }, body });
       const answer = await response.json();
-      if (response.ok) link = { url: answer.url, until: new Date(answer.expires_at).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' }) };
+      // Somebody changed the route or the switch meanwhile: this link would show something else.
+      if (planner.plan !== plan || hideEnds !== hidden) link = null;
+      else if (response.ok) link = { url: answer.url, until: new Date(answer.expires_at).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' }) };
       else problem = answer.error;
     } catch {
       problem = 'Der Link ließ sich nicht anlegen. Prüfe deine Internetverbindung.';

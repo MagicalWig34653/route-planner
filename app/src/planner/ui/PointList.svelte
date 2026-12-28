@@ -2,6 +2,7 @@
   // All points in riding order, with the legs between them.
   import Icon from '../../ui/Icon.svelte';
   import type { Planner } from '../planner.svelte';
+  import { placeAt } from '../route';
   import { length } from '../words';
 
   let { planner, onchoose }: { planner: Planner; onchoose: () => void } = $props();
@@ -13,8 +14,8 @@
     onchoose();
   }
   function chooseLeg(i: number) {
-    const start = route.legStarts[i], after = Math.floor((route.legEnds[i] - start) / 2), at = route.coordinates[start + after];
-    planner.selection = { what: 'leg', id: plan.legs[i].id, spot: { leg: i, after, at, along: route.along[start + after], away: 0 } };
+    const [lon, lat] = placeAt(route, (route.along[route.legStarts[i]] + route.along[route.legEnds[i]]) / 2);
+    planner.selection = { what: 'leg', id: plan.legs[i].id, at: [lon, lat] };
     onchoose();
   }
   const legLength = (i: number) => route.along[route.legEnds[i]] - route.along[route.legStarts[i]];

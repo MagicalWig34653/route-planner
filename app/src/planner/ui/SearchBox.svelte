@@ -39,7 +39,7 @@
   function keys(event: KeyboardEvent) {
     const buttons = [...box.querySelectorAll<HTMLElement>('input, .hit')], at = buttons.indexOf(document.activeElement as HTMLElement);
     if (event.key === 'Escape') { open = false; box.querySelector('input')!.focus(); }
-    else if (event.key === 'Enter' && at === 0) { const first = groups[0]?.hits[0]; if (first) pick(first); }
+    else if (event.key === 'Enter' && at === 0) { const first = groups[0]?.hits[0]; if (first && found?.for === text.trim()) pick(first); }
     else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') buttons[Math.min(buttons.length - 1, Math.max(0, at + (event.key === 'ArrowDown' ? 1 : -1)))]?.focus();
     else return;
     event.preventDefault();

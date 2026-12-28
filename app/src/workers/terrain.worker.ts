@@ -8,8 +8,17 @@ import { serve } from './rpc';
 export const TERRAIN_ZOOM = 11;
 let archive: PMTiles;
 
+let address: string;
+
 async function tile(z: number, x: number, y: number): Promise<ArrayBuffer | null> {
-  return (await archive.getZxy(z, x, y))?.data ?? null;
+  const asked = archive;
+  try {
+    return (await asked.getZxy(z, x, y))?.data ?? null;
+  } catch (error) {
+    // An archive remembers that its first request failed, so the next try needs a new one.
+    if (archive === asked) archive = new PMTiles(address);
+    throw error;
+  }
 }
 
 let contours: InstanceType<typeof contour.LocalDemManager>;
@@ -50,6 +59,7 @@ const actions = {
     return found && { metres: found.metres, heights: Float32Array.from(found.heights), step: STEP_M };
   },
   open(url: string) {
+    address = url;
     archive = new PMTiles(url);
     contours = new contour.LocalDemManager({
       demUrlPattern: '{z}/{x}/{y}',

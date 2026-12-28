@@ -1,11 +1,17 @@
 <script lang="ts">
   let { label, hint, checked, onchange }: { label: string; hint?: string; checked: boolean; onchange: (checked: boolean) => void } = $props();
   const id = $props.id();
+
+  /** The switch shows what is true, also when the change was refused. */
+  function change({ currentTarget: box }: Event & { currentTarget: HTMLInputElement }) {
+    onchange(box.checked);
+    box.checked = checked;
+  }
 </script>
 
 <div>
   <label for={id}>{label}{#if hint}<small id="{id}-hint" class="soft">{hint}</small>{/if}</label>
-  <input {id} type="checkbox" role="switch" {checked} aria-describedby={hint ? `${id}-hint` : undefined} onchange={(event) => onchange(event.currentTarget.checked)} />
+  <input {id} type="checkbox" role="switch" {checked} aria-describedby={hint ? `${id}-hint` : undefined} onchange={change} />
 </div>
 
 <style>

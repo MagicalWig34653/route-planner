@@ -15,6 +15,9 @@ export function distance(a: ArrayLike<number | null>, b: ArrayLike<number | null
   return 2 * EARTH_M * Math.asin(Math.sqrt(Math.sin((lat2 - lat1) / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin((lon2 - lon1) / 2) ** 2));
 }
 
+/** Metres along a line. */
+export const length = (line: Coordinate[]) => line.reduce((sum, place, i) => (i ? sum + distance(line[i - 1], place) : 0), 0);
+
 /** The place at fraction t between two places. */
 export const between = (a: Coordinate, b: Coordinate, t: number): Coordinate =>
   [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] === null || b[2] === null ? null : a[2] + t * (b[2] - a[2])];

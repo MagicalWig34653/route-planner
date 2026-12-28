@@ -79,6 +79,9 @@
     return plan.points[i].at;
   }
 
+  /** The point under the finger. Nothing else may move it. */
+  let lifted: string | null = null;
+
   function makeMarker(id: string) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -86,7 +89,7 @@
     const marker = new Marker({ element: button, draggable: true }).setLngLat([0, 0]);
     const index = () => planner.plan.points.findIndex((point) => point.id === id);
     let moved = false;
-    marker.on('dragstart', () => { moved = true; button.classList.add('lifted'); });
+    marker.on('dragstart', () => { moved = true; lifted = id; button.classList.add('lifted'); });
     marker.on('drag', () => {
       const { points, closed } = planner.plan, i = index(), n = points.length, { lng, lat } = marker.getLngLat();
       const beside = [i > 0 ? points[i - 1] : closed ? points[n - 1] : undefined, i < n - 1 ? points[i + 1] : closed ? points[0] : undefined];
@@ -95,6 +98,7 @@
     marker.on('dragend', () => {
       const { lng, lat } = marker.getLngLat();
       pulled = [];
+      lifted = null;
       button.classList.remove('lifted');
       if (!planner.move(id, [lng, lat])) marker.setLngLat(shownAt(index()));
       setTimeout(() => (moved = false));
@@ -103,6 +107,24 @@
       event.stopPropagation();
       if (!moved) planner.selection = { what: 'point', id };
     });
+    // The same with the arrow keys: the point moves when they rest.
+    let resting: ReturnType<typeof setTimeout> | undefined;
+    button.addEventListener('keydown', (event) => {
+      const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+      if (!step) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const { x, y } = map.project(marker.getLngLat()), far = event.shiftKey ? 40 : 8;
+      marker.setLngLat(map.unproject([x + step[0] * far, y + step[1] * far]));
+      lifted = id;
+      clearTimeout(resting);
+      resting = setTimeout(() => {
+        const { lng, lat } = marker.getLngLat();
+        lifted = null;
+        if (index() >= 0 && !planner.move(id, [lng, lat])) marker.setLngLat(shownAt(index()));
+      }, 700);
+    });
+    button.setAttribute('aria-description', 'Mit den Pfeiltasten verschieben');
     return { marker: marker.addTo(map), button };
   }
 
@@ -117,7 +139,7 @@
     plan.points.forEach(({ id, at }, i) => {
       if (!markers.has(id)) markers.set(id, makeMarker(id));
       const { marker, button } = markers.get(id)!, name = planner.nameOf(at);
-      marker.setLngLat(shownAt(i));
+      if (id !== lifted) marker.setLngLat(shownAt(i));
       button.dataset.number = String(i + 1);
       button.setAttribute('aria-label', `Punkt ${i + 1}${name ? `, ${name}` : ''}`);
       button.setAttribute('aria-pressed', String(selection?.what === 'point' && selection.id === id));
@@ -147,7 +169,7 @@
       if (planner.plan.legs.length) {
         const spot = nearestSpot(planner.route, at), a = map.project([spot.at[0], spot.at[1]]), b = map.project(at);
         if (Math.hypot(a.x - b.x, a.y - b.y) < LINE_REACH) {
-          planner.selection = { what: 'leg', id: planner.plan.legs[spot.leg].id, spot };
+          planner.selection = { what: 'leg', id: planner.plan.legs[spot.leg].id, at };
           return;
         }
       }
