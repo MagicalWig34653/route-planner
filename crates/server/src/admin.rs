@@ -43,6 +43,10 @@ async fn overview(State(app): State<App>, caller: Caller) -> Result<Json<Value>>
     )
     .fetch_one(&app.db)
     .await?;
+    // Only how many: whose they are and where they go is nobody's business.
+    let routes: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM routes")
+        .fetch_one(&app.db)
+        .await?;
     let months = sqlx::query(
         "SELECT month, CAST(SUM(IF(kind = 'map', bytes, 0)) AS UNSIGNED) AS map, \
          CAST(SUM(IF(kind = 'map', 0, bytes)) AS UNSIGNED) AS other \
@@ -67,6 +71,7 @@ async fn overview(State(app): State<App>, caller: Caller) -> Result<Json<Value>>
     .await?;
     Ok(Json(json!({
         "accounts": {"total": total, "admins": admins, "active_30_days": active},
+        "routes": routes,
         "traffic": months,
         "storage": {"database_bytes": database},
         "version": env!("CARGO_PKG_VERSION"),

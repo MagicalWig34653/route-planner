@@ -10,7 +10,7 @@ use crate::sessions;
 use crate::sites::{self, Site};
 use crate::storage::Storage;
 use crate::traffic::{Counted, Traffic};
-use crate::{account, admin, moving, register, signin};
+use crate::{account, admin, export, moving, register, routes, signin};
 use axum::body::Body;
 use axum::extract::{
     ConnectInfo, DefaultBodyLimit, FromRequest, FromRequestParts, Path, Request, State,
@@ -331,6 +331,7 @@ pub fn router(app: App) -> Router {
         .merge(register::routes())
         .merge(account::routes())
         .merge(moving::routes())
+        .merge(export::routes())
         .nest("/admin", admins)
         .route(
             "/shared-links",
@@ -338,6 +339,7 @@ pub fn router(app: App) -> Router {
         )
         .fallback(any(|| async { Error::NotFound }))
         .layer(DefaultBodyLimit::max(64 * 1024))
+        .merge(routes::routes())
         .layer(middleware::from_fn_with_state(app.clone(), guard_api));
     Router::new()
         .route("/ready", get(ready))
