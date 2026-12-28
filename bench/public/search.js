@@ -71,8 +71,10 @@ const MAX_LINES = 400;
 export function search(places, region, text, center, limit = 8) {
   const words = fold(text).trim();
   if (!words) return [];
-  let hits = collect(places, region, words, center);
-  if (!hits.length && /[aou]e/.test(words)) hits = collect(places, region, words.replace(/([aou])e/g, "$1"), center);
+  const hits = collect(places, region, words, center);
+  // "Koeln" means "Köln", even when some street really is spelled "Koelner Weg"
+  const plain = words.replace(/([aou])e/g, "$1");
+  if (plain !== words) hits.push(...collect(places, region, plain, center));
   const seen = new Set();
   return hits
     .sort((a, b) => a.score - b.score)
@@ -96,6 +98,15 @@ function collect(places, region, words, center) {
   return hits;
 }
 
+const nameOf = (places, line) => (line === NONE ? null : places.names[line]);
+
+/** Suburbs and villages belong to a town, cities and towns stand for themselves. */
+function townOf(places, line) {
+  if (line === NONE) return NONE;
+  const entry = places.first[line];
+  return places.kind[entry] >= 2 ? places.near[entry] : NONE;
+}
+
 function add(hits, file, places, query, place, center) {
   let lines = 0;
   const squeeze = Math.cos((center[1] * Math.PI) / 180);
@@ -104,15 +115,13 @@ function add(hits, file, places, query, place, center) {
     for (let i = file.first[line]; i < file.first[line + 1]; i++) {
       const near = file.near[i];
       if (place !== null) {
-        if (near === NONE) continue;
-        const start = places.lineStart[near];
-        if (!places.folded.startsWith(place, start + 1)) continue;
+        if (![near, townOf(places, near)].some((line) => line !== NONE && places.folded.startsWith(place, places.lineStart[line] + 1))) continue;
       }
       const lon = file.lon[i] / 1e4, lat = file.lat[i] / 1e4;
       const degrees = Math.hypot((lon - center[0]) * squeeze, lat - center[1]);
       // small numbers win: whole-name match, then kind, then distance (doubling counts like one kind)
       const score = (exact ? 0 : 6) + Math.min(file.kind[i], 4) * 1.5 + Math.log2(1 + degrees * 111);
-      hits.push({ name: file.names[line], near: near === NONE ? null : places.names[near], kind: file.kind[i], lon, lat, score });
+      hits.push({ name: file.names[line], near: nameOf(places, near), town: nameOf(places, townOf(places, near)), kind: file.kind[i], lon, lat, score });
     }
     if (++lines >= MAX_LINES) break;
   }

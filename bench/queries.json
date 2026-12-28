@@ -1,0 +1,11 @@
+[
+  { "center": [6.96, 50.94], "text": "Köln", "expect": "Köln" },
+  { "center": [6.96, 50.94], "text": "Koeln", "expect": "Köln" },
+  { "center": [9.48, 51.31], "text": "Neustadt", "expect": "Neustadt" },
+  { "center": [6.96, 50.94], "text": "Hauptstraße", "expect": "Hauptstraße" },
+  { "center": [9.48, 51.31], "text": "Friedrich-Ebert-Straße Kassel", "expect": "Friedrich-Ebert-Straße" },
+  { "center": [8.4, 51.1], "text": "Winterberg", "expect": "Winterberg" },
+  { "center": [8.02, 50.87], "text": "Bahnhofstr Siegen", "expect": "Bahnhofstraße" },
+  { "center": [8.48, 51.18], "text": "Kahler Asten", "expect": "Kahler Asten" },
+  { "center": [6.96, 50.94], "text": "xqzwv", "expect": null }
+]
