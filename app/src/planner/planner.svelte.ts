@@ -132,9 +132,7 @@ export class Planner {
   #show(plan: Plan) {
     this.plan = plan;
     this.blockedBy = null;
-    this.marked = null;
-    this.exits = null;
-    this.#exitsFor++;
+    this.unmark();
     const chosen = this.selection;
     if (chosen && chosen.what !== 'place' && !(chosen.what === 'point' ? plan.points : plan.legs).some(({ id }) => id === chosen.id)) this.selection = null;
     this.#follow();
@@ -281,6 +279,12 @@ export class Planner {
       const name = this.#names.has(at.join()) ? null : await this.search.nameAt(at).catch(() => null);
       if (name) this.#names = new Map(this.#names).set(at.join(), name);
     }
+  }
+
+  unmark() {
+    this.marked = null;
+    this.exits = null;
+    this.#exitsFor++;
   }
 
   #searchingExits: Promise<void> | null = null;

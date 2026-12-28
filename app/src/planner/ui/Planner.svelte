@@ -45,6 +45,17 @@
     const least = (values: number[]) => values.reduce((a, b) => Math.min(a, b)), most = (values: number[]) => values.reduce((a, b) => Math.max(a, b));
     map.fitBounds([[least(lons), least(lats)], [most(lons), most(lats)]], { padding: { left: room.left + 24, top: room.top + 24, right: room.right + 24, bottom: room.bottom + 24 }, maxZoom: 15.5, duration: 600 });
   }
+  // Ways out that are found somewhere under the panels come into view.
+  $effect(() => {
+    const { exits } = planner;
+    if (!Array.isArray(exits) || !exits.length) return;
+    // the panel has its new height after the next frame
+    const wait = setTimeout(() => {
+      const [west, south, east, north] = visibleBounds(), lines = exits.flatMap(({ line }) => line.coordinates);
+      if (!lines.every(([lon, lat]) => lon > west && lon < east && lat > south && lat < north)) show(lines);
+    }, 50);
+    return () => clearTimeout(wait);
+  });
   function showStretch(from: number, to: number) {
     high = false;
     const { route } = planner;

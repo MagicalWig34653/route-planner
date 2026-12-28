@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '../../ui/Button.svelte';
   import Icon from '../../ui/Icon.svelte';
   import type { Planner } from '../planner.svelte';
   import { length } from '../words';
@@ -8,7 +9,7 @@
 
 <section aria-label="Abkürzen" aria-live="polite">
   {#if planner.marked !== null}
-    <h3>Abkürzen bei {length(planner.marked)}</h3>
+    <header><h3>Abkürzen bei {length(planner.marked)}</h3><Button look="quiet" icon="close" label="Abkürzen schließen" onclick={() => planner.unmark()} /></header>
     {#if planner.exits === 'searching' || planner.exits === null}
       <p class="soft">Wege werden gesucht …</p>
     {:else}
@@ -24,6 +25,7 @@
 <style>
   section { display: grid; gap: 0.3rem; align-content: center; font-size: 0.92rem; }
   section:not(:has(h3)) { position: absolute; } /* keeps announcing, takes no room */
+  header { display: flex; align-items: center; justify-content: space-between; }
   p { display: flex; align-items: center; gap: 0.5rem; }
   b { margin-left: auto; white-space: nowrap; }
 </style>

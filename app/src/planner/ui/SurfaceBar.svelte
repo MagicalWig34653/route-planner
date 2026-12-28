@@ -2,7 +2,7 @@
   import type { Surface } from '../types';
   import { kilometres, SURFACES } from '../words';
 
-  let { shares }: { shares: Record<Surface, number> } = $props();
+  let { shares, legend = true }: { shares: Record<Surface, number>; legend?: boolean } = $props();
 </script>
 
 <div class="bar" aria-hidden="true">
@@ -10,7 +10,7 @@
     {#if shares[surface] > 0}<i class={surface} style:flex-grow={shares[surface]}></i>{/if}
   {/each}
 </div>
-<dl aria-label="Belag in Kilometern">
+<dl aria-label="Belag in Kilometern" class={{ 'visually-hidden': !legend }}>
   {#each SURFACES as { surface, text } (surface)}
     <div><i class={surface} aria-hidden="true"></i><dt>{text}</dt><dd>{kilometres(shares[surface])}<span class="visually-hidden"> Kilometer</span></dd></div>
   {/each}
