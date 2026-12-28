@@ -70,6 +70,18 @@ test('tapping the map plans a route with surface, climbing and time', async ({ p
   await expect(point(page, 1)).toHaveAccessibleName(/^Punkt 1, Wernigerode/);
 });
 
+test('quick taps at different places all count, a double tap only zooms', async ({ page, open }) => {
+  await open({ view: VIEW });
+  const spots = await Promise.all([RAILWAY, REDDEBER, SILSTEDT].map((place) => onScreen(page, place)));
+  for (const { x, y } of spots) await page.mouse.click(x, y);
+  await expect(page.locator('.route-point')).toHaveCount(3);
+  await finished(page);
+  const { x, y } = await onScreen(page, CHARLOTTENLUST);
+  await page.mouse.dblclick(x, y);
+  await page.waitForTimeout(600);
+  await expect(page.locator('.route-point')).toHaveCount(3);
+});
+
 test('undo and redo bring back exactly the same route', async ({ page, open }) => {
   await open({ view: VIEW });
   await plan(page, RAILWAY, REDDEBER);
@@ -206,7 +218,7 @@ test('the downloaded file is valid GPX', async ({ page, open }) => {
   await page.getByRole('button', { name: 'Herunterladen' }).click();
   await page.getByLabel('Name').fill('Harz & Heide');
   const { name, text } = await download(page);
-  expect(name).toBe('Harz & Heide.gpx');
+  expect(name).toMatch(/^Harz[ _]&[ _]Heide\.gpx$/); // WebKit on Linux replaces spaces
   expect(text).toContain('<name>Harz &amp; Heide</name>');
   const whole = track(text);
   expect(whole.length).toBeGreaterThan(20);
@@ -221,7 +233,7 @@ test('an opened file comes out unchanged, also after closing the page', async ({
   await openFile(page);
   await expect(page.getByText('Die Strecke bleibt genau so, wie sie ist.')).toBeVisible();
   await finished(page);
-  expect(await download(page)).toEqual({ name: 'Alte Runde.gpx', text: FILE });
+  expect(await download(page)).toEqual({ name: expect.stringMatching(/^Alte[ _]Runde\.gpx$/), text: FILE });
   await page.waitForTimeout(500);
   await page.reload();
   await mapReady(page);

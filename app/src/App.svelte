@@ -10,7 +10,7 @@
   import { settings } from './settings.svelte';
   import type { Map as MapLibre } from 'maplibre-gl';
   import Button from './ui/Button.svelte';
-  import { location, viewFor } from './ui/views.svelte';
+  import { location, navigate, viewFor } from './ui/views.svelte';
 
   let loading = $state(loadManifest());
   let choosingMap = $state(false);
@@ -27,7 +27,12 @@
     <p class="message" role="status">Karte wird geladen …</p>
   {:then manifest}
     <BikeMap {manifest} kind={settings.map} onready={(ready) => (map = ready)} />
-    {#if map}<Planner {map} {manifest} onmaps={() => (choosingMap = true)} />{/if}
+    {#if map}
+      <Planner {map} {manifest} onmaps={() => (choosingMap = true)}>
+        {#if session.me === null}<Button look="floating" icon="person" label="Anmelden" onclick={() => navigate('/login')} />
+        {:else}<Button look="floating" icon="folder" label="Deine Routen" onclick={() => navigate('/routes')} />{/if}
+      </Planner>
+    {/if}
     <MapSheet bind:open={choosingMap} />
   {:catch}
     <div class="message" role="alert">
