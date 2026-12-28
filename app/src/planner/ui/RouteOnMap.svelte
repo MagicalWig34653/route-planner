@@ -41,17 +41,17 @@
       const line = (id: string, source: string, filter: unknown, paint: object, cap: 'round' | 'butt' = 'round') =>
         map.addLayer({ id, type: 'line', source, ...(filter ? { filter: filter as never } : {}), layout: { 'line-cap': cap, 'line-join': 'round' }, paint }, map.getLayer(FIRST_LABEL) ? FIRST_LABEL : undefined);
       const ready = ['all', ['has', 'surface'], ['!', ['get', 'pending']]];
-      line('plan-exit-edge', 'plan-exits', null, { 'line-color': '#fff', 'line-width': width(6, 10) });
-      line('plan-exit', 'plan-exits', null, { 'line-color': EXIT, 'line-width': width(3.5, 6), 'line-dasharray': [1.6, 1] }, 'butt');
       line('plan-chosen', 'plan', ['has', 'chosen'], { 'line-color': '#0b6bcb', 'line-width': width(14, 24), 'line-opacity': 0.55 });
-      line('plan-big-edge', 'plan', ['get', 'big'], { 'line-color': '#3d2c00', 'line-width': width(14, 22) });
-      line('plan-big', 'plan', ['get', 'big'], { 'line-color': BIG, 'line-width': width(11, 19) });
+      line('plan-big-edge', 'plan', ['==', ['get', 'big'], true], { 'line-color': '#3d2c00', 'line-width': width(14, 22) });
+      line('plan-big', 'plan', ['==', ['get', 'big'], true], { 'line-color': BIG, 'line-width': width(11, 19) });
       line('plan-edge', 'plan', ready, { 'line-color': '#fff', 'line-width': width(6.5, 12) });
       line('plan-line', 'plan', ready, { 'line-color': RED, 'line-width': width(4.5, 9) });
       for (const [surface, dash] of Object.entries(SURFACE_DASH)) {
         if (dash) line(`plan-${surface}`, 'plan', ['all', ready, ['==', ['get', 'surface'], surface]], { 'line-color': '#fff', 'line-width': width(1.8, 4), 'line-dasharray': dash.map((part) => part * 1.5) }, surface === 'unknown' ? 'round' : 'butt');
       }
-      line('plan-pending', 'plan', ['get', 'pending'], { 'line-color': RED, 'line-width': width(3, 5), 'line-dasharray': [1, 1.5], 'line-opacity': 0.8 }, 'butt');
+      line('plan-pending', 'plan', ['==', ['get', 'pending'], true], { 'line-color': RED, 'line-width': width(3, 5), 'line-dasharray': [1, 1.5], 'line-opacity': 0.8 }, 'butt');
+      line('plan-exit-edge', 'plan-exits', null, { 'line-color': '#fff', 'line-width': width(4.5, 7) });
+      line('plan-exit', 'plan-exits', null, { 'line-color': EXIT, 'line-width': width(3, 5), 'line-dasharray': [1.6, 1] }, 'butt');
       line('plan-pull', 'plan-pull', null, { 'line-color': RED, 'line-width': width(3, 5), 'line-dasharray': [1, 1.5] }, 'butt');
     }
     (map.getSource('plan') as GeoJSONSource).setData(routeData);
@@ -190,5 +190,6 @@
   :global(.route-point[aria-pressed='true'])::before { background: #0b4fa0; }
   :global(.route-point.lifted)::before { scale: 1.35; }
   :global(.route-marked) { width: 1.2rem; height: 1.2rem; border-radius: 50%; background: #fff; border: 5px solid #c9381c; box-shadow: 0 1px 5px #0006; pointer-events: none; }
-  :global(.route-place) { width: 1.7rem; height: 1.7rem; border-radius: 50% 50% 50% 0; rotate: -45deg; background: #0b4fa0; border: 3px solid #fff; box-shadow: 0 1px 5px #0006; pointer-events: none; margin-top: -1rem; }
+  :global(.route-place) { pointer-events: none; }
+  :global(.route-place)::before { content: ''; position: absolute; left: -0.85rem; bottom: 0.35rem; width: 1.7rem; height: 1.7rem; border-radius: 50% 50% 50% 0; rotate: -45deg; background: #0b4fa0; border: 3px solid #fff; box-shadow: 0 1px 5px #0006; }
 </style>

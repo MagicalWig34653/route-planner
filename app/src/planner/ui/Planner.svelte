@@ -87,7 +87,11 @@
   });
   $effect(() => { if (planner.selection) high = false; });
   // Scale and sources stay visible above the panel.
-  $effect(() => map.getContainer().style.setProperty('--map-bottom', wide.current ? '0' : `${covered}px`));
+  $effect(() => {
+    const { style } = map.getContainer();
+    style.setProperty('--map-bottom', wide.current ? '0' : `${covered}px`);
+    style.setProperty('--map-left', wide.current ? 'calc(min(23rem, 44vw) + 1.2rem)' : '0');
+  });
 </script>
 
 <svelte:window onkeydown={keys} />
@@ -120,7 +124,7 @@
     <Notice {planner} bind:message />
     <SelectionCard {planner} />
   </div>
-  {#if planner.plan.legs.length && planner.profile}
+  {#if planner.profile && !planner.troubles.size}
     <div class="strip" bind:this={strip}><Profile {planner} /><Exits {planner} /></div>
   {/if}
 {:else}
@@ -128,7 +132,7 @@
   <BottomSheet bind:visible={covered} bind:high>
     {#snippet first()}
       <Overview {planner}>
-        {#if planner.profile}<Profile {planner} /><Exits {planner} />{/if}
+        {#if planner.profile && !planner.troubles.size}<Profile {planner} /><Exits {planner} />{/if}
       </Overview>
       {@render downloadButton()}
     {/snippet}

@@ -125,7 +125,7 @@ function labelLayers(colours: Palette, bike: boolean, scale: number): Layer[] {
   const symbol = (id: string, sourceLayer: string, filter: Filter | null, layout: Any, paint: Any, extra: Any = {}): Layer =>
     ({ id, type: 'symbol', source: 'detail', 'source-layer': sourceLayer, ...(filter && { filter }), layout, paint: { ...halo, ...paint }, ...extra });
   return [
-    { id: 'contour-label', type: 'symbol', source: 'contours', 'source-layer': 'contours', minzoom: 12, filter: ['>', ['get', 'level'], 0],
+    { id: 'contour-label', type: 'symbol', source: 'contours', 'source-layer': 'contours', minzoom: 12, filter: ['all', ['>', ['get', 'level'], 0], ['!=', ['get', 'ele'], 0]],
       layout: { 'symbol-placement': 'line', 'text-field': ['concat', ['get', 'ele'], ' m'], 'text-font': regular, 'text-size': size(12) }, paint: { ...halo, 'text-color': colours.contourText } },
     symbol('street-name', 'roads', kindIs(...BIG_ROADS, ...SMALL_ROADS), { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': regular, 'text-size': size(13) }, { 'text-color': colours.streetText }, { minzoom: 14 }),
     symbol('poi', 'pois', ['any', ['==', ['get', 'natural'], 'peak'], ['==', ['get', 'railway'], 'station'], ['has', 'shop'], has('amenity', ['drinking_water', 'bicycle_repair_station', 'bicycle_rental'])],

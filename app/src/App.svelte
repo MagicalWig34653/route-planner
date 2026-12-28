@@ -36,6 +36,6 @@
 {/if}
 
 <style>
-  main { position: relative; height: 100%; }
+  main { position: relative; height: 100%; overflow: clip; }
   .message { height: 100%; display: grid; gap: 0.8rem; place-content: center; justify-items: center; text-align: center; padding: 2rem; }
 </style>

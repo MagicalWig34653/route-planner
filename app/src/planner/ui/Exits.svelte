@@ -23,6 +23,7 @@
 
 <style>
   section { display: grid; gap: 0.3rem; align-content: center; font-size: 0.92rem; }
+  section:not(:has(h3)) { position: absolute; } /* keeps announcing, takes no room */
   p { display: flex; align-items: center; gap: 0.5rem; }
   b { margin-left: auto; white-space: nowrap; }
 </style>

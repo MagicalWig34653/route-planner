@@ -9,7 +9,7 @@
   const WIDTH = 1000, HEIGHT = 100, COLUMNS = 320;
 
   const profile = $derived(planner.profile!);
-  const total = $derived(planner.route.length);
+  const total = $derived(profile.route.length);
   /** Flat country should look flat: the picture never shows less than 80 m of height. */
   const scale = $derived.by(() => {
     let low = Infinity, high = -Infinity;
@@ -21,7 +21,7 @@
   const y = (height: number) => HEIGHT - 6 - ((height - scale.bottom) / scale.span) * (HEIGHT - 12);
   const line = $derived(Array.from({ length: COLUMNS + 1 }, (_, i) => `${((i / COLUMNS) * WIDTH).toFixed(1)},${y(heightAt((i / COLUMNS) * total)).toFixed(1)}`).join(' '));
   const marked = $derived(planner.marked);
-  const surface = $derived(marked === null ? null : SURFACES.find((s) => s.surface === stretches(planner.route).find((part) => marked <= part.to)?.surface)?.text);
+  const surface = $derived(marked === null ? null : SURFACES.find((s) => s.surface === stretches(profile.route).find((part) => marked <= part.to)?.surface)?.text);
 
   function point(event: PointerEvent) {
     const { left, width } = box.getBoundingClientRect();
@@ -34,7 +34,7 @@
   const done = () => planner.marked !== null && void planner.findExits(planner.marked);
 </script>
 
-<figure aria-label="Höhenprofil">
+<figure aria-label="Höhenprofil" class={{ old: !planner.finished }}>
   <div class="box" bind:this={box} role="presentation" onpointerdown={down} onpointermove={(event) => box.hasPointerCapture(event.pointerId) && point(event)} onpointerup={done} onpointercancel={done}>
     <svg viewBox="0 0 {WIDTH} {HEIGHT}" preserveAspectRatio="none" aria-hidden="true">
       <polygon points="0,{HEIGHT} {line} {WIDTH},{HEIGHT}" />
@@ -52,6 +52,8 @@
 </figure>
 
 <style>
+  figure { transition: opacity 0.2s; }
+  .old { opacity: 0.4; pointer-events: none; }
   .box { position: relative; touch-action: none; cursor: crosshair; }
   svg { display: block; width: 100%; height: 3.4rem; }
   polygon { fill: var(--asphalt); opacity: 0.15; }

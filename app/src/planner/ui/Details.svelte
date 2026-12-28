@@ -56,4 +56,5 @@
   .big b { margin-left: auto; }
   .big li + li { border-top: 1px solid light-dark(#e3cd86, #6d5814); }
   .actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.5rem; }
+  .actions :global(button) { padding-inline: 0.5rem; white-space: nowrap; }
 </style>

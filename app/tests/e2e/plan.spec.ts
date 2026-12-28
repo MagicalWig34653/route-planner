@@ -92,7 +92,8 @@ test('moving or deleting a point leaves the other legs alone', async ({ page, op
   await plan(page, RAILWAY, CHARLOTTENLUST, REDDEBER, SILSTEDT);
   const before = track((await download(page)).text);
   await page.keyboard.press('Escape');
-  const from = await onScreen(page, SILSTEDT);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const marker = (await point(page, 4).boundingBox())!, from = { x: marker.x + marker.width / 2, y: marker.y + marker.height / 2 };
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(from.x - 20, from.y - 40, { steps: 5 });

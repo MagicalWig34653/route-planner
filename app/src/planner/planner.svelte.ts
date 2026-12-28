@@ -6,7 +6,7 @@ import type { SearchActions } from '../workers/search.worker';
 import { terrain } from '../map/tiles';
 import { exportGpx, readGpx } from './gpx';
 import { addPoint, closeLoop, drawLeg, emptyPlan, HeldLeg, holdLeg, legEnds, movePoint, removePoint, reverseLeg, reversePlan, setAvoidBigRoads, setBike, splitLeg, straight } from './plan';
-import { bigRoads, joinRoute, minutes, placeAt, surfaceShares, type RouteSpot } from './route';
+import { bigRoads, joinRoute, minutes, placeAt, surfaceShares, type Route, type RouteSpot } from './route';
 import { restore, store } from './storage';
 import type { Bike, Change, Leg, Line, LonLat, Plan } from './types';
 
@@ -41,7 +41,10 @@ export class Planner {
   blockedBy: string | null = $state(null);
   /** New points are joined by straight lines instead of ways. */
   drawing = $state(false);
-  profile: { metres: number; heights: Float32Array; step: number } | null = $state.raw(null);
+  /** Climbing and heights of the last finished route, `length` metres long. */
+  profile: { metres: number; heights: Float32Array; step: number; route: Route } | null = $state.raw(null);
+  /** The route whose heights are known, or known to be missing. */
+  settled: Route | null = $state.raw(null);
   /** Metres from the start the reader points at in the height profile. */
   marked: number | null = $state(null);
   exits: Exit[] | 'searching' | null = $state.raw(null);
@@ -53,7 +56,11 @@ export class Planner {
   canRedo = $derived(this.#future.length > 0);
   route = $derived(joinRoute(this.plan, this.lines));
   shares = $derived(surfaceShares(this.route));
+  /** Metres that already have a way. */
+  length = $derived(this.shares.asphalt + this.shares.rough + this.shares.gravel + this.shares.unknown);
   bigRoads = $derived(bigRoads(this.route));
+  /** Everything on the screen belongs to the route as it is now. */
+  finished = $derived(this.route.complete && this.settled === this.route);
   minutes = $derived(this.profile ? minutes(this.shares, this.profile.metres, this.plan.bike) : null);
 
   #routerWorker!: Worker;
@@ -243,7 +250,10 @@ export class Planner {
     if (!this.plan.legs.length || !route.complete || this.#measured === route) return;
     this.#measured = route;
     const profile = await terrain.profile(route.coordinates).catch(() => null);
-    if (this.route === route) this.profile = profile;
+    if (this.route === route) {
+      this.profile = profile && { ...profile, route };
+      this.settled = route;
+    }
   }
 
   async #namePoints() {

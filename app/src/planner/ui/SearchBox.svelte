@@ -72,7 +72,7 @@
 <style>
   .search { position: relative; flex: 1; }
   label { position: absolute; left: 0; top: 0; height: 3rem; width: 3rem; display: grid; place-items: center; color: var(--ink-soft); pointer-events: none; }
-  input { width: 100%; height: 3rem; border: 0; border-radius: var(--radius-pill); padding: 0 1rem 0 2.8rem; background: var(--search-fill, var(--surface)); box-shadow: var(--search-shadow, var(--shadow)); appearance: none; }
+  input { width: 100%; height: 3rem; border: 0; border-radius: var(--radius-pill); padding: 0 1rem 0 2.8rem; background: var(--search-fill, var(--surface)); box-shadow: var(--search-shadow, var(--shadow), inset 0 0 0 1px var(--floating-edge)); appearance: none; }
   input::placeholder { color: var(--ink-soft); opacity: 1; }
   .hits { position: absolute; z-index: 5; inset: 3.4rem 0 auto; max-height: min(26rem, 55dvh); overflow: auto; overscroll-behavior: contain; background: var(--surface); border-radius: var(--radius); box-shadow: 0 4px 24px light-dark(#0d3b4540, #000000a0); padding: 0.6rem 0.9rem; }
   h3 { font-size: 0.85rem; color: var(--ink-soft); margin-top: 0.3rem; }

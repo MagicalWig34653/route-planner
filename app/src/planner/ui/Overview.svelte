@@ -15,9 +15,9 @@
   <p class="hint">{count ? 'Tippe auf die Karte, wo es hingehen soll.' : 'Tippe auf die Karte, um deinen Start zu setzen.'}</p>
 {:else}
   <div class="figures" role="group" aria-label="Deine Strecke">
-    <strong>{length(planner.route.length)}</strong>
+    <strong>{length(planner.length)}</strong>
     <p>
-      {#if !planner.route.complete}{planner.troubles.size ? 'noch nicht vollständig' : 'wird berechnet …'}
+      {#if !planner.finished}{planner.troubles.size ? 'noch nicht vollständig' : 'wird berechnet …'}
       {:else if planner.profile}{metres(planner.profile.metres)} bergauf<br />etwa {duration(planner.minutes!)}
       {:else}Höhen fehlen{/if}
     </p>
