@@ -13,7 +13,7 @@ cut cover-33-21.pmtiles map/cover-33-21.pmtiles
 cut terrain.pmtiles terrain/terrain.pmtiles --minzoom=8
 cut ocean.pmtiles map/ocean.pmtiles --maxzoom=5
 # wider than the map: the search looks around before it settles on a route
-cargo run --quiet --release -p router-wasm --example cut_roads -- "$data/rd5/E10_N50.rd5" 10.46 51.68 11.12 52.03 "$out/roads/E10_N50.rd5.part"
+cargo run --quiet --release -p router-wasm --example cut_roads -- "$data/rd5/E10_N50.rd5" 10.34 51.58 11.24 52.14 "$out/roads/E10_N50.rd5.part"
 "${PYTHON:-python3}" tools/search/cut_index.py "$data/out/search" "$out/search" $west $south $east $north
 "${PYTHON:-python3}" - "$out" <<'P'
 import json, sys

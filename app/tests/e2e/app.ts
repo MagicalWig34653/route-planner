@@ -33,7 +33,7 @@ export const test = base.extend<Fixtures>({
   },
 });
 
-/** Waits until the map has drawn everything it knows. */
+/** Waits until the map has drawn everything it knows and takes taps. */
 export async function mapReady(page: Page) {
-  await expect(page.locator('[data-map=ready]')).toBeAttached({ timeout: 30_000 });
+  await expect(page.locator('[data-map=ready] canvas[aria-label*="setzt einen Punkt"]')).toBeAttached({ timeout: 30_000 });
 }

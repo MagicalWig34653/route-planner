@@ -26,7 +26,14 @@ export function registerTiles(manifest: Manifest) {
     const file = fileOf(layer, z, x, y, blocks);
     if (!file) return { data: nothing() };
     if (!archives.has(file)) archives.set(file, new PMTiles(dataUrl(file, manifest.version)));
-    return { data: (await archives.get(file)!.getZxy(z, x, y, abort.signal))?.data ?? nothing() };
+    const archive = archives.get(file)!;
+    try {
+      return { data: (await archive.getZxy(z, x, y, abort.signal))?.data ?? nothing() };
+    } catch (error) {
+      // An archive remembers that its first request failed, so the next try needs a new one.
+      if (!abort.signal.aborted && archives.get(file) === archive) archives.delete(file);
+      throw error;
+    }
   });
 }
 

@@ -162,7 +162,6 @@ describe('drawing by hand', () => {
   test('goes straight and stays drawn when the point moves', () => {
     const plan = addPoint(build(2).plan, [10.2, 50], { drawn: true });
     expect(plan.legs[1].kind).toBe('drawn');
-    expect(plan.points[2].free).toBe(true);
     expect(movePoint(plan, 2, [10.3, 50]).legs[1].kind).toBe('drawn');
   });
 

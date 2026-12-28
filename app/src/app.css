@@ -7,6 +7,8 @@
   --fill-pressed: light-dark(#d2e5e0, #28505a);
   --ink: light-dark(#0d3b45, #f3ead6);
   --ink-soft: light-dark(#476971, #adc6c7);
+  --chosen: light-dark(#ffffff, #40707d); /* the chosen one of several */
+  --floating-edge: light-dark(transparent, #34575f);
   --line: light-dark(#d5e4e0, #28474f);
   --action: #c9381c; /* the one main button of a view */
   --action-pressed: #a82c13;

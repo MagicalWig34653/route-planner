@@ -197,6 +197,24 @@ mod tests {
         assert!(cost(ROAD, "highway=tertiary surface=cobblestone") >= 2.5 * through);
     }
 
+    #[test]
+    fn a_big_road_is_still_better_than_a_hiking_path() {
+        // On a mountain pass the big road is the only road there is.
+        let pass = cost(ROAD, "highway=primary surface=asphalt");
+        for way in [
+            "highway=path",
+            "highway=path surface=ground",
+            "highway=path surface=gravel bicycle=designated",
+            "highway=cycleway surface=gravel",
+            "highway=track",
+            "highway=track tracktype=grade2",
+            "highway=track tracktype=grade3",
+            "highway=track surface=gravel tracktype=grade1",
+        ] {
+            assert!(cost(ROAD, way) >= 1.5 * pass, "{way} costs {}, the big road {pass}", cost(ROAD, way));
+        }
+    }
+
     fn test_area() -> Arc<dyn SegmentSource> {
         Arc::new(RangeSource::new(Arc::new(Folder(concat!(env!("CARGO_MANIFEST_DIR"), "/../../app/tests/data/roads").into()))))
     }

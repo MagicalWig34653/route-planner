@@ -30,6 +30,16 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
+test('the page itself never scrolls, so the panel stays off the map', async ({ page, open }) => {
+  await open();
+  const moved = await page.evaluate(() => {
+    for (const element of [document.documentElement, document.body, document.querySelector('main')!]) element.scrollTop = 300;
+    return document.querySelector('main')!.getBoundingClientRect().top;
+  });
+  expect(moved).toBe(0);
+  expect(await page.locator('main').evaluate((main) => main.scrollTop)).toBe(0);
+});
+
 test('switches between bike map and plain map and explains the lines', async ({ page, open }) => {
   await open();
   await page.getByRole('button', { name: 'Karte wählen' }).click();
