@@ -297,7 +297,7 @@ async fn an_address_changed_on_the_server_moves_the_same_way() {
         .fetch_all(&s.db)
         .await
         .unwrap();
-    assert_eq!(all, [new.clone()]);
+    assert_eq!(all, std::slice::from_ref(&new));
     let old = s.url.clone();
     s.restart(&[("ROUTE_PLANNER_PUBLIC_URL", &old)]).await;
     let mut mara = first_admin(&s).await;
