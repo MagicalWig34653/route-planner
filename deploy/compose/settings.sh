@@ -12,12 +12,13 @@
 #   ROUTE_PLANNER_PORT              Port auf diesem Server
 #   ROUTE_PLANNER_MAP_DIR           Ordner mit den Kartendaten
 #   ROUTE_PLANNER_CACHE_MB          Obergrenze des Zwischenspeichers für Karten aus S3, in Megabyte
+#   ROUTE_PLANNER_ACCOUNT_MB        Platz für die Routen eines Kontos, in Megabyte
 #   ROUTE_PLANNER_TRUSTED_PROXIES   Proxys mit öffentlicher Adresse, durch Komma getrennt; darf leer sein
 set -euo pipefail
 # shellcheck source=deploy/compose/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-KEYS="ROUTE_PLANNER_PUBLIC_URL ROUTE_PLANNER_PORT ROUTE_PLANNER_MAP_DIR ROUTE_PLANNER_CACHE_MB ROUTE_PLANNER_TRUSTED_PROXIES"
+KEYS="ROUTE_PLANNER_PUBLIC_URL ROUTE_PLANNER_PORT ROUTE_PLANNER_MAP_DIR ROUTE_PLANNER_CACHE_MB ROUTE_PLANNER_ACCOUNT_MB ROUTE_PLANNER_TRUSTED_PROXIES"
 CHECK=0 APPLY=0 CHANGES=()
 while [ $# -gt 0 ]; do
   case "$1" in

@@ -51,12 +51,10 @@ moving to another domain are settings in the app. Map files belong into `data/` 
 | Command | Purpose |
 |---|---|
 | `deploy/compose/update.sh` | Newest version; checks it and backs up the database first. `--rollback` goes back, `--dry-run` only checks |
-| `deploy/compose/settings.sh` | Address, port, map folder, cache, trusted proxies |
+| `deploy/compose/settings.sh` | Address, port, map folder, cache, room per account, trusted proxies |
 | `deploy/compose/admin.sh` | New link for the first admin, or with `--email` for an admin who lost every passkey |
 | `deploy/compose/backup.sh`, `restore.sh` | Database. Keep a copy of `.env` elsewhere: without its data key the secrets in a backup cannot be read |
 | `deploy/compose/healthcheck.sh` | Whether everything runs |
-
-Room for the routes of one account is 1 GB; `ROUTE_PLANNER_ACCOUNT_MB` changes that.
 
 ### Connect an assistant
 
