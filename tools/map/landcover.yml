@@ -1,0 +1,38 @@
+schema_name: landcover
+schema_description: Fields, meadows and protected areas
+attribution: OpenStreetMap contributors
+sources:
+  osm:
+    type: osm
+    local_path: region.osm.pbf
+layers:
+- id: cover
+  features:
+  - source: osm
+    geometry: polygon
+    min_zoom: 9
+    min_size: 2
+    include_when:
+      landuse: [farmland, meadow, grass, orchard, vineyard, cemetery, allotments, quarry, recreation_ground]
+      natural: [grassland, scrub, heath, wetland, beach, sand, bare_rock, scree, glacier]
+      leisure: [park, golf_course, pitch, garden]
+    attributes:
+    - key: landuse
+      tag_value: landuse
+    - key: natural
+      tag_value: natural
+    - key: leisure
+      tag_value: leisure
+  - source: osm
+    geometry: polygon
+    min_zoom: 9
+    min_size: 4
+    include_when:
+      boundary: [protected_area, national_park]
+      leisure: nature_reserve
+    attributes:
+    - key: kind
+      tag_value: boundary
+  tile_post_process:
+    merge_polygons:
+      min_area: 2

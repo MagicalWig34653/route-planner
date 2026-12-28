@@ -1,0 +1,90 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  WASM_BINDGEN_VERSION: 0.2.131
+
+jobs:
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      scope: ${{ steps.scope.outputs.scope }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          FORCE: ${{ contains(github.event.pull_request.labels.*.name, 'full-tests') }}
+        run: |
+          if [ "$FORCE" = true ] || ! files=$(git diff --name-only "$BASE...HEAD"); then scope=full
+          else scope=$(python3 tools/ci/scope.py <<< "$files"); fi
+          echo "scope=$scope" | tee -a "$GITHUB_OUTPUT"
+      - run: python3 tools/ci/check_docs.py
+
+  python:
+    needs: scope
+    if: needs.scope.outputs.scope == 'full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet -r tools/requirements.txt
+          "$RUNNER_TEMP/venv/bin/python" -m unittest discover -s tests
+
+  router:
+    needs: scope
+    if: needs.scope.outputs.scope == 'full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: cargo test --release --locked
+      - name: Install wasm-bindgen
+        run: |
+          rustup target add wasm32-unknown-unknown
+          name="wasm-bindgen-$WASM_BINDGEN_VERSION-x86_64-unknown-linux-musl"
+          curl -sfL "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/$WASM_BINDGEN_VERSION/$name.tar.gz" | tar -xz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
+      - run: npm ci && npm run build && npm test
+        working-directory: bench
+
+  result:
+    name: test-scope (${{ needs.scope.outputs.scope }})
+    needs: [scope, python, router]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          SCOPE: ${{ needs.scope.outputs.scope }}
+          RESULTS: ${{ needs.scope.result }} ${{ needs.python.result }} ${{ needs.router.result }}
+        run: |
+          case "$SCOPE: $RESULTS" in
+            "docs: success skipped skipped" | "full: success success success") echo "all needed jobs passed" ;;
+            *) echo "$SCOPE: $RESULTS"; exit 1 ;;
+          esac

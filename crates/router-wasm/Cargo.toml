@@ -1,0 +1,22 @@
+[package]
+name = "router-wasm"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+description = "Bike routing in the browser: loads only the parts of the road network a route needs"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Pinned on purpose: the engine is young, every update is checked against the original BRouter first.
+brouter-core = { git = "https://github.com/jb381/brouter-rust", rev = "cdfa294cda8a957eb1451483724955716d23ae2c" }
+brouter-expressions = { git = "https://github.com/jb381/brouter-rust", rev = "cdfa294cda8a957eb1451483724955716d23ae2c" }
+brouter-mapaccess = { git = "https://github.com/jb381/brouter-rust", rev = "cdfa294cda8a957eb1451483724955716d23ae2c" }
+brouter-util = { git = "https://github.com/jb381/brouter-rust", rev = "cdfa294cda8a957eb1451483724955716d23ae2c" }
+serde_json = "1"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3"
+wasm-bindgen = "0.2"

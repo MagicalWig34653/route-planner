@@ -1,0 +1,779 @@
+schema_name: bike-map
+schema_description: Roads, paths, cycle network and places for route planning
+attribution: OpenStreetMap contributors
+sources:
+  osm:
+    type: osm
+    local_path: region.osm.pbf
+layers:
+- id: roads
+  features:
+  - source: osm
+    geometry: line
+    min_zoom: 4
+    include_when:
+      highway: [motorway, trunk]
+    attributes:
+    - key: kind
+      tag_value: highway
+    - key: ref
+      tag_value: ref
+      min_zoom: 9
+    - key: name
+      tag_value: name
+      min_zoom: 12
+    - key: surface
+      tag_value: surface
+      min_zoom: 12
+    - key: bicycle
+      tag_value: bicycle
+      min_zoom: 12
+    - key: smoothness
+      tag_value: smoothness
+      min_zoom: 13
+    - key: oneway
+      tag_value: oneway
+      min_zoom: 13
+    - key: contraflow
+      value: true
+      min_zoom: 13
+      include_when:
+        oneway:bicycle: no
+        cycleway: [opposite, opposite_lane, opposite_track]
+    - key: bicycle_road
+      value: true
+      min_zoom: 12
+      include_when:
+        bicycle_road: yes
+        cyclestreet: yes
+    - key: segregated
+      tag_value: segregated
+      min_zoom: 14
+    - key: cw_left
+      value: lane
+      min_zoom: 12
+      include_when:
+        cycleway: [lane, share_busway, shoulder, opposite_lane]
+        cycleway:both: lane
+        cycleway:left: lane
+    - key: cw_left
+      value: track
+      min_zoom: 12
+      include_when:
+        cycleway: [track, opposite_track]
+        cycleway:both: track
+        cycleway:left: track
+    - key: cws_left
+      min_zoom: 13
+      value: '${ "cycleway:left:surface" in feature.tags ? feature.tags["cycleway:left:surface"] : "cycleway:both:surface" in feature.tags ? feature.tags["cycleway:both:surface"] : "cycleway:surface" in feature.tags ? feature.tags["cycleway:surface"] : "" }'
+      include_when:
+        cycleway:left:surface: __any__
+        cycleway:both:surface: __any__
+        cycleway:surface: __any__
+    - key: cw_right
+      value: lane
+      min_zoom: 12
+      include_when:
+        cycleway: [lane, share_busway, shoulder]
+        cycleway:both: lane
+        cycleway:right: lane
+    - key: cw_right
+      value: track
+      min_zoom: 12
+      include_when:
+        cycleway: [track]
+        cycleway:both: track
+        cycleway:right: track
+    - key: cws_right
+      min_zoom: 13
+      value: '${ "cycleway:right:surface" in feature.tags ? feature.tags["cycleway:right:surface"] : "cycleway:both:surface" in feature.tags ? feature.tags["cycleway:both:surface"] : "cycleway:surface" in feature.tags ? feature.tags["cycleway:surface"] : "" }'
+      include_when:
+        cycleway:right:surface: __any__
+        cycleway:both:surface: __any__
+        cycleway:surface: __any__
+    - key: tracktype
+      tag_value: tracktype
+      min_zoom: 13
+  - source: osm
+    geometry: line
+    min_zoom: 7
+    include_when:
+      highway: [primary]
+    attributes:
+    - key: kind
+      tag_value: highway
+    - key: ref
+      tag_value: ref
+      min_zoom: 9
+    - key: name
+      tag_value: name
+      min_zoom: 12
+    - key: surface
+      tag_value: surface
+      min_zoom: 12
+    - key: bicycle
+      tag_value: bicycle
+      min_zoom: 12
+    - key: smoothness
+      tag_value: smoothness
+      min_zoom: 13
+    - key: oneway
+      tag_value: oneway
+      min_zoom: 13
+    - key: contraflow
+      value: true
+      min_zoom: 13
+      include_when:
+        oneway:bicycle: no
+        cycleway: [opposite, opposite_lane, opposite_track]
+    - key: bicycle_road
+      value: true
+      min_zoom: 12
+      include_when:
+        bicycle_road: yes
+        cyclestreet: yes
+    - key: segregated
+      tag_value: segregated
+      min_zoom: 14
+    - key: cw_left
+      value: lane
+      min_zoom: 12
+      include_when:
+        cycleway: [lane, share_busway, shoulder, opposite_lane]
+        cycleway:both: lane
+        cycleway:left: lane
+    - key: cw_left
+      value: track
+      min_zoom: 12
+      include_when:
+        cycleway: [track, opposite_track]
+        cycleway:both: track
+        cycleway:left: track
+    - key: cws_left
+      min_zoom: 13
+      value: '${ "cycleway:left:surface" in feature.tags ? feature.tags["cycleway:left:surface"] : "cycleway:both:surface" in feature.tags ? feature.tags["cycleway:both:surface"] : "cycleway:surface" in feature.tags ? feature.tags["cycleway:surface"] : "" }'
+      include_when:
+        cycleway:left:surface: __any__
+        cycleway:both:surface: __any__
+        cycleway:surface: __any__
+    - key: cw_right
+      value: lane
+      min_zoom: 12
+      include_when:
+        cycleway: [lane, share_busway, shoulder]
+        cycleway:both: lane
+        cycleway:right: lane
+    - key: cw_right
+      value: track
+      min_zoom: 12
+      include_when:
+        cycleway: [track]
+        cycleway:both: track
+        cycleway:right: track
+    - key: cws_right
+      min_zoom: 13
+      value: '${ "cycleway:right:surface" in feature.tags ? feature.tags["cycleway:right:surface"] : "cycleway:both:surface" in feature.tags ? feature.tags["cycleway:both:surface"] : "cycleway:surface" in feature.tags ? feature.tags["cycleway:surface"] : "" }'
+      include_when:
+        cycleway:right:surface: __any__
+        cycleway:both:surface: __any__
+        cycleway:surface: __any__
+    - key: tracktype
+      tag_value: tracktype
+      min_zoom: 13
+  - source: osm
+    geometry: line
+    min_zoom: 9
+    include_when:
+      highway: [secondary]
+    attributes:
+    - key: kind
+      tag_value: highway
+    - key: ref
+      tag_value: ref
+      min_zoom: 9
+    - key: name
+      tag_value: name
+      min_zoom: 12
+    - key: surface
+      tag_value: surface
+      min_zoom: 12
+    - key: bicycle
+      tag_value: bicycle
+      min_zoom: 12
+    - key: smoothness
+      tag_value: smoothness
+      min_zoom: 13
+    - key: oneway
+      tag_value: oneway
+      min_zoom: 13
+    - key: contraflow
+      value: true
+      min_zoom: 13
+      include_when:
+        oneway:bicycle: no
+        cycleway: [opposite, opposite_lane, opposite_track]
+    - key: bicycle_road
+      value: true
+      min_zoom: 12
+      include_when:
+        bicycle_road: yes
+        cyclestreet: yes
+    - key: segregated
+      tag_value: segregated
+      min_zoom: 14
+    - key: cw_left
+      value: lane
+      min_zoom: 12
+      include_when:
+        cycleway: [lane, share_busway, shoulder, opposite_lane]
+        cycleway:both: lane
+        cycleway:left: lane
+    - key: cw_left
+      value: track
+      min_zoom: 12
+      include_when:
+        cycleway: [track, opposite_track]
+        cycleway:both: track
+        cycleway:left: track
+    - key: cws_left
+      min_zoom: 13
+      value: '${ "cycleway:left:surface" in feature.tags ? feature.tags["cycleway:left:surface"] : "cycleway:both:surface" in feature.tags ? feature.tags["cycleway:both:surface"] : "cycleway:surface" in feature.tags ? feature.tags["cycleway:surface"] : "" }'
+      include_when:
+        cycleway:left:surface: __any__
+        cycleway:both:surface: __any__
+        cycleway:surface: __any__
+    - key: cw_right
+      value: lane
+      min_zoom: 12
+      include_when:
+        cycleway: [lane, share_busway, shoulder]
+        cycleway:both: lane
+        cycleway:right: lane
+    - key: cw_right
+      value: track
+      min_zoom: 12
+      include_when:
+        cycleway: [track]
+        cycleway:both: track
+        cycleway:right: track
+    - key: cws_right
+      min_zoom: 13
+      value: '${ "cycleway:right:surface" in feature.tags ? feature.tags["cycleway:right:surface"] : "cycleway:both:surface" in feature.tags ? feature.tags["cycleway:both:surface"] : "cycleway:surface" in feature.tags ? feature.tags["cycleway:surface"] : "" }'
+      include_when:
+        cycleway:right:surface: __any__
+        cycleway:both:surface: __any__
+        cycleway:surface: __any__
+    - key: tracktype
+      tag_value: tracktype
+      min_zoom: 13
+  - source: osm
+    geometry: line
+    min_zoom: 11
+    include_when:
+      highway: [tertiary, motorway_link, trunk_link, primary_link]
+    attributes:
+    - key: kind
+      tag_value: highway
+    - key: ref
+      tag_value: ref
+      min_zoom: 9
+    - key: name
+      tag_value: name
+      min_zoom: 12
+    - key: surface
+      tag_value: surface
+      min_zoom: 12
+    - key: bicycle
+      tag_value: bicycle
+      min_zoom: 12
+    - key: smoothness
+      tag_value: smoothness
+      min_zoom: 13
+    - key: oneway
+      tag_value: oneway
+      min_zoom: 13
+    - key: contraflow
+      value: true
+      min_zoom: 13
+      include_when:
+        oneway:bicycle: no
+        cycleway: [opposite, opposite_lane, opposite_track]
+    - key: bicycle_road
+      value: true
+      min_zoom: 12
+      include_when:
+        bicycle_road: yes
+        cyclestreet: yes
+    - key: segregated
+      tag_value: segregated
+      min_zoom: 14
+    - key: cw_left
+      value: lane
+      min_zoom: 12
+      include_when:
+        cycleway: [lane, share_busway, shoulder, opposite_lane]
+        cycleway:both: lane
+        cycleway:left: lane
+    - key: cw_left
+      value: track
+      min_zoom: 12
+      include_when:
+        cycleway: [track, opposite_track]
+        cycleway:both: track
+        cycleway:left: track
+    - key: cws_left
+      min_zoom: 13
+      value: '${ "cycleway:left:surface" in feature.tags ? feature.tags["cycleway:left:surface"] : "cycleway:both:surface" in feature.tags ? feature.tags["cycleway:both:surface"] : "cycleway:surface" in feature.tags ? feature.tags["cycleway:surface"] : "" }'
+      include_when:
+        cycleway:left:surface: __any__
+        cycleway:both:surface: __any__
+        cycleway:surface: __any__
+    - key: cw_right
+      value: lane
+      min_zoom: 12
+      include_when:
+        cycleway: [lane, share_busway, shoulder]
+        cycleway:both: lane
+        cycleway:right: lane
+    - key: cw_right
+      value: track
+      min_zoom: 12
+      include_when:
+        cycleway: [track]
+        cycleway:both: track
+        cycleway:right: track
+    - key: cws_right
+      min_zoom: 13
+      value: '${ "cycleway:right:surface" in feature.tags ? feature.tags["cycleway:right:surface"] : "cycleway:both:surface" in feature.tags ? feature.tags["cycleway:both:surface"] : "cycleway:surface" in feature.tags ? feature.tags["cycleway:surface"] : "" }'
+      include_when:
+        cycleway:right:surface: __any__
+        cycleway:both:surface: __any__
+        cycleway:surface: __any__
+    - key: tracktype
+      tag_value: tracktype
+      min_zoom: 13
+  - source: osm
+    geometry: line
+    min_zoom: 12
+    include_when:
+      highway: [unclassified, residential, living_street, cycleway, road, secondary_link, tertiary_link]
+    attributes:
+    - key: kind
+      tag_value: highway
+    - key: ref
+      tag_value: ref
+      min_zoom: 9
+    - key: name
+      tag_value: name
+      min_zoom: 12
+    - key: surface
+      tag_value: surface
+      min_zoom: 12
+    - key: bicycle
+      tag_value: bicycle
+      min_zoom: 12
+    - key: smoothness
+      tag_value: smoothness
+      min_zoom: 13
+    - key: oneway
+      tag_value: oneway
+      min_zoom: 13
+    - key: contraflow
+      value: true
+      min_zoom: 13
+      include_when:
+        oneway:bicycle: no
+        cycleway: [opposite, opposite_lane, opposite_track]
+    - key: bicycle_road
+      value: true
+      min_zoom: 12
+      include_when:
+        bicycle_road: yes
+        cyclestreet: yes
+    - key: segregated
+      tag_value: segregated
+      min_zoom: 14
+    - key: cw_left
+      value: lane
+      min_zoom: 12
+      include_when:
+        cycleway: [lane, share_busway, shoulder, opposite_lane]
+        cycleway:both: lane
+        cycleway:left: lane
+    - key: cw_left
+      value: track
+      min_zoom: 12
+      include_when:
+        cycleway: [track, opposite_track]
+        cycleway:both: track
+        cycleway:left: track
+    - key: cws_left
+      min_zoom: 13
+      value: '${ "cycleway:left:surface" in feature.tags ? feature.tags["cycleway:left:surface"] : "cycleway:both:surface" in feature.tags ? feature.tags["cycleway:both:surface"] : "cycleway:surface" in feature.tags ? feature.tags["cycleway:surface"] : "" }'
+      include_when:
+        cycleway:left:surface: __any__
+        cycleway:both:surface: __any__
+        cycleway:surface: __any__
+    - key: cw_right
+      value: lane
+      min_zoom: 12
+      include_when:
+        cycleway: [lane, share_busway, shoulder]
+        cycleway:both: lane
+        cycleway:right: lane
+    - key: cw_right
+      value: track
+      min_zoom: 12
+      include_when:
+        cycleway: [track]
+        cycleway:both: track
+        cycleway:right: track
+    - key: cws_right
+      min_zoom: 13
+      value: '${ "cycleway:right:surface" in feature.tags ? feature.tags["cycleway:right:surface"] : "cycleway:both:surface" in feature.tags ? feature.tags["cycleway:both:surface"] : "cycleway:surface" in feature.tags ? feature.tags["cycleway:surface"] : "" }'
+      include_when:
+        cycleway:right:surface: __any__
+        cycleway:both:surface: __any__
+        cycleway:surface: __any__
+    - key: tracktype
+      tag_value: tracktype
+      min_zoom: 13
+  - source: osm
+    geometry: line
+    min_zoom: 13
+    include_when:
+      highway: [track, path, bridleway, pedestrian, footway, service, steps]
+    attributes:
+    - key: kind
+      tag_value: highway
+    - key: ref
+      tag_value: ref
+      min_zoom: 9
+    - key: name
+      tag_value: name
+      min_zoom: 12
+    - key: surface
+      tag_value: surface
+      min_zoom: 12
+    - key: bicycle
+      tag_value: bicycle
+      min_zoom: 12
+    - key: smoothness
+      tag_value: smoothness
+      min_zoom: 13
+    - key: oneway
+      tag_value: oneway
+      min_zoom: 13
+    - key: contraflow
+      value: true
+      min_zoom: 13
+      include_when:
+        oneway:bicycle: no
+        cycleway: [opposite, opposite_lane, opposite_track]
+    - key: bicycle_road
+      value: true
+      min_zoom: 12
+      include_when:
+        bicycle_road: yes
+        cyclestreet: yes
+    - key: segregated
+      tag_value: segregated
+      min_zoom: 14
+    - key: cw_left
+      value: lane
+      min_zoom: 12
+      include_when:
+        cycleway: [lane, share_busway, shoulder, opposite_lane]
+        cycleway:both: lane
+        cycleway:left: lane
+    - key: cw_left
+      value: track
+      min_zoom: 12
+      include_when:
+        cycleway: [track, opposite_track]
+        cycleway:both: track
+        cycleway:left: track
+    - key: cws_left
+      min_zoom: 13
+      value: '${ "cycleway:left:surface" in feature.tags ? feature.tags["cycleway:left:surface"] : "cycleway:both:surface" in feature.tags ? feature.tags["cycleway:both:surface"] : "cycleway:surface" in feature.tags ? feature.tags["cycleway:surface"] : "" }'
+      include_when:
+        cycleway:left:surface: __any__
+        cycleway:both:surface: __any__
+        cycleway:surface: __any__
+    - key: cw_right
+      value: lane
+      min_zoom: 12
+      include_when:
+        cycleway: [lane, share_busway, shoulder]
+        cycleway:both: lane
+        cycleway:right: lane
+    - key: cw_right
+      value: track
+      min_zoom: 12
+      include_when:
+        cycleway: [track]
+        cycleway:both: track
+        cycleway:right: track
+    - key: cws_right
+      min_zoom: 13
+      value: '${ "cycleway:right:surface" in feature.tags ? feature.tags["cycleway:right:surface"] : "cycleway:both:surface" in feature.tags ? feature.tags["cycleway:both:surface"] : "cycleway:surface" in feature.tags ? feature.tags["cycleway:surface"] : "" }'
+      include_when:
+        cycleway:right:surface: __any__
+        cycleway:both:surface: __any__
+        cycleway:surface: __any__
+    - key: tracktype
+      tag_value: tracktype
+      min_zoom: 13
+  tile_post_process:
+    merge_line_strings:
+      min_length: 1
+      tolerance: 0.5
+      buffer: 4
+- id: rail
+  features:
+  - source: osm
+    geometry: line
+    min_zoom: 9
+    include_when:
+      railway: [rail, light_rail]
+  tile_post_process:
+    merge_line_strings:
+      min_length: 1
+      tolerance: 0.5
+      buffer: 4
+- id: water
+  features:
+  - source: osm
+    geometry: polygon
+    min_zoom: 6
+    min_size: 2
+    include_when:
+      natural: water
+  - source: osm
+    geometry: line
+    min_zoom: 8
+    include_when:
+      waterway: [river, canal]
+    attributes:
+    - key: name
+      tag_value: name
+      min_zoom: 12
+  - source: osm
+    geometry: line
+    min_zoom: 13
+    include_when:
+      waterway: stream
+- id: land
+  features:
+  - source: osm
+    geometry: polygon
+    min_zoom: 7
+    min_size: 2
+    include_when:
+      landuse: [forest]
+      natural: [wood]
+  tile_post_process:
+    merge_polygons:
+      min_area: 2
+- id: urban
+  features:
+  - source: osm
+    geometry: polygon
+    min_zoom: 8
+    min_size: 2
+    include_when:
+      landuse: [residential, industrial, commercial, retail]
+  tile_post_process:
+    merge_polygons:
+      min_area: 2
+- id: places
+  features:
+  - source: osm
+    geometry: point
+    min_zoom: 5
+    include_when:
+      place: [city, town]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: place
+  - source: osm
+    geometry: point
+    min_zoom: 10
+    include_when:
+      place: [village, suburb]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: place
+  - source: osm
+    geometry: point
+    min_zoom: 13
+    include_when:
+      place: [hamlet, isolated_dwelling, locality]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: kind
+      tag_value: place
+- id: pois
+  features:
+  - source: osm
+    geometry: point
+    min_zoom: 13
+    include_when:
+      amenity: [drinking_water, toilets, bicycle_repair_station, shelter, bicycle_parking, bicycle_rental, cafe, pub, biergarten, hospital, post_office, post_box]
+      shop: [bicycle]
+      natural: [peak, saddle]
+      railway: [station, halt]
+      tourism: [viewpoint, camp_site, hotel, guest_house, hostel]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: amenity
+      tag_value: amenity
+    - key: shop
+      tag_value: shop
+    - key: natural
+      tag_value: natural
+    - key: railway
+      tag_value: railway
+    - key: tourism
+      tag_value: tourism
+    - key: ele
+      tag_value: ele
+    - key: capacity
+      tag_value: capacity
+      min_zoom: 14
+  - source: osm
+    geometry: polygon_centroid
+    min_zoom: 13
+    include_when:
+      amenity: [drinking_water, toilets, bicycle_repair_station, shelter, bicycle_parking, bicycle_rental, cafe, pub, biergarten, hospital, post_office, post_box]
+      shop: [bicycle]
+      railway: [station, halt]
+      tourism: [viewpoint, camp_site, hotel, guest_house, hostel]
+    attributes:
+    - key: name
+      tag_value: name
+    - key: amenity
+      tag_value: amenity
+    - key: shop
+      tag_value: shop
+    - key: natural
+      tag_value: natural
+    - key: railway
+      tag_value: railway
+    - key: tourism
+      tag_value: tourism
+    - key: ele
+      tag_value: ele
+    - key: capacity
+      tag_value: capacity
+      min_zoom: 14
+- id: borders
+  features:
+  - source: osm
+    geometry: line
+    min_zoom: 4
+    include_when:
+      boundary: administrative
+    attributes:
+    - key: level
+      tag_value: admin_level
+- id: cycle
+  features:
+  - source: osm
+    geometry: line
+    min_zoom:
+      default_value: 11
+      overrides:
+        6:
+          __in_relation__: {type: route, route: bicycle, network: [icn, ncn]}
+        9:
+          __in_relation__: {type: route, route: bicycle, network: rcn}
+    include_when:
+      __in_relation__: {type: route, route: [bicycle, mtb]}
+    attributes:
+    - key: net
+      value: '${ feature.relations.exists(r, has(r.tags.network) && r.tags.network == "icn") ? "icn" : feature.relations.exists(r, has(r.tags.network) && r.tags.network == "ncn") ? "ncn" : feature.relations.exists(r, has(r.tags.network) && r.tags.network == "rcn") ? "rcn" : "lcn" }'
+    - key: ref
+      value: '${ feature.relations.map(r, has(r.tags.ref), r.tags.ref).join(";") }'
+      min_zoom: 9
+    - key: surface
+      tag_value: surface
+      min_zoom: 12
+    - key: smoothness
+      tag_value: smoothness
+      min_zoom: 12
+    - key: tracktype
+      tag_value: tracktype
+      min_zoom: 12
+    - key: cw_surface
+      min_zoom: 12
+      value: '${ "cycleway:surface" in feature.tags ? feature.tags["cycleway:surface"] : "cycleway:right:surface" in feature.tags ? feature.tags["cycleway:right:surface"] : "cycleway:both:surface" in feature.tags ? feature.tags["cycleway:both:surface"] : "cycleway:left:surface" in feature.tags ? feature.tags["cycleway:left:surface"] : "" }'
+      include_when:
+        cycleway:surface: __any__
+        cycleway:right:surface: __any__
+        cycleway:both:surface: __any__
+        cycleway:left:surface: __any__
+    - key: cw_track
+      value: true
+      min_zoom: 12
+      include_when:
+        cycleway: [track, opposite_track]
+        cycleway:both: track
+        cycleway:left: track
+        cycleway:right: track
+    - key: proposed
+      value: '${ feature.relations.exists(r, "state" in r.tags && r.tags["state"] == "proposed") }'
+    - key: name
+      value: '${ feature.relations.map(r, has(r.tags.name), r.tags.name).join(";") }'
+      min_zoom: 12
+  tile_post_process:
+    merge_line_strings:
+      min_length: 1
+      tolerance: 0.5
+      buffer: 4
+- id: cycle_nodes
+  features:
+  - source: osm
+    geometry: point
+    min_zoom: 11
+    include_when:
+      rcn_ref: __any__
+      lcn_ref: __any__
+      ncn_ref: __any__
+      icn_ref: __any__
+    attributes:
+    - key: ref
+      value: '${ "rcn_ref" in feature.tags ? feature.tags["rcn_ref"] : "ncn_ref" in feature.tags ? feature.tags["ncn_ref"] : "icn_ref" in feature.tags ? feature.tags["icn_ref"] : feature.tags["lcn_ref"] }'
+    - key: net
+      value: '${ "rcn_ref" in feature.tags ? "rcn" : "ncn_ref" in feature.tags ? "ncn" : "icn_ref" in feature.tags ? "icn" : "lcn" }'
+- id: transit
+  features:
+  - source: osm
+    geometry: line
+    min_zoom: 8
+    include_when:
+      route: ferry
+    attributes:
+    - key: kind
+      value: ferry
+    - key: name
+      tag_value: name
+      min_zoom: 11
+    - key: bicycle
+      tag_value: bicycle
+  - source: osm
+    geometry: line
+    min_zoom: 12
+    include_when:
+      aerialway: [cable_car, gondola, mixed_lift, chair_lift]
+    attributes:
+    - key: kind
+      value: lift
+    - key: name
+      tag_value: name

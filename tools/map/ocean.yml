@@ -1,0 +1,13 @@
+schema_name: ocean
+schema_description: Sea surface with the exact coastline
+attribution: OpenStreetMap contributors
+sources:
+  ocean:
+    type: shapefile
+    local_path: water-polygons-split-3857.zip
+layers:
+- id: ocean
+  features:
+  - source: ocean
+    geometry: polygon
+    min_zoom: 0
