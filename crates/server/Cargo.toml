@@ -31,6 +31,7 @@ url = "2"
 lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls", "aws-lc-rs", "webpki-roots", "hostname"] }
 jiff = { version = "0.2", default-features = false, features = ["std", "tzdb-bundle-always"] }
 maxminddb = "0.35"
+object_store = { version = "0.14", features = ["aws"] }
 
 qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 sha1 = "0.11"

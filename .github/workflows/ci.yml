@@ -74,6 +74,15 @@ jobs:
           MARIADB_ROOT_PASSWORD: test
         ports: ["33317:3306"]
         options: --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-retries 20
+      s3:
+        image: ghcr.io/versity/versitygw:v1.12.0
+        env:
+          ROOT_ACCESS_KEY: test
+          ROOT_SECRET_KEY: test-secret
+          VGW_BACKEND: posix
+          VGW_BACKEND_ARG: /tmp
+        ports: ["33318:7070"]
+        options: --tmpfs /tmp
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

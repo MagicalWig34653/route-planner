@@ -3,6 +3,7 @@
 use crate::error::{Error, Result, invalid};
 use crate::passkeys::{self, Passkey, Uuid};
 use crate::passwords;
+use crate::pictures;
 use crate::sites::Site;
 use crate::web::App;
 use sqlx::{MySqlConnection, MySqlExecutor};
@@ -137,6 +138,7 @@ pub async fn delete(app: &App, id: u64) -> Result<()> {
     let mut tx = app.db.begin().await?;
     lock_admins(&mut tx).await?;
     keep_an_admin(&mut tx, id).await?;
+    pictures::leave_behind(&mut *tx, id).await?;
     let done = sqlx::query("DELETE FROM users WHERE id = ?")
         .bind(id)
         .execute(&mut *tx)
@@ -145,6 +147,7 @@ pub async fn delete(app: &App, id: u64) -> Result<()> {
         return Err(Error::NotFound);
     }
     tx.commit().await?;
+    app.pictures_changed.notify_one();
     Ok(())
 }
 
