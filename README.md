@@ -11,6 +11,7 @@ pieces of map, road network and place names it needs and does the rest on its ow
 | Folder | Purpose |
 |---|---|
 | `crates/router-wasm` | Routing engine for the browser: [brouter-rust](https://github.com/jb381/brouter-rust) compiled to WebAssembly, loading only parts of the road network files |
+| `crates/server` | The service: hands out the app and the map files, keeps links for bike computers (accounts are being built) |
 | `bench` | Measures routing and place search in a real, slowed-down browser |
 | `tools/map` | Builds the bike map of the EU as PMTiles, block by block, so it fits on a small disk |
 | `tools/search` | Builds place search files that work without a server |
@@ -24,7 +25,8 @@ Results: [docs/measurements/stage-0.md](docs/measurements/stage-0.md). Decisions
 ```sh
 python3 -m venv .venv && .venv/bin/pip install -r tools/requirements.txt
 .venv/bin/python -m unittest discover -s tests
-cargo test --release
+cargo test --release -p router-wasm
+cargo test -p route-planner                       # needs MariaDB, see crates/server/tests/common/mod.rs
 cd bench && npm ci && npm run build && npm test   # needs wasm-bindgen 0.2.131 and the wasm32-unknown-unknown target
 ```
 

@@ -63,7 +63,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - run: cargo test --release --locked
+      - run: cargo test --release --locked -p router-wasm
       - name: Install wasm-bindgen
         run: |
           rustup target add wasm32-unknown-unknown
@@ -73,18 +73,41 @@ jobs:
       - run: npm ci && npm run build && npm test
         working-directory: bench
 
+  server:
+    needs: scope
+    if: needs.scope.outputs.scope == 'full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      mariadb:
+        image: mariadb:lts
+        env:
+          MARIADB_ROOT_PASSWORD: test
+        ports: ["33317:3306"]
+        options: --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: server
+      - run: cargo fmt --check -p route-planner
+      - run: cargo clippy --locked -p route-planner --all-targets -- -D warnings
+      - run: cargo test --locked -p route-planner
+
   result:
     name: test-scope (${{ needs.scope.outputs.scope }})
-    needs: [scope, python, router]
+    needs: [scope, python, router, server]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - env:
           SCOPE: ${{ needs.scope.outputs.scope }}
-          RESULTS: ${{ needs.scope.result }} ${{ needs.python.result }} ${{ needs.router.result }}
+          RESULTS: ${{ needs.scope.result }} ${{ needs.python.result }} ${{ needs.router.result }} ${{ needs.server.result }}
         run: |
           case "$SCOPE: $RESULTS" in
-            "docs: success skipped skipped" | "full: success success success") echo "all needed jobs passed" ;;
+            "docs: success skipped skipped skipped" | "full: success success success success") echo "all needed jobs passed" ;;
             *) echo "$SCOPE: $RESULTS"; exit 1 ;;
           esac
