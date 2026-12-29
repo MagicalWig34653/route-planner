@@ -181,7 +181,7 @@
     <div class="strip" bind:this={strip}><Profile {planner} /><Exits {planner} /></div>
   {/if}
 {:else}
-  <div class="top">{@render search()}<div class="column" bind:this={column}>{@render tools()}</div></div>
+  <div class="top"><div class="finding">{@render search()}<Others {map} others={together.others} /></div><div class="column" bind:this={column}>{@render tools()}</div></div>
   <BottomSheet bind:visible={covered} bind:high>
     {#snippet first()}
       <Overview {planner}>
@@ -192,7 +192,7 @@
     {#snippet more()}{@render details()}{/snippet}
   </BottomSheet>
   <div class="over bottom" style:bottom="{planner.selection ? 0 : covered}px">
-    <div class="notice"><Others {map} others={together.others} /><Notice {planner} bind:message /></div>
+    <div class="notice"><Notice {planner} bind:message /></div>
     <SelectionCard {planner} />
   </div>
 {/if}
@@ -204,12 +204,13 @@
   .top { position: absolute; z-index: 2; top: calc(0.8rem + env(safe-area-inset-top)); left: 0.8rem; right: 0.8rem; display: flex; gap: 0.6rem; align-items: start; pointer-events: none; }
   .top > :global(*) { pointer-events: auto; }
   .column { display: grid; gap: 0.55rem; }
+  .finding { flex: 1; display: grid; gap: 0.55rem; min-width: 0; }
   @container (max-height: 44.7rem) { .column { grid-auto-flow: column; grid-template-rows: repeat(3, auto); direction: rtl; } }
   .column, .tools { pointer-events: none; }
   .column > :global(*), .tools > :global(*) { pointer-events: auto; }
   .over { position: absolute; left: 0; right: 0; pointer-events: none; }
   @container (max-height: 30rem) { .bottom { z-index: 3; } } /* very large text: the message matters more than the buttons */
-  .notice { display: grid; gap: 0.6rem; padding: 0 0.8rem 0.7rem; }
+  .notice { padding: 0 0.8rem 0.7rem; }
   .over > :global(*) { pointer-events: auto; }
   .bottom > :global(.card) { border-radius: 1.8rem 1.8rem 0 0; padding-bottom: calc(1.2rem + env(safe-area-inset-bottom)); }
   aside { position: absolute; left: 1rem; top: 1rem; bottom: 1rem; width: min(23rem, 44vw); background: var(--surface); border-radius: 1.6rem; box-shadow: 0 2px 18px light-dark(#0d3b4530, #000000a0); padding: 1rem 0 0; display: flex; flex-direction: column; --search-fill: var(--fill); --search-shadow: none; }

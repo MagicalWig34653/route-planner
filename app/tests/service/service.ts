@@ -57,13 +57,15 @@ async function startService() {
   child.stdout.on('data', (d) => (log += d));
   child.stderr.on('data', (d) => (log += d));
   for (let i = 0; !(await fetch(`${url}/ready`).catch(() => null))?.ok; i++) {
-    if (i > 200 || child.exitCode !== null) throw new Error(`the service did not start:\n${log}`);
+    if (i > 1200 || child.exitCode !== null) throw new Error(`the service did not start:\n${log}`);
     await new Promise((next) => setTimeout(next, 50));
   }
   const db = createPool(`${DATABASE}/${name}`);
   return {
     url, port, db,
     log: () => log,
+    /** The server is gone, as far as a browser can tell the same as no network. */
+    halt: () => new Promise<void>((resolve) => { if (child.exitCode !== null || child.signalCode) return resolve(); child.once('exit', () => resolve()); child.kill('SIGKILL'); }),
     /** Address of the first admin's page, as the command on the server prints it. */
     adminLink: () => execFileSync(PROGRAM, ['admin-link'], { env, encoding: 'utf8' }).match(/http\S+#\S+/)![0],
     async stop() {

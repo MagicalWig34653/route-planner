@@ -15,8 +15,8 @@
   let map: MapLibre | undefined = $state.raw();
   let styled = $state(0);
 
-  const bounds = (): [number, number, number, number] => {
-    const lons = long.map(([lon]) => lon), lats = long.map(([, lat]) => lat);
+  const around = (places: LonLat[]): [number, number, number, number] => {
+    const lons = places.map(([lon]) => lon), lats = places.map(([, lat]) => lat);
     return [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)];
   };
   const loading = loadManifest();
@@ -40,11 +40,34 @@
     (map.getSource('ride') as GeoJSONSource).setData(data);
   });
 
+  /** The whole ride and the own way there, clear of the panel on wide screens and of the sources at the bottom. */
+  let shownLine = '';
+  $effect(() => {
+    void styled;
+    const places = [...long, ...(short ?? []), ...(way ?? [])];
+    const key = JSON.stringify([long.length, long[0], way?.length, way?.[0]]);
+    if (!map?.style?._loaded || key === shownLine) return;
+    shownLine = key;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const beside = matchMedia('(min-width: 760px)').matches ? Math.min(25 * rem, innerWidth * 0.46) + rem : 0;
+    map.fitBounds(around(places), { padding: { top: 40, right: 40, bottom: 60, left: 40 + beside }, maxZoom: 15, duration: 0 });
+  });
+
+  /** People who meet at one place share one sign, or all but one would be hidden. */
+  function together(all: Mark[]) {
+    const places = new Map<string, Mark>();
+    for (const mark of all) {
+      const key = mark.at.map((v) => v.toFixed(4)).join(), there = places.get(key);
+      places.set(key, there ? { at: there.at, text: there.text.includes(mark.text) ? there.text : mark.you ? `${mark.text} · ${there.text}` : `${there.text} · ${mark.text.replace(/^\d+:\d\d /, '')}`, you: there.you || mark.you } : mark);
+    }
+    return [...places.values()];
+  }
+
   let shown: Marker[] = [];
   $effect(() => {
     for (const marker of shown) marker.remove();
     if (!map) return;
-    shown = marks.map(({ at, text, you }) => {
+    shown = together(marks).map(({ at, text, you }) => {
       const element = document.createElement('div');
       element.className = you ? 'ride-mark you' : 'ride-mark';
       element.textContent = text;
@@ -70,7 +93,7 @@
 {#await loading}
   <div class="empty" role="status">Karte wird geladen …</div>
 {:then manifest}
-  <BikeMap {manifest} kind={settings.map} shows={bounds()} onready={ready} />
+  <BikeMap {manifest} kind={settings.map} shows={around(long)} onready={ready} />
 {:catch}
   <div class="empty"><Note alert>Die Karte lädt nicht. Prüfe deine Internetverbindung.</Note></div>
 {/await}
