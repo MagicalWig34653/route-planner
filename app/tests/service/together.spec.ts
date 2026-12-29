@@ -317,3 +317,13 @@ async function lineDrawn(page: Page) {
     }, `data:image/png;base64,${picture.toString('base64')}`);
   }, { timeout: 30_000 }).toBeGreaterThan(1);
 }
+
+test('the list of map data is on the device as soon as the app is', async ({ service, person }) => {
+  const { page } = await person({ serviceWorkers: 'allow' });
+  await page.goto(service.url);
+  // The first visit asks for it before anything of the app can keep it.
+  await expect.poll(() => page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    return Boolean(await caches.match('/data/manifest.json', { ignoreVary: true }));
+  }), { timeout: 30_000 }).toBe(true);
+});
