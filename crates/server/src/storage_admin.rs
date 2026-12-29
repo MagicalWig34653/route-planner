@@ -192,7 +192,7 @@ async fn save(db: &MySqlPool, copy: &Copy) -> Result<()> {
 }
 
 /// Every file with its size, the list of them last: whoever finds it finds everything else.
-fn files_of(folder: &std::path::Path) -> std::io::Result<Vec<(String, u64)>> {
+pub fn files_of(folder: &std::path::Path) -> std::io::Result<Vec<(String, u64)>> {
     fn walk(folder: PathBuf, prefix: String, all: &mut Vec<(String, u64)>) -> std::io::Result<()> {
         for entry in std::fs::read_dir(folder)? {
             let entry = entry?;
