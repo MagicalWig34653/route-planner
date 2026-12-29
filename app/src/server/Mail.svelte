@@ -62,11 +62,11 @@
       {#if data.is_set_up}
         {#if test.message}<Note alert>{test.message}</Note>{/if}
         {#if sentTo}<Note icon="check">Testmail ist unterwegs an {sentTo}.</Note>{/if}
-        <Button icon="mail" disabled={test.busy} onclick={() => test.run(sendTest)}>Testmail schicken</Button>
+        <Button icon="mail" disabled={test.busy || task.busy} onclick={() => test.run(sendTest)}>Testmail schicken</Button>
         <Button look="plain" onclick={() => { removal.clear(); removing = true; }}>Mailserver entfernen</Button>
         <Sheet title="Mailserver entfernen" bind:open={removing}>
           <p>Danach kommen keine Mails mehr. Einladungen gibst du dann als Link weiter.</p>
-          <Form task={removal} action="Entfernen" submit={async () => { await api('DELETE', '/api/admin/mail'); removing = false; saved = false; await reload(); }} />
+          <Form task={removal} action="Entfernen" submit={async () => { await api('DELETE', '/api/admin/mail'); saved = false; await reload(); removing = false; }} />
         </Sheet>
       {/if}
     {/snippet}

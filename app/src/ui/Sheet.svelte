@@ -13,9 +13,10 @@
   });
 </script>
 
-<!-- A click next to the panel closes it; keyboard users have Escape and the close button. -->
+<!-- A click next to the panel closes it; keyboard users have Escape and the close button.
+     The close event comes a little late; by then the panel can be open again. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<dialog bind:this={dialog} aria-labelledby={id} onclose={() => (open = false)} onclick={(event) => event.target === dialog && dialog.close()}>
+<dialog bind:this={dialog} aria-labelledby={id} onclose={(event) => { if (!event.currentTarget.open) open = false; }} onclick={(event) => event.target === dialog && dialog.close()}>
   {#if open}
     <div class="panel">
       <header>

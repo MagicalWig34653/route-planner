@@ -58,11 +58,11 @@
     managing = true;
   }
 
-  /** One of the actions for an account; closes the panel. */
+  /** One of the actions for an account; closes the panel once the list shows the result. */
   const act = (reload: () => Promise<void>, work: () => Promise<unknown>) => task.run(async () => {
     await work();
-    managing = false;
     await reload();
+    managing = false;
   });
 
   async function giveAccess() {

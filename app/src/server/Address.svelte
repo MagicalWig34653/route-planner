@@ -53,7 +53,7 @@
         {#if !data.can_switch_off}<p class="soft center">Geht erst, wenn du selbst an der neuen Adresse einen Passkey hast.</p>{/if}
         <Sheet title="Alte Adresse abschalten?" bind:open={confirming}>
           <p>{missing ? `${missing === 1 ? 'Ein Konto ist' : `${missing.toLocaleString('de-DE')} Konten sind`} noch nicht umgezogen und ${missing === 1 ? 'braucht' : 'brauchen'} danach einen Ersatzcode oder einen neuen Link von dir. ` : ''}Links mit der alten Adresse gehen danach nicht mehr. Kündige die alte Domain erst nach diesem Schritt.</p>
-          <Form task={switching} action="Abschalten" submit={async () => { await api('POST', '/api/admin/address/switch-off', { confirm: true }); confirming = false; await reload(); }} />
+          <Form task={switching} action="Abschalten" submit={async () => { await api('POST', '/api/admin/address/switch-off', { confirm: true }); await reload(); confirming = false; }} />
         </Sheet>
       {:else}
         <Note icon="server" title="Zuerst die neue Adresse einrichten">Sie muss mit HTTPS schon zu diesem Server führen. Die alte läuft während des Umzugs weiter.</Note>
