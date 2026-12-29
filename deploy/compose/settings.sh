@@ -19,6 +19,7 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 KEYS="ROUTE_PLANNER_PUBLIC_URL ROUTE_PLANNER_PORT ROUTE_PLANNER_MAP_DIR ROUTE_PLANNER_CACHE_MB ROUTE_PLANNER_ACCOUNT_MB ROUTE_PLANNER_TRUSTED_PROXIES"
+UPDATE_SCRIPT=deploy/compose/update.sh
 CHECK=0 APPLY=0 CHANGES=()
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -31,22 +32,5 @@ while [ $# -gt 0 ]; do
   shift
 done
 need_env
-
-# Everything is checked before anything is written.
-for change in ${CHANGES[@]+"${CHANGES[@]}"}; do
-  valid "${change%%=*}" "${change#*=}" || fail "Es wurde nichts geändert."
-done
-if [ "${#CHANGES[@]}" -gt 0 ]; then
-  backup="$(mktemp "$ENV_FILE.bak.$(date +%Y%m%d-%H%M%S).XXXXXX")"
-  cp "$ENV_FILE" "$backup"
-  for change in "${CHANGES[@]}"; do set_env "${change%%=*}" "${change#*=}"; done
-  echo "Gespeichert. Die bisherigen Werte stehen in $backup."
-  [ "$APPLY" = 1 ] || echo "Damit es gilt: deploy/compose/update.sh --redeploy"
-elif [ "$CHECK$APPLY" = 00 ]; then
-  for key in $KEYS; do echo "$key=$(env_value "$key")"; done
-fi
-if [ "$CHECK" = 1 ]; then
-  for key in $KEYS; do valid "$key" "$(env_value "$key")" || fail "$key in $ENV_FILE stimmt nicht."; done
-  echo "Die Werte sind in Ordnung."
-fi
+apply_settings "$CHECK" "$APPLY" ${CHANGES[@]+"${CHANGES[@]}"}
 [ "$APPLY" = 0 ] || exec "$ROOT/deploy/compose/update.sh" --redeploy

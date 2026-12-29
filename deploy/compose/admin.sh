@@ -17,14 +17,6 @@ case "${1:-}" in
 esac
 need_docker
 need_env
-if ! out="$(planner admin-link "$@" 2>&1)"; then
-  case "$out" in
-    *"already an admin"*) fail "Es gibt schon einen Admin. Neue Anmeldung für ihn: deploy/compose/admin.sh --email ADRESSE" ;;
-    *"no admin has this address"*) fail "Es gibt keinen Admin mit dieser Adresse." ;;
-    *"not an e-mail address"*) fail "Das ist keine E-Mail-Adresse: $2" ;;
-    *) echo "$out" >&2; fail "Der Link konnte nicht erstellt werden. Läuft der Routenplaner? deploy/compose/healthcheck.sh" ;;
-  esac
-fi
-echo "Öffne diesen Link in deinem Browser. Er gilt einmal und 60 Minuten:"
-echo
-grep -E '^https?://' <<<"$out"
+code=0
+out="$(planner admin-link "$@" 2>&1)" || code=$?
+show_admin_link "$out" "$code" deploy/compose/admin.sh "$@"

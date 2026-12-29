@@ -12,3 +12,4 @@ app/src/workers/router/pkg/
 /.env.*
 !/.env.example
 /backups/
+/data-key.txt
