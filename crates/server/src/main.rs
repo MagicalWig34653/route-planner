@@ -117,6 +117,16 @@ async fn connect(config: &Config) -> Result<MySqlPool, Failure> {
     Ok(MySqlPoolOptions::new()
         .max_connections(16)
         .acquire_timeout(Duration::from_secs(10))
+        // Transactions here lock what they change. With the default of MariaDB (repeatable read) they would fail with
+        // error 1020 when the row changed while they waited for the lock; like this they go on with what is there now.
+        .after_connect(|connection, _| {
+            Box::pin(async move {
+                sqlx::query("SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED")
+                    .execute(connection)
+                    .await?;
+                Ok(())
+            })
+        })
         .connect_with(options)
         .await?)
 }
