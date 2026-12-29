@@ -173,7 +173,37 @@ test('two people plan one route at the same time and see each other', async ({ s
   await jonas.page.unroute('**/api/routes/**');
   for (const { page } of [mara, jonas]) await expect(page.locator('.route-point')).toHaveCount(4, { timeout: 20_000 });
   await expect.poll(async () => await figure(jonas.page).innerText(), { timeout: 20_000 }).toBe(await figure(mara.page).innerText());
+
+  // Mara ends it: the copy on Jonas's device goes too.
+  await onDevice(jonas.page);
+  const { routes } = await call(mara.page, 'GET', '/api/routes');
+  await call(mara.page, 'DELETE', `/api/routes/${routes[0].id}/share`);
+  await expect.poll(() => kept(jonas.page), { timeout: 20_000 }).toBe(0);
+
+  // Signed out elsewhere: the app stops asking.
+  await mara.page.getByRole('button', { name: 'Einladen', exact: true }).click();
+  await mara.page.getByRole('button', { name: 'Zusammen planen' }).click();
+  await mara.page.getByRole('button', { name: 'Link zum Mitplanen erzeugen' }).click();
+  await mara.page.getByRole('button', { name: 'Schließen' }).click();
+  let asked = 0;
+  mara.page.on('request', (request) => { if (request.url().endsWith('/live')) asked++; });
+  await expect.poll(() => asked, { timeout: 20_000 }).toBeGreaterThan(0);
+  await mara.context.clearCookies();
+  await expect(async () => {
+    const before = asked;
+    await mara.page.waitForTimeout(5_000);
+    expect(asked).toBe(before);
+  }).toPass({ timeout: 30_000 });
 });
+
+/** How many saved routes and rides this device keeps. */
+const kept = (page: Page) => page.evaluate(() => new Promise<number>((resolve) => {
+  const open = indexedDB.open('route-planner-offline');
+  open.onsuccess = () => {
+    const all = open.result.transaction('items').objectStore('items').count();
+    all.onsuccess = () => resolve(all.result);
+  };
+}));
 
 test('a saved route and a joined ride open without network, with line, figures and map', async ({ service, person }, info) => {
   test.slow();

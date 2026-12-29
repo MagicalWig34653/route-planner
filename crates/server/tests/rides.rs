@@ -496,6 +496,17 @@ async fn names_cannot_hide_or_turn_around_letters_and_a_reading_assistant_gets_n
         let (status, v) = s.browser().post("/api/ride/join", wish).await;
         assert_eq!(status, 400, "{name:?}: {v}");
     }
+    // The names guests and co-planners see from the other side are held to the same.
+    let wish = json!({"name": "Sonntag\u{202e}", "starts_at": "2027-01-03T09:00", "route_id": save(&mara, eastward("Kurz", END, 29)).await});
+    let (status, v) = mara.browser.post("/api/rides", wish).await;
+    assert_eq!(status, 400, "{v}");
+    let (status, v) = mara
+        .browser
+        .send(Method::PATCH, "/api/account", json!({"name": "Ma\u{202e}ra"}))
+        .await;
+    assert_eq!(status, 400, "{v}");
+    // Joined letters, as some scripts and pictures are written, stay.
+    join(&s.browser(), &token, "Ma\u{200d}ra", "long", 100).await;
     let reader = Assistant::connect(&s, &mara, "read").await;
     let read = reader.call("ride_read", json!({"id": id})).await.unwrap();
     assert!(!read.to_string().contains(&token), "{read}");
@@ -504,4 +515,24 @@ async fn names_cannot_hide_or_turn_around_letters_and_a_reading_assistant_gets_n
     let wish = json!({"name": "Sonntag", "starts_at": "2027-01-03T09:00", "route_id": route});
     let e = writer.call("ride_create", wish).await.unwrap_err();
     assert!(e.contains("confirm"), "{e}");
+}
+
+#[tokio::test]
+async fn one_ride_takes_no_more_than_a_hundred_people_a_day_even_when_they_leave_again() {
+    let s = Server::start().await;
+    let mara = first_admin(&s).await;
+    let (_, token) = ride(&s, &mara, json!({})).await;
+    for i in 0..100 {
+        let b = s.browser().from(&format!("198.51.100.{i}"));
+        let secret = join(&b, &token, "Gast", "long", 1).await["secret"].clone();
+        b.ok("/api/ride/leave", json!({"token": token, "secret": secret}))
+            .await;
+    }
+    let wish = json!({"token": token, "name": "Zu viel", "length": "long", "at_m": 1});
+    let (status, v) = s
+        .browser()
+        .from("203.0.113.9")
+        .post("/api/ride/join", wish)
+        .await;
+    assert_eq!(status, 429, "{v}");
 }

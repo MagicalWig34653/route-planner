@@ -774,3 +774,15 @@ pub fn routes() -> Router<App> {
         .route("/ride/change", post(change))
         .route("/ride/leave", post(leave))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_course_has_more_places_than_a_map_shows() {
+        let long: Vec<Place> = (0..100_000).map(|i| (10.0 + f64::from(i) * 0.000_2, 51.0)).collect();
+        let kept = thinned(&long);
+        assert!(kept.len() <= MOST_PLACES as usize + 1, "{}", kept.len());
+    }
+}
