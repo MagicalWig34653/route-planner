@@ -4,6 +4,8 @@ Neueste oben. Jede Zeile: was gilt, warum, wann.
 
 | Datum | Entscheidung | Grund |
 |---|---|---|
+| 29.12.2026 | Löschen und Abschalten ist nie der hervorgehobene Knopf und hat immer „Abbrechen“ daneben. Knöpfe sagen, was passiert, nicht „Weiter“ | Regeln von Apple und unsere Textregeln |
+| 29.12.2026 | Die Datenbank arbeitet mit „read committed“, geänderte Zeilen werden ausdrücklich gesperrt | Mit der Vorgabe von MariaDB brach Sichern ab, wenn ein Bild gerade nach S3 umzog |
 | 29.12.2026 | KI-Programme verbinden sich über OAuth mit PKCE und melden sich selbst an. Die Person wählt: nur ansehen, ansehen und ändern, oder als Admin auch den Server verwalten | So machen es Claude und ChatGPT. Niemand muss Schlüssel kopieren, und jede Verbindung lässt sich einzeln trennen |
 | 29.12.2026 | Eine KI kann nicht: Adminrechte vergeben, Konten sperren oder löschen, neue Zugänge ausstellen, die Registrierung öffnen, S3, Mailserver oder Adresse ändern | Eine fremde Anweisung in einem Text könnte sie dazu bringen. Was entscheidet, wer hereinkommt, macht ein Mensch in der App |
 | 29.12.2026 | Admins sehen keine Routen anderer, nur deren Anzahl | Routen zeigen, wo jemand wohnt |

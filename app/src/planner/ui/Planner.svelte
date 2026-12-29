@@ -137,7 +137,7 @@
 {#snippet downloadButton()}
   {#if planner.plan.points.length > 1}
     <div class="keep">
-      <Button look={session.me ? 'main' : 'quiet'} icon={saved ? 'check' : 'bookmark'} disabled={!planner.finished || saved || saving?.isBusy()} aria-busy={saving?.isBusy()} onclick={() => saving?.start()}>{saved ? 'Gesichert' : 'Sichern'}</Button>
+      <Button look={saved ? 'done' : session.me ? 'main' : 'quiet'} icon={saved ? 'check' : 'bookmark'} disabled={!planner.finished || saved || saving?.isBusy()} aria-busy={saving?.isBusy()} onclick={() => saving?.start()}>{saved ? 'Gesichert' : 'Sichern'}</Button>
       <Button look={session.me ? 'quiet' : 'main'} icon="download" disabled={!ready} onclick={() => (downloading = true)}>Herunterladen</Button>
     </div>
   {/if}

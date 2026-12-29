@@ -137,7 +137,7 @@
           </Form>
         {:else if sheet === 'removeFolder' && current}
           <p>Der Ordner „{current.name}“ verschwindet. Die Routen darin bleiben unter „Alle Routen“.</p>
-          <Form {task} action="Ordner löschen" submit={async () => { await api('DELETE', `/api/folders/${current.id}`); await finish(reload); folder = null; }} />
+          <Form {task} danger action="Ordner löschen" submit={async () => { await api('DELETE', `/api/folders/${current.id}`); await finish(reload); folder = null; }} />
         {:else if sheet === 'file'}
           {#if shelf.folders.length}
             <Form {task} action="Hineinlegen" submit={async () => { await api('PATCH', '/api/routes', { ids: selected, folder_id: target }); await finish(reload); }}>
@@ -157,7 +157,7 @@
           </Form>
         {:else if sheet === 'remove'}
           <p>{chosen.length === 1 ? `„${chosen[0].name}“ wird` : `${count(chosen.length, 'Route', 'Routen')} werden`} auf allen deinen Geräten gelöscht. Das lässt sich nicht rückgängig machen.</p>
-          <Form {task} action="Endgültig löschen" submit={async () => { await api('DELETE', '/api/routes', { ids: selected }); await finish(reload); }} />
+          <Form {task} danger action="Endgültig löschen" submit={async () => { await api('DELETE', '/api/routes', { ids: selected }); await finish(reload); }} />
         {/if}
       </Sheet>
     {/snippet}
@@ -174,7 +174,8 @@
   .search:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
   .search input { flex: 1; min-height: 3rem; border: 0; background: none; outline: none; }
   .search input::placeholder { color: var(--ink-soft); opacity: 1; }
-  .bar { display: flex; align-items: center; gap: 0.5rem; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+  .bar > :global(button) { flex: none; max-width: 100%; }
   .bar span { flex: 1; }
   .routes button { width: 100%; border: 0; padding: 0; background: none; text-align: left; cursor: pointer; border-radius: 0.8rem; }
   .picture { position: relative; display: block; }
@@ -185,7 +186,8 @@
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 100%), 1fr)); gap: 1rem 0.9rem; }
   .tiles .text { padding-top: 0.45rem; }
   .list li { padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
-  .list button { display: flex; align-items: center; gap: 0.9rem; }
+  .list button { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; }
+  .list .text { flex: 1 1 8rem; }
   .list .picture { flex: 0 0 6.5rem; }
   .chosen { position: sticky; bottom: calc(0.8rem + env(safe-area-inset-bottom)); justify-self: center; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.7rem 0.9rem; border-radius: var(--radius-pill); background: var(--selected); color: var(--on-selected); box-shadow: var(--shadow); }
   .chosen b { padding: 0 0.4rem; }

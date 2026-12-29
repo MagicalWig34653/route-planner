@@ -49,6 +49,24 @@ test('invites with a link, looks after accounts', async ({ mara, person, service
   await sheet.getByRole('button', { name: 'Konto löschen' }).click();
   await sheet.getByRole('button', { name: 'Endgültig löschen' }).click();
   await expect(people.getByRole('listitem')).toHaveCount(1);
+});
+
+test('the panel of an account closes when the list is up to date, and a late event does not close it', async ({ mara, person, service }) => {
+  const { page } = mara, tom = await person();
+  await invite(mara, tom, 'Tom', 'tom@example.org');
+  await page.goto(`${service.url}/server/accounts`);
+  const people = page.getByRole('region', { name: 'Alle Konten' }), sheet = page.getByRole('dialog', { name: 'Tom' });
+  await people.getByRole('button', { name: /Tom/ }).click();
+  // What the browser says about the last time it was closed can arrive after it was opened again.
+  await page.locator('dialog[open]').dispatchEvent('close');
+  await expect(sheet).toBeVisible();
+  await page.route('**/api/admin/users', async (route) => {
+    await new Promise((done) => setTimeout(done, 700));
+    await route.continue();
+  });
+  await sheet.getByRole('button', { name: 'Sperren' }).click();
+  await expect(sheet).toBeHidden();
+  expect(await people.getByRole('listitem').filter({ hasText: 'Tom' }).textContent()).toContain('Gesperrt');
   // The last admin stays.
   await people.getByRole('button', { name: /Mara/ }).click();
   await page.getByRole('dialog', { name: 'Mara' }).getByRole('button', { name: 'Adminrechte entziehen' }).click();
@@ -72,7 +90,7 @@ test('enters a mail server and tries it', async ({ mara, service, mailbox }) => 
   await expect(page.getByText('Testmail ist unterwegs an mara@example.org')).toBeVisible();
   await mailbox.wait('mara@example.org', 'Testmail');
   await page.getByRole('button', { name: 'Mailserver entfernen' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Entfernen' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Mailserver entfernen' }).click();
   await expect(page.getByRole('textbox', { name: 'Mailserver' })).toHaveValue('');
 });
 
@@ -146,7 +164,7 @@ test('moves to another address: everybody is led over, then the old one goes', a
   await page.goto(`${address}/server/address`);
   await expect(page.getByText('2 von 2 Konten')).toBeVisible();
   await page.getByRole('button', { name: 'Alte Adresse abschalten' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Abschalten' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Alte Adresse abschalten' }).click();
   await expect(page.getByLabel('Neue Adresse')).toBeVisible();
   expect((await fetch(`${service.url}/api/server`)).status).toBe(421);
   // The new passkey opens the account at the new address.

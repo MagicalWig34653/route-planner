@@ -85,7 +85,7 @@
   {#if step === 'form'}
     <Loaded load={check}>
       {#snippet children(link)}
-        <Form {task} submit={start} icon={how === 'passkey' ? 'key' : undefined} action={link.kind === 'first_admin' ? 'Passkey anlegen' : link.kind === 'setup' ? 'Weiter' : 'Konto anlegen'}>
+        <Form {task} submit={start} icon={how === 'passkey' ? 'key' : undefined} action={link.kind === 'first_admin' ? 'Passkey anlegen' : link.kind === 'setup' ? how === 'passkey' ? 'Passkey anlegen' : 'Passwort festlegen' : 'Konto anlegen'}>
           {#if link.kind !== 'setup'}
             <Field label="Name" autocomplete="name" hint="So sehen dich andere in Gruppen." bind:value={name} error={task.field('name')} />
             <Field label="E-Mail" type="email" autocomplete="email" bind:value={email} error={task.field('email')} readonly={link.kind === 'registration'} />
@@ -109,12 +109,12 @@
     </Loaded>
   {:else if step === 'mail'}
     <Note icon="mail" title={email}>Dorthin haben wir gerade einen Code geschickt.</Note>
-    <Form {task} action="Weiter" submit={async () => { await api('POST', '/api/register/mail-code', { flow, code }); await login(); }}>
+    <Form {task} action="Code bestätigen" submit={async () => { await api('POST', '/api/register/mail-code', { flow, code }); await login(); }}>
       <CodeField label="Code aus der Mail" bind:value={code} error={task.field('code')} />
     </Form>
     <Button look="plain" onclick={() => (step = 'form')}>Adresse ändern</Button>
   {:else if step === 'login'}
-    <Form {task} submit={login} action={how === 'passkey' ? 'Passkey anlegen' : 'Weiter'} icon={how === 'passkey' ? 'key' : undefined}>
+    <Form {task} submit={login} action={how === 'passkey' ? 'Passkey anlegen' : 'Passwort festlegen'} icon={how === 'passkey' ? 'key' : undefined}>
       {#if how === 'password'}
         <Field label="Passwort" type="password" autocomplete="new-password" bind:value={password} error={task.field('password')} />
       {:else}

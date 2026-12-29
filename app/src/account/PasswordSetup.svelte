@@ -26,7 +26,7 @@
 <form onsubmit={(event) => { event.preventDefault(); task.run(() => confirm(code)); }}>
   {#if task.message}<Note alert>{task.message}</Note>{/if}
   <CodeField label="Code, den die App jetzt zeigt" bind:value={code} error={task.field('code')} />
-  <Button look="main" type="submit" disabled={task.busy}>Weiter</Button>
+  <Button look="main" type="submit" disabled={task.busy}>Code bestätigen</Button>
 </form>
 
 <style>

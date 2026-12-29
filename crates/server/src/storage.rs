@@ -128,6 +128,12 @@ pub fn explain(e: &object_store::Error) -> &'static str {
         _ if text.contains("InvalidAccessKeyId") || text.contains("SignatureDoesNotMatch") => {
             "Der S3-Speicher lehnt den Schlüssel ab. Prüfe Zugangsschlüssel, geheimen Schlüssel und Region."
         }
+        _ if text.contains("507 Insufficient Storage") || text.contains("QuotaExceeded") => {
+            "Der S3-Speicher ist voll. Schaffe dort Platz und versuche es noch einmal."
+        }
+        _ if text.contains("non-2xx status code: 5") => {
+            "Der S3-Speicher meldet einen Fehler. Versuche es später noch einmal."
+        }
         _ => "Unter dieser Adresse antwortet kein S3-Speicher.",
     }
 }
@@ -261,5 +267,18 @@ mod tests {
         ] {
             assert!(c(endpoint, bucket).is_err(), "{endpoint} {bucket}");
         }
+    }
+
+    #[test]
+    fn a_full_store_is_not_an_absent_one() {
+        let error = |text: &str| object_store::Error::Generic {
+            store: "S3",
+            source: text.into(),
+        };
+        let full = "Server returned non-2xx status code: 507 Insufficient Storage: ";
+        assert!(explain(&error(full)).contains("voll"));
+        let broken = "Server returned non-2xx status code: 500 Internal Server Error: ";
+        assert!(explain(&error(broken)).contains("Fehler"));
+        assert!(explain(&error("error sending request")).contains("antwortet kein"));
     }
 }

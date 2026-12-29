@@ -56,10 +56,10 @@
 </Page>
 
 <style>
-  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  th, td { padding: 0.55rem 0; text-align: right; border-bottom: 1px solid var(--line); }
-  th:first-child { text-align: left; }
-  thead th { font-size: 0.85rem; color: var(--ink-soft); }
+  table { width: 100%; font-size: min(1rem, 5vw); border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 0.55rem 0 0.55rem 0.5rem; text-align: right; border-bottom: 1px solid var(--line); }
+  th:first-child { text-align: left; padding-left: 0; }
+  thead th { font-size: 0.85em; color: var(--ink-soft); }
   tbody th { font-weight: 400; }
   tbody tr:last-child > * { border: 0; }
 </style>
