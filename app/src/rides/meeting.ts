@@ -65,8 +65,15 @@ export function spotsAlong(course: LonLat[], places: Place[]): Spot[] {
 /** The ones worth asking the router about: nearest in a straight line. */
 export const shortlist = (spots: Spot[], start: LonLat, count = 4) => spots.toSorted((a, b) => distance(a.at, start) - distance(b.at, start)).slice(0, count);
 
+/** How coarse the nearest point is: the exact one would often be the door of whoever asks. */
+const COARSE_M = 500;
+
 /** The shortest way there of all. It may show roughly where somebody lives, so it is only ever an extra choice. */
 export function nearestOnCourse(course: LonLat[], start: LonLat): Spot {
-  const { at_m, at } = project(course, alongOf(course), start);
-  return spot(at_m, at, '', 'point');
+  const along = alongOf(course), exact = project(course, along, start).at_m;
+  const at_m = Math.min(Math.round(exact / COARSE_M) * COARSE_M, Math.floor(along.at(-1)!));
+  let i = 0;
+  while (i + 2 < course.length && along[i + 1] < at_m) i++;
+  const [x, y] = between([...course[i], null], [...course[i + 1], null], (at_m - along[i]) / (along[i + 1] - along[i] || 1));
+  return spot(at_m, [x, y], '', 'point');
 }

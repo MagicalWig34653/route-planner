@@ -3,7 +3,7 @@
 //! distance along the course. The place and the time at it follow from that here.
 
 use crate::brake;
-use crate::crypto::{digest, secret};
+use crate::crypto::{DataKey, digest, secret};
 use crate::drawing::{self, Bike, Drawing, distance};
 use crate::error::{Error, Result, invalid};
 use crate::routes;
@@ -25,8 +25,16 @@ const MAX_PEOPLE: i64 = 50;
 const MAX_NAME: usize = 40;
 const JOINS_PER_HOUR: i64 = 30;
 const CHANGES_PER_HOUR: i64 = 120;
-/// So far from the first and the last place of the route the course begins and ends, unless the organizer says no.
+const OPENS_PER_HOUR: i64 = 1200;
+/// Whoever hands the link around, one ride does not take more in a day, however many senders there are.
+const JOINS_PER_RIDE_AND_DAY: i64 = 100;
+/// So far from the first and the last place of the route the course begins and ends at least, unless the organizer
+/// says no. The circle that is cut out has its centre up to `SHIFT_M` beside that place and is `SHIFT_M` to twice that
+/// wider, so that nobody can work the place out from where the course begins.
 const HIDDEN_M: f64 = 500.0;
+const SHIFT_M: f64 = 250.0;
+/// No course is drawn with more places than this.
+const MOST_PLACES: f64 = 10_000.0;
 /// Two lengths end at one place.
 const SAME_END_M: f64 = 500.0;
 /// Points of a course closer than this add nothing to a map.
@@ -72,17 +80,35 @@ fn place_at(course: &[Place], mut at: f64) -> Place {
     course[course.len() - 1]
 }
 
-/// Cuts off the beginning until it is `HIDDEN_M` in a straight line from where the route starts.
-fn leave_out_start(course: &[Place]) -> Vec<Place> {
-    let home = course[0];
-    let Some(i) = course.iter().position(|p| distance(home, *p) >= HIDDEN_M) else {
+/// The circle that hides a place: the same for the same place every time, so that many rides tell no more than one,
+/// and not to be guessed without the data key.
+fn hiding(key: &DataKey, place: Place) -> (Place, f64) {
+    let made = key.digest("ride-hidden", &format!("{:.3},{:.3}", place.0, place.1));
+    // Three numbers from 0 to 1.
+    let part = |i: usize| {
+        let digits = made.get(i * 8..i * 8 + 8).unwrap_or_default();
+        f64::from(u32::from_str_radix(digits, 16).unwrap_or(0)) / f64::from(u32::MAX)
+    };
+    let (angle, shift) = (part(0) * std::f64::consts::TAU, part(1) * SHIFT_M);
+    let metres_per_degree = 111_320.0;
+    let centre = (
+        place.0 + shift * angle.cos() / (metres_per_degree * place.1.to_radians().cos()),
+        place.1 + shift * angle.sin() / metres_per_degree,
+    );
+    (centre, HIDDEN_M + SHIFT_M * (1.0 + part(2)))
+}
+
+/// Cuts off the beginning until it leaves the circle around where the route starts.
+fn leave_out_start(key: &DataKey, course: &[Place]) -> Vec<Place> {
+    let (centre, radius) = hiding(key, course[0]);
+    let Some(i) = course.iter().position(|p| distance(centre, *p) >= radius) else {
         return Vec::new();
     };
     // Where this piece crosses the circle.
     let (mut inside, mut outside) = (0.0, 1.0);
     for _ in 0..30 {
         let t = (inside + outside) / 2.0;
-        if distance(home, between(course[i - 1], course[i], t)) < HIDDEN_M {
+        if distance(centre, between(course[i - 1], course[i], t)) < radius {
             inside = t;
         } else {
             outside = t;
@@ -95,12 +121,13 @@ fn leave_out_start(course: &[Place]) -> Vec<Place> {
 
 /// Without points that add nothing, and with no more digits than a map shows.
 fn thinned(course: &[Place]) -> Vec<Place> {
+    let spacing = SPACING_M.max(metres(course) / MOST_PLACES);
     let round = |v: f64| (v * 1e6).round() / 1e6;
     let mut kept: Vec<Place> = Vec::new();
     for (i, p) in course.iter().enumerate() {
         let far = kept
             .last()
-            .is_none_or(|last| distance(*last, *p) >= SPACING_M);
+            .is_none_or(|last| distance(*last, *p) >= spacing);
         if far || i + 1 == course.len() {
             kept.push((round(p.0), round(p.1)));
         }
@@ -113,7 +140,7 @@ fn way(
     drawing: &Drawing,
     climb_m: Option<u32>,
     bike: Bike,
-    hide_ends: bool,
+    hide_from: Option<&DataKey>,
 ) -> Result<(Way, Place)> {
     let mut course: Vec<Place> = Vec::new();
     let shares = drawing.figures().shares;
@@ -131,11 +158,12 @@ fn way(
         return invalid("Diese Route hat keine Strecke.");
     }
     let (end, full) = (course[course.len() - 1], metres(&course));
-    if hide_ends {
-        let mut cut = leave_out_start(&course);
+    if let Some(key) = hide_from {
+        // Both ends as they are in the route, not as the other cut leaves them.
+        let mut cut = leave_out_start(key, &course);
         cut.reverse();
         if !cut.is_empty() {
-            cut = leave_out_start(&cut);
+            cut = leave_out_start(key, &cut);
         }
         cut.reverse();
         course = cut;
@@ -204,6 +232,13 @@ fn ride_of(row: sqlx::mysql::MySqlRow) -> Result<Ride> {
         generation: row.try_get("generation")?,
         ways: unpack(row.try_get("ways")?)?,
     })
+}
+
+/// Control and format characters: they are not seen, but turn text around or make two names look like one.
+fn is_unseen(c: char) -> bool {
+    c.is_control()
+        || matches!(c, '\u{ad}' | '\u{61c}' | '\u{180e}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}'
+            | '\u{2060}'..='\u{2064}' | '\u{2066}'..='\u{2069}' | '\u{feff}')
 }
 
 async fn by_token(app: &App, token: &str) -> Result<Ride> {
@@ -352,6 +387,9 @@ impl Ride {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Wish {
+    /// Assistants say here that the person agreed; the service of the tools has checked it.
+    #[serde(default, rename = "confirm")]
+    _confirm: bool,
     name: String,
     starts_at: String,
     route_id: u64,
@@ -394,13 +432,14 @@ fn ride_name(text: &str) -> Result<String> {
 
 pub async fn create(app: &App, user_id: u64, wish: Wish) -> Result<(u64, String)> {
     let (name, starts_at) = (ride_name(&wish.name)?, start_time(&wish.starts_at)?);
-    let (summary, drawing) = routes::read(&app.db, user_id, wish.route_id).await?;
-    let (long, long_end) = way(&drawing, summary.climb_m, summary.bike, wish.hide_ends)?;
+    let hide = wish.hide_ends.then_some(&app.config.key);
+    let (summary, drawing) = routes::read_own(&app.db, user_id, wish.route_id).await?;
+    let (long, long_end) = way(&drawing, summary.climb_m, summary.bike, hide)?;
     let short = match wish.short_route_id {
         None => None,
         Some(id) => {
-            let (summary, drawing) = routes::read(&app.db, user_id, id).await?;
-            let (short, end) = way(&drawing, summary.climb_m, summary.bike, wish.hide_ends)?;
+            let (summary, drawing) = routes::read_own(&app.db, user_id, id).await?;
+            let (short, end) = way(&drawing, summary.climb_m, summary.bike, hide)?;
             if distance(end, long_end) > SAME_END_M {
                 return Err(Error::Field(
                     "short_route_id",
@@ -607,7 +646,13 @@ async fn person_of(app: &App, ride: u64, secret: &str) -> Result<Option<u64>> {
     )
 }
 
-async fn open(State(app): State<App>, Input(visit): Input<Visit>) -> Result<Json<Value>> {
+async fn open(
+    State(app): State<App>,
+    caller: Caller,
+    Input(visit): Input<Visit>,
+) -> Result<Json<Value>> {
+    let key = format!("ride open {}", caller.network);
+    brake::count(&app.db, &key, OPENS_PER_HOUR, 60).await?;
     let ride = by_token(&app, &visit.token).await?;
     let you = match &visit.secret {
         Some(secret) => person_of(&app, ride.id, secret).await?,
@@ -621,19 +666,6 @@ async fn join(
     caller: Caller,
     Input(joining): Input<Joining>,
 ) -> Result<Json<Value>> {
-    let ride = by_token(&app, &joining.token).await?;
-    let name = joining
-        .name
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
-    if name.is_empty() || name.chars().count() > MAX_NAME || name.chars().any(char::is_control) {
-        return Err(Error::Field(
-            "name",
-            "Gib deinen Namen mit höchstens 40 Zeichen ein.".into(),
-        ));
-    }
-    let is_short = ride.check_place(joining.length, joining.at_m)?;
     brake::count(
         &app.db,
         &format!("ride join {}", caller.network),
@@ -641,6 +673,21 @@ async fn join(
         60,
     )
     .await?;
+    let ride = by_token(&app, &joining.token).await?;
+    let name = joining
+        .name
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    if name.is_empty() || name.chars().count() > MAX_NAME || name.chars().any(is_unseen) {
+        return Err(Error::Field(
+            "name",
+            "Gib deinen Namen mit höchstens 40 Zeichen ein.".into(),
+        ));
+    }
+    let is_short = ride.check_place(joining.length, joining.at_m)?;
+    let key = format!("ride joins {}", ride.id);
+    brake::count(&app.db, &key, JOINS_PER_RIDE_AND_DAY, 24 * 60).await?;
     let mine = secret();
     let mut tx = app.db.begin().await?;
     // One after the other, so that nobody gets past the limit.
@@ -676,11 +723,6 @@ async fn change(
     caller: Caller,
     Input(changing): Input<Changing>,
 ) -> Result<Json<Value>> {
-    let ride = by_token(&app, &changing.token).await?;
-    let id = person_of(&app, ride.id, &changing.secret)
-        .await?
-        .ok_or(Error::NotFound)?;
-    let is_short = ride.check_place(changing.length, changing.at_m)?;
     brake::count(
         &app.db,
         &format!("ride change {}", caller.network),
@@ -688,6 +730,11 @@ async fn change(
         60,
     )
     .await?;
+    let ride = by_token(&app, &changing.token).await?;
+    let id = person_of(&app, ride.id, &changing.secret)
+        .await?
+        .ok_or(Error::NotFound)?;
+    let is_short = ride.check_place(changing.length, changing.at_m)?;
     sqlx::query("UPDATE ride_participants SET is_short = ?, at_m = ? WHERE id = ?")
         .bind(is_short)
         .bind(changing.at_m)
@@ -697,7 +744,13 @@ async fn change(
     Ok(Json(json!({"done": true})))
 }
 
-async fn leave(State(app): State<App>, Input(leaving): Input<Leaving>) -> Result<Json<Value>> {
+async fn leave(
+    State(app): State<App>,
+    caller: Caller,
+    Input(leaving): Input<Leaving>,
+) -> Result<Json<Value>> {
+    let key = format!("ride leave {}", caller.network);
+    brake::count(&app.db, &key, CHANGES_PER_HOUR, 60).await?;
     let ride = by_token(&app, &leaving.token).await?;
     let gone = sqlx::query("DELETE FROM ride_participants WHERE ride_id = ? AND secret_hash = ?")
         .bind(ride.id)

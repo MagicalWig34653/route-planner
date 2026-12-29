@@ -1,7 +1,7 @@
 // Who is signed in. Without an account the app never asks the service, so planning stays private.
 import { navigate } from '../ui/views.svelte';
 import { api, ApiError } from './api';
-import { removeItems } from '../offline/store';
+import { forgetPersonal } from '../offline/store';
 
 interface User { name: string; email: string; is_admin: boolean }
 /** moved_to: the service has a new address and this is the old one. */
@@ -34,8 +34,15 @@ export function signedOut() {
   try {
     localStorage.removeItem(LAST);
   } catch { /* no storage, nothing to forget */ }
-  // Saved routes on this device belong to whoever was signed in.
-  void removeItems((key) => key.startsWith('route:')).catch(() => {});
+  forget();
+}
+
+/** Saved routes and rides on this device belong to whoever was signed in. */
+function forget() {
+  try {
+    localStorage.removeItem('saved-route');
+  } catch { /* no storage, nothing to forget */ }
+  void forgetPersonal().catch(() => {});
 }
 
 function last(): Me | null {
@@ -49,8 +56,11 @@ function last(): Me | null {
 /** Asks the service. Without a connection somebody who was signed in stays so. */
 export async function loadSession() {
   try {
+    const before = last();
     session.me = await api<Me>('GET', '/api/me');
     remember(true);
+    // Somebody else signed in without the one before signing out.
+    if (before && before.user.email !== session.me.user.email) forget();
     try {
       localStorage.setItem(LAST, JSON.stringify(session.me));
     } catch { /* no storage: without network the pages ask to try again */ }

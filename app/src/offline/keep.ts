@@ -4,7 +4,7 @@ import { dataUrl, loadManifest, type Manifest } from '../data/manifest';
 import { fileOf } from '../map/files';
 import type { LonLat } from '../planner/types';
 import { corridorTiles, type Tile } from './corridor';
-import { getItem, getTile, putItem, putTile } from './store';
+import { era, getItem, getTile, putItem, putTile } from './store';
 
 const AT_ONCE = 6;
 
@@ -34,11 +34,15 @@ let queue: Promise<unknown> = Promise.resolve();
 
 /** One after the other, so that two saves do not fetch the same map. `course` are the places of the way. */
 export function keep(key: string, data: unknown, course: LonLat[]): Promise<boolean> {
+  const asked = era();
   const work = queue.then(async () => {
+    if (era() !== asked) return false;
     const before = await getItem(key);
     // First the thing itself: its figures are worth having even if the map does not arrive.
     await putItem({ key, data, tiles: before?.tiles ?? [] });
     const tiles = await fetchTiles(corridorTiles(course), await loadManifest());
+    // Left or signed out while the map was on its way: then it stays gone.
+    if (era() !== asked || !(await getItem(key))) return false;
     await putItem({ key, data, tiles });
     void navigator.storage?.persist?.();
     return true;

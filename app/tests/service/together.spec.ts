@@ -153,7 +153,7 @@ test('two people plan one route at the same time and see each other', async ({ s
   await jonas.page.addInitScript(() => localStorage.getItem('map-view') ?? localStorage.setItem('map-view', '[10.79,51.835,11]'));
   await jonas.page.goto(link);
   // Nothing happens to the account before the person says so.
-  await expect(jonas.page.getByText('Was du änderst, sehen die anderen.')).toBeVisible();
+  await expect(jonas.page.getByText('Was du änderst, sehen die anderen')).toBeVisible();
   await jonas.page.getByRole('button', { name: 'Mitplanen' }).click();
   await finished(jonas.page);
   await expect(jonas.page.locator('.route-point')).toHaveCount(2);

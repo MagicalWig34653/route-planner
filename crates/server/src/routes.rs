@@ -231,6 +231,15 @@ pub async fn folders(db: &MySqlPool, user_id: u64) -> Result<Vec<Folder>> {
     )
 }
 
+/// A route that is this person's own: only its owner hands it to people outside.
+pub async fn read_own(db: &MySqlPool, user_id: u64, id: u64) -> Result<(Summary, Drawing)> {
+    let (summary, drawing) = read(db, user_id, id).await?;
+    if summary.shared_by.is_some() {
+        return Err(Error::Forbidden("Das geht nur, wenn die Route dir gehört."));
+    }
+    Ok((summary, drawing))
+}
+
 pub async fn read(db: &MySqlPool, user_id: u64, id: u64) -> Result<(Summary, Drawing)> {
     let row = sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {SUMMARY}, drawing FROM routes WHERE id = ? AND {MINE}"
@@ -244,9 +253,14 @@ pub async fn read(db: &MySqlPool, user_id: u64, id: u64) -> Result<(Summary, Dra
     .await?
     .ok_or(Error::NotFound)?;
     let mut drawing = Drawing::unpack(row.try_get("drawing")?)?;
+    let is_guest = row.try_get::<Option<String>, _>("shared_by")?.is_some();
     let summary = Summary::try_from(row)?;
     // The name is kept once, in its column.
     drawing.plan.name.clone_from(&summary.name);
+    // The opened file holds more than the map shows; it stays with whoever brought it.
+    if is_guest {
+        drawing.plan.original = None;
+    }
     Ok((summary, drawing))
 }
 
@@ -370,8 +384,17 @@ pub async fn version_of(db: &MySqlPool, user_id: u64, id: u64) -> Result<u32> {
 }
 
 /// Replaces a route by a newer state; returns the new version.
-pub async fn change(app: &App, user_id: u64, id: u64, save: Save) -> Result<u32> {
+pub async fn change(app: &App, user_id: u64, id: u64, mut save: Save) -> Result<u32> {
     let (folder, base) = (save.folder_id, save.version);
+    let (summary, _) = read(&app.db, user_id, id).await?;
+    if summary.shared_by.is_some() {
+        // What was brought along stays as the owner has it. A change in between is caught by the version below.
+        let stored: Vec<u8> = sqlx::query_scalar("SELECT drawing FROM routes WHERE id = ?")
+            .bind(id)
+            .fetch_one(&app.db)
+            .await?;
+        save.plan.original = Drawing::unpack(&stored)?.plan.original;
+    }
     let c = check(save)?;
     let mut tx = app.db.begin().await?;
     // The room is the owner's, also when somebody else changes the route. Account before route, as everywhere.

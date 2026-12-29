@@ -31,6 +31,15 @@ export const getItem = <Data>(key: string) => run<Item<Data> | undefined>('items
 export const putItem = (item: Item) => run('items', 'readwrite', (items) => { items.put(item); });
 export const allItems = () => run<Item[]>('items', 'readonly', (items) => items.getAll()).catch((): Item[] => []);
 
+let forgotten = 0;
+/** Changes when everything personal was forgotten; what was under way before must not be written any more. */
+export const era = () => forgotten;
+/** Signing out: nothing of this person stays. */
+export function forgetPersonal() {
+  forgotten++;
+  return removeItems((key) => key.startsWith('route:') || key.startsWith('ride:'));
+}
+
 /** Forgets these, and every tile nothing else needs. */
 export async function removeItems(wanted: (key: string) => boolean) {
   const items = await allItems(), gone = items.filter(({ key }) => wanted(key));

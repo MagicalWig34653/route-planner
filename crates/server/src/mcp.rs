@@ -227,7 +227,7 @@ const TOOLS: &[Tool] = &[
         name: "ride_create",
         needs: Access::Write,
         does: Does::Ask(Method::POST, "/rides"),
-        is_grave: false,
+        is_grave: true,
         description: "Arrange a ride along a saved route and get the link for the others; they need no account. starts_at \
             like 2027-01-03T09:00, local time. short_route_id: a shorter route with the same end, both arrive together. \
             hide_ends (default true) leaves out the first and last 500 m.",
@@ -499,6 +499,12 @@ async fn call(
         Does::ReadRide => {
             let mut ride =
                 rides::read(app, &caller.site.origin, user_id, route_id(arguments)?).await?;
+            // Whoever has the link can join: that is more than looking.
+            if visitor.access < Access::Write
+                && let Some(ride) = ride.as_object_mut()
+            {
+                ride.remove("link");
+            }
             // No flood of coordinates.
             for length in ["long", "short"] {
                 if let Some(way) = ride["ride"][length].as_object_mut() {
@@ -518,7 +524,7 @@ async fn call(
             ))
         }
         Does::ShareLink => {
-            let (_, drawing) = routes::read(&app.db, user_id, route_id(arguments)?).await?;
+            let (_, drawing) = routes::read_own(&app.db, user_id, route_id(arguments)?).await?;
             let shared = links::create(&app.db, Sender::Account(user_id), &drawing.gpx()?).await?;
             Ok(json!({
                 "url": format!("{}/l/{}.gpx", caller.site.origin, shared.token),

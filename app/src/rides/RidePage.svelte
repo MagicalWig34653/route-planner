@@ -1,6 +1,6 @@
 <script lang="ts">
   // One address for rides: behind a link (#secret), for its organizer (#id=5), or the ones kept on this device.
-  import { allItems } from '../offline/store';
+  import { allItems, removeItems } from '../offline/store';
   import Note from '../ui/Note.svelte';
   import Row from '../ui/Row.svelte';
   import { location } from '../ui/views.svelte';
@@ -12,7 +12,14 @@
 
   const secret = $derived(location.hash.slice(1));
   const own = $derived(/^id=(\d+)$/.exec(secret)?.[1]);
-  const kept = async () => (await allItems()).filter(({ key }) => key.startsWith('ride:')).map(({ key, data }) => ({ token: key.slice(5), ...(data as { view: RideView }).view.ride }));
+  /** As long as the service keeps a ride, so long does the device, with the own start in it. */
+  const KEPT_MS = 14 * 24 * 3600_000;
+  async function kept() {
+    const rides = (await allItems()).filter(({ key }) => key.startsWith('ride:')).map(({ key, data }) => ({ token: key.slice(5), ...(data as { view: RideView }).view.ride }));
+    const over = new Set(rides.filter((ride) => Date.parse(ride.starts_at) + KEPT_MS < Date.now()).map((ride) => `ride:${ride.token}`));
+    await removeItems((key) => over.has(key));
+    return rides.filter((ride) => !over.has(`ride:${ride.token}`));
+  }
 </script>
 
 {#key secret}

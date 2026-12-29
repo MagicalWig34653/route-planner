@@ -180,7 +180,7 @@ async fn the_ends_of_the_route_stay_with_the_organizer_unless_they_say_otherwise
         assert!((lon - END).abs() * metres_per_degree > 495.0, "{lon}");
     }
     let length = seen["ride"]["long"]["length_m"].as_u64().unwrap();
-    assert!((27_900..28_100).contains(&length), "{length}");
+    assert!((26_500..28_100).contains(&length), "{length}");
 }
 
 #[tokio::test]
