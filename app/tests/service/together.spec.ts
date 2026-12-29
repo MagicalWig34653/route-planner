@@ -233,6 +233,7 @@ test('a saved route and a joined ride open without network, with line, figures a
   await expect(mara.page.getByRole('group', { name: 'Deine Strecke' })).toContainText('bergauf');
   await expect(mara.page.locator('.route-point')).toHaveCount(2);
   await mapDrawn(mara.page);
+  await lineDrawn(mara.page);
   await mara.page.screenshot({ path: info.outputPath('saved-route-offline.png') });
 
   // A fresh start of the app, as after closing it on the way.
@@ -241,6 +242,7 @@ test('a saved route and a joined ride open without network, with line, figures a
   await expect(jonas.page.getByText('Ohne Netz: Das ist der Stand')).toBeVisible();
   await expect(jonas.page.getByRole('region', { name: 'Dein Treffpunkt' })).toContainText('Losfahren um');
   await mapDrawn(jonas.page);
+  await lineDrawn(jonas.page);
   await jonas.page.screenshot({ path: info.outputPath('ride-offline.png') });
 });
 
@@ -286,4 +288,30 @@ async function mapDrawn(page: Page) {
   const map = page.locator('[data-map=ready]').first();
   await expect(map).toBeAttached({ timeout: 30_000 });
   await expect.poll(async () => (await map.screenshot({ type: 'jpeg', quality: 60 })).length / ((await map.boundingBox())!.width * (await map.boundingBox())!.height), { timeout: 30_000 }).toBeGreaterThan(0.04);
+}
+
+/**
+ * The route itself is on the map, not only its points: the canvas alone (points and panels hidden) holds a long run of
+ * the line's red. Nothing else on the map comes near it.
+ */
+async function lineDrawn(page: Page) {
+  const map = page.locator('[data-map=ready]').first();
+  await expect.poll(async () => {
+    const picture = await page.screenshot({ clip: (await map.boundingBox())!, style: 'body * { visibility: hidden !important; } .maplibregl-canvas { visibility: visible !important; }' });
+    return page.evaluate(async (data) => {
+      // An image element, not fetch: the policy of the app allows data: for pictures only.
+      const image = new Image();
+      image.src = data;
+      await image.decode();
+      const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      const { data: pixels } = context.getImageData(0, 0, image.width, image.height);
+      let red = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (Math.abs(pixels[i] - 0xc9) < 16 && Math.abs(pixels[i + 1] - 0x38) < 16 && Math.abs(pixels[i + 2] - 0x1c) < 16) red++;
+      }
+      // Line pixels for each pixel of the longer side: a line across the view has at least one.
+      return red / Math.max(image.width, image.height);
+    }, `data:image/png;base64,${picture.toString('base64')}`);
+  }, { timeout: 30_000 }).toBeGreaterThan(1);
 }
