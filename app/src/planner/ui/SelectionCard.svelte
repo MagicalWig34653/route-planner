@@ -2,7 +2,7 @@
   // What can be done with the point, leg or search result somebody chose.
   import Button from '../../ui/Button.svelte';
   import type { Planner } from '../planner.svelte';
-  import { length } from '../words';
+  import { HERE, length } from '../words';
 
   let { planner }: { planner: Planner } = $props();
   const { plan, selection, route } = $derived(planner);
@@ -30,7 +30,7 @@
       <Button icon="close" label="Schließen" onclick={close} />
     </header>
     {#if selection.what === 'place'}
-      <Button look="main" icon="plus" onclick={() => { planner.add(selection.at, selection.name); close(); }}>{plan.points.length ? 'Als Punkt setzen' : 'Hier starten'}</Button>
+      <Button look="main" icon="plus" onclick={() => { planner.add(selection.at, selection.name === HERE ? undefined : selection.name); close(); }}>{plan.points.length ? 'Als Punkt setzen' : 'Hier starten'}</Button>
     {:else if point >= 0}
       <p>Ziehe den Punkt auf der Karte, um ihn zu verschieben.</p>
       <Button icon="trash" onclick={() => planner.remove(selection.id)}>Punkt löschen</Button>

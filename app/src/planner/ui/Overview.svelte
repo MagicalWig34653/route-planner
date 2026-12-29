@@ -14,7 +14,7 @@
 {#if count < 2}
   <p class="hint">{count ? 'Tippe auf die Karte, wo es hingehen soll.' : 'Tippe auf die Karte, um deinen Start zu setzen.'}</p>
 {:else}
-  <div class="figures" role="group" aria-label="Deine Strecke">
+  <div class="figures" role="group" aria-label="Deine Strecke" aria-live="polite" aria-atomic="true">
     <strong>{length(planner.length)}</strong>
     <p>
       {#if !planner.finished}{planner.troubles.size ? 'noch nicht vollständig' : 'wird berechnet …'}

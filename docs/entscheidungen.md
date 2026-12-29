@@ -4,6 +4,10 @@ Neueste oben. Jede Zeile: was gilt, warum, wann.
 
 | Datum | Entscheidung | Grund |
 |---|---|---|
+| 29.12.2026 | „GPX öffnen“, „Zurück zum Start“ und „Zeichnen“ stehen am Handy immer sichtbar und mit Worten unter der Strecke, nicht mehr hinter dem Griff oder als Stift auf der Karte. Der Griff heißt „Mehr anzeigen“ | Die Abnahme fand am Handy ohne Erklärung weder, wie man die Runde schließt, noch, dass man eine Datei öffnen kann, noch, was der Stift tut |
+| 29.12.2026 | Die Quellenangabe der Karte klappt beim ersten Tippen ein, wie sonst beim Verschieben | Am Handy lag sie über einem gesetzten Punkt, der sich dann nicht antippen ließ |
+| 29.12.2026 | „Dein Standort“ wird nie Teil des Streckennamens | Der Name steht in der Datei und beim Teilen, dort verrät er sonst, wo jemand losgefahren ist |
+| 29.12.2026 | Der Belag heißt „Rau, Pflaster“ statt „Pflaster, rau“ | Dazu zählt auch schlechter Asphalt, Pflaster ist nur ein Teil davon |
 | 29.12.2026 | Die Verbindung zur externen MariaDB (Dienst, Sicherung, Rückspielen) ist verschlüsselt, wenn der Server das anbietet; sein Zertifikat wird nicht geprüft. README sagt: Datenbank in ein privates Netz | Sicherung und Dienst verhalten sich gleich; eine Prüfpflicht ließe Datenbanken ohne Zertifikat nicht mehr zu. Ein Schalter dafür fehlt noch |
 | 29.12.2026 | Das Image erscheint öffentlich als `ghcr.io/magicalwig34653/route-planner` (amd64 und arm64, Kurz-Commit und `latest`), auch wenn der Name noch vorläufig ist. Erst nach grünen Tests und Deploy-Tests beider Architekturen | Lino hat es am 29.12. freigegeben, damit Server nichts mehr selbst bauen und der Swarm-Weg geht. Ersetzt „vorher erscheint kein Image“ vom 28.12. |
 | 29.12.2026 | Server holen den Branch `deploy` (nur Betriebsdateien, aus `main` gespiegelt). Pfade und Optionen wie beim Newsletter, gemeinsamer Teil `deploy/common` unverändert übernommen | Ein Aufbau für alle Projekte |
