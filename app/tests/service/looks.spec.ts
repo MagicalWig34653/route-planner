@@ -185,9 +185,11 @@ test('maps and pictures on their way to S3 and there', async ({ service, mara, b
     await copying.query("INSERT INTO pictures (user_id, content_type, size, sha256, store, content, created_at) SELECT id, 'image/jpeg', ?, ?, 'database', ?, UTC_TIMESTAMP() FROM users LIMIT 1", [content.length, createHash('sha256').update(content).digest('hex'), content]);
   }
   // The thirteenth is held, so the move stays there for a moment.
+  await call(page, 'POST', '/api/admin/storage/pictures/pause', { paused: true });
+  await call(page, 'POST', '/api/admin/storage/pictures', { store: 's3' });
   await copying.query('START TRANSACTION');
   await copying.query('SELECT id FROM pictures WHERE id = 13 FOR UPDATE');
-  await call(page, 'POST', '/api/admin/storage/pictures', { store: 's3' });
+  await call(page, 'POST', '/api/admin/storage/pictures/pause', { paused: false });
   await page.reload();
   await expect(page.getByText('12 von 30')).toBeVisible();
   await look(mara, '46-pictures-moving');
