@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { validateXML } from 'xmllint-wasm';
 import { expect, mapReady, test } from './app';
 
@@ -430,6 +430,22 @@ test('the handle of the panel says what it does', async ({ page, open, isMobile 
   await expect(page.getByRole('button', { name: 'Weniger anzeigen' })).toHaveText('Weniger anzeigen');
 });
 
+/** How much a control stands out from the panel, or its words from the control. Waits for colours that still change. */
+const contrast = (control: Locator, what: 'panel' | 'words') => control.evaluate(async (e, what) => {
+  for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+  await Promise.all(e.getAnimations().map(({ finished }) => finished));
+  const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+  const brightness = (colour: string) => {
+    context.fillStyle = colour;
+    context.fillRect(0, 0, 1, 1);
+    const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map((part) => (part / 255 <= 0.04045 ? part / 255 / 12.92 : ((part / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const own = getComputedStyle(e), other = what === 'words' ? own.color : getComputedStyle(e.closest('.sheet, aside')!).backgroundColor;
+  const [dark, light] = [own.backgroundColor, other].map(brightness).sort((a, b) => a - b);
+  return (light + 0.05) / (dark + 0.05);
+}, what);
+
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`a switch that is off stands out from the panel, ${colorScheme}`, async ({ page, open }) => {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
@@ -437,19 +453,17 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await openDetails(page);
     const control = page.getByRole('switch', { name: /^Große Straßen meiden/ });
     await control.uncheck();
-    expect(await control.evaluate(async (e) => {
-      for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
-      await Promise.all(e.getAnimations().map(({ finished }) => finished));
-      const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
-      const brightness = (colour: string) => {
-        context.fillStyle = colour;
-        context.fillRect(0, 0, 1, 1);
-        const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map((part) => (part / 255 <= 0.04045 ? part / 255 / 12.92 : ((part / 255 + 0.055) / 1.055) ** 2.4));
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-      };
-      const [dark, light] = [getComputedStyle(e).backgroundColor, getComputedStyle(e.closest('.sheet, aside')!).backgroundColor].map(brightness).sort((a, b) => a - b);
-      return (light + 0.05) / (dark + 0.05);
-    })).toBeGreaterThanOrEqual(3);
+    expect(await contrast(control, 'panel')).toBeGreaterThanOrEqual(3);
+  });
+
+  test(`a button that is on stays readable under the pointer, ${colorScheme}`, async ({ page, open }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await open({ view: VIEW });
+    const draw = page.getByRole('switch', { name: 'Von Hand zeichnen' });
+    await draw.click();
+    await expect(draw).toBeChecked();
+    await draw.hover();
+    expect(await contrast(draw, 'words')).toBeGreaterThanOrEqual(4.5);
   });
 }
 
