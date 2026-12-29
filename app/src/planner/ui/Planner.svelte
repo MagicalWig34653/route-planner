@@ -40,7 +40,7 @@
 
   /** px around the part of the map that nothing covers. */
   const edges = () => wide.current
-    ? { left: (aside?.getBoundingClientRect().right ?? 0) + 8, top: 16, right: 80, bottom: strip?.offsetHeight ? strip.offsetHeight + 24 : 40 }
+    ? { left: (aside?.getBoundingClientRect().right ?? 0) + 8, top: noticeHeight + 16, right: 80, bottom: strip?.offsetHeight ? innerHeight - strip.getBoundingClientRect().top + 8 : 40 }
     : { left: 12, top: 76, right: innerWidth - (column?.getBoundingClientRect().left ?? innerWidth) + 8, bottom: covered + noticeHeight + 12 };
 
   function visibleBounds(): Bounds {
@@ -55,25 +55,26 @@
     const least = (values: number[]) => values.reduce((a, b) => Math.min(a, b)), most = (values: number[]) => values.reduce((a, b) => Math.max(a, b));
     map.fitBounds([[least(lons), least(lats)], [most(lons), most(lats)]], { padding: { left: room.left + 24, top: room.top + 24, right: room.right + 24, bottom: room.bottom + 24 }, maxZoom: 15.5, duration: 600 });
   }
-  /** Moves the map if a part of the lines is under the panels. They are measured while the next frame is drawn, so their new height is known in the one after. */
-  function bringIntoView(lines: Coordinate[]) {
-    let frame = requestAnimationFrame(() => (frame = requestAnimationFrame(() => {
-      const [west, south, east, north] = visibleBounds();
-      if (!lines.every(([lon, lat]) => lon > west && lon < east && lat > south && lat < north)) show(lines);
-    })));
+  /** The panels are measured while the next frame is drawn, so their new height is known in the one after. */
+  function onceMeasured(then: () => void) {
+    let frame = requestAnimationFrame(() => (frame = requestAnimationFrame(then)));
     return () => cancelAnimationFrame(frame);
   }
+  // Ways out that are found somewhere under the panels come into view.
   $effect(() => {
     const { exits } = planner;
-    if (Array.isArray(exits) && exits.length) return bringIntoView(exits.flatMap(({ line }) => line.coordinates));
+    if (!Array.isArray(exits) || !exits.length) return;
+    return onceMeasured(() => {
+      const [west, south, east, north] = visibleBounds(), lines = exits.flatMap(({ line }) => line.coordinates);
+      if (!lines.every(([lon, lat]) => lon > west && lon < east && lat > south && lat < north)) show(lines);
+    });
   });
-  // The panel rises for the figures and the profile of an opened route, which are there a moment later.
+  // The panels grow for the figures and the profile of an opened route, which are there a moment later.
   let justOpened = $state(false);
   $effect(() => {
     if (!justOpened || !planner.finished) return;
-    const { coordinates } = untrack(() => planner.route);
     justOpened = false;
-    bringIntoView(coordinates);
+    onceMeasured(() => show(planner.route.coordinates));
   });
   function showStretch(from: number, to: number) {
     high = false;
@@ -178,7 +179,7 @@
   </aside>
   <div class="tools">{@render tools()}</div>
   <div class="over wide">
-    <Notice {planner} bind:message />
+    <div bind:offsetHeight={noticeHeight}><Notice {planner} bind:message /></div>
     <SelectionCard {planner} />
   </div>
   {#if planner.profile && !planner.troubles.size}

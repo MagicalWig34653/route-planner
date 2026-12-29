@@ -139,7 +139,7 @@ test('moving or deleting a point leaves the other legs alone', async ({ page, op
 });
 
 test('a leg can be held, turned, drawn straight and split', async ({ page, open }) => {
-  await open({ view: VIEW });
+  await open({ view: [10.8, 51.815, 11] }); // point 1 is tapped after the panel has risen, which goes higher with wide fonts
   await plan(page, RAILWAY, REDDEBER, SILSTEDT);
   const lengths = await legs(page);
   const chooseLeg = async (number: number) => { await openDetails(page); await page.getByRole('button', { name: new RegExp(`^Abschnitt ${number},`) }).click(); };
