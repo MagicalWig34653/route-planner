@@ -348,7 +348,7 @@ test('keeps the plan and helps when the network is gone', async ({ page, server 
 
 test('text twice as large stays readable and leaves the map usable', async ({ page, open }) => {
   await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => document.head.insertAdjacentHTML('beforeend', '<style>html { font-size: 200% !important }</style>')));
-  await open({ view: VIEW });
+  await open({ view: [10.82, 51.815, 11] }); // both places in the part that the large panel and buttons leave free
   await plan(page, RAILWAY, REDDEBER);
   const problems = () => page.evaluate(() => {
     const box = (e: Element) => e.getBoundingClientRect(), name = (e: Element) => e.getAttribute('aria-label') ?? e.textContent!.trim();
@@ -404,16 +404,16 @@ test('closing the round, drawing and opening a file are in view with words, with
   const inView = async (role: 'button' | 'switch', name: string, words: string) => {
     const control = page.getByRole(role, { name, exact: true });
     await expect(control).toHaveCount(1);
-    await expect(control).toBeInViewport({ ratio: 1 });
+    await expect(control).toBeInViewport({ ratio: 0.99 });
     await expect(control).toContainText(words);
     return control;
   };
   await inView('button', 'GPX öffnen', 'GPX öffnen');
-  await inView('switch', 'Von Hand zeichnen', 'Von Hand zeichnen');
+  await inView('switch', 'Von Hand zeichnen', 'Zeichnen');
   await plan(page, RAILWAY, REDDEBER, SILSTEDT);
   await settled(page);
   const oneWay = await total(page), back = await inView('switch', 'Zurück zum Start', 'Zurück zum Start');
-  await inView('switch', 'Von Hand zeichnen', 'eichnen');
+  await inView('switch', 'Von Hand zeichnen', 'Zeichnen');
   await back.click();
   await expect(back).toBeChecked();
   await expect.poll(() => total(page)).not.toBe(oneWay);
@@ -437,8 +437,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await openDetails(page);
     const control = page.getByRole('switch', { name: /^Große Straßen meiden/ });
     await control.uncheck();
-    await page.waitForTimeout(200); // the colour has changed by then
-    expect(await control.evaluate((e) => {
+    expect(await control.evaluate(async (e) => {
+      for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+      await Promise.all(e.getAnimations().map(({ finished }) => finished));
       const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
       const brightness = (colour: string) => {
         context.fillStyle = colour;

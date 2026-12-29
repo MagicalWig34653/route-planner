@@ -15,16 +15,19 @@
   import { emptyPlan } from '../plan';
   import { indexAt } from '../route';
   import type { Coordinate } from '../types';
+  import { HERE } from '../words';
   import BottomSheet from './BottomSheet.svelte';
   import Details from './Details.svelte';
   import DownloadSheet from './DownloadSheet.svelte';
   import Exits from './Exits.svelte';
   import Notice from './Notice.svelte';
+  import OpenFile from './OpenFile.svelte';
   import Overview from './Overview.svelte';
   import Profile from './Profile.svelte';
   import RouteOnMap from './RouteOnMap.svelte';
   import SearchBox from './SearchBox.svelte';
   import SelectionCard from './SelectionCard.svelte';
+  import Shape from './Shape.svelte';
 
   let { map, manifest, onmaps, children }: { map: MapLibre; manifest: Manifest; onmaps: () => void; /** more buttons on the map */ children: Snippet } = $props();
   const planner = untrack(() => new Planner(manifest, askService));
@@ -101,7 +104,7 @@
   function locate() {
     locating = true;
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => { locating = false; pick({ name: 'Dein Standort', lon: coords.longitude, lat: coords.latitude, kind: 15, near: null, town: null }); },
+      ({ coords }) => { locating = false; pick({ name: HERE, lon: coords.longitude, lat: coords.latitude, kind: 15, near: null, town: null }); },
       ({ code }) => { locating = false; message = code === 1 ? 'Dein Standort ist gesperrt. Erlaube ihn in den Einstellungen des Browsers.' : 'Dein Standort ist gerade nicht zu finden.'; },
       { timeout: 15_000, maximumAge: 60_000 },
     );
@@ -142,12 +145,12 @@
     </div>
   {/if}
 {/snippet}
+{#snippet shape()}<Shape {planner}>{#snippet file()}<OpenFile {planner} onopened={opened} onproblem={(text) => (message = text)} />{/snippet}</Shape>{/snippet}
 {#snippet details()}<Details {planner} onclose={() => (high = false)} onshow={showStretch} onopened={opened} onproblem={(text) => (message = text)} />{/snippet}
 {#snippet tools()}
   <Button look="floating" icon="layers" label="Karte wählen" onclick={onmaps} />
   <Button look="floating" icon="undo" label="Rückgängig" disabled={!planner.canUndo} onclick={() => planner.undo()} />
   <Button look="floating" icon="redo" label="Wiederholen" disabled={!planner.canRedo} onclick={() => planner.redo()} />
-  <Button look="floating" icon="pencil" label="Von Hand zeichnen" aria-pressed={planner.drawing} onclick={() => (planner.drawing = !planner.drawing)} />
   <Button look="floating" icon="locate" label="Mein Standort" disabled={locating} onclick={locate} />
   {@render children()}
 {/snippet}
@@ -157,6 +160,7 @@
     {@render search()}
     <div class="scroll">
       <Overview {planner} />
+      {@render shape()}
       {@render downloadButton()}
       {@render details()}
     </div>
@@ -176,6 +180,8 @@
       <Overview {planner}>
         {#if planner.profile && !planner.troubles.size}<Profile {planner} /><Exits {planner} />{/if}
       </Overview>
+      <!-- like the legend, this makes room for the ways out -->
+      {#if planner.exits === null}{@render shape()}{/if}
       {@render downloadButton()}
     {/snippet}
     {#snippet more()}{@render details()}{/snippet}

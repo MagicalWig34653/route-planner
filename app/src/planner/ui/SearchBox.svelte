@@ -10,6 +10,8 @@
   const groups = $derived(found ? [{ title: 'Im Kartenausschnitt', hits: found.here }, { title: 'Weiter weg', hits: found.elsewhere }].filter(({ hits }) => hits.length) : []);
   let question = 0;
   const id = $props.id();
+  /** Very large text leaves room for one short word. */
+  const placeholder = parseFloat(getComputedStyle(document.documentElement).fontSize) > 24 ? 'Suche' : 'Ort oder Straße';
 
   async function ask() {
     const ticket = ++question, wanted = text.trim();
@@ -49,7 +51,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions: arrow keys are an extra, every hit is a button -->
 <div class="search" bind:this={box} onkeydown={keys} onfocusout={(event) => { if (event.relatedTarget && !box.contains(event.relatedTarget as Node)) open = false; }}>
   <label for={id}><Icon name="search" /><span class="visually-hidden">Ort oder Straße suchen</span></label>
-  <input {id} type="search" placeholder="Ort oder Straße" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" bind:value={text} oninput={ask} onfocus={() => (open = true)} />
+  <input {id} type="search" {placeholder} autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" bind:value={text} oninput={ask} onfocus={() => (open = true)} />
   {#if open && text.trim().length > 1}
     <div class="hits" role="region" aria-label="Suchergebnisse" aria-live="polite">
       {#if failed}<p>Die Suche lädt nicht. Prüfe deine Internetverbindung.</p>

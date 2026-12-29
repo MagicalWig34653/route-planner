@@ -4,6 +4,10 @@ Neueste oben. Jede Zeile: was gilt, warum, wann.
 
 | Datum | Entscheidung | Grund |
 |---|---|---|
+| 29.12.2026 | „GPX öffnen“, „Zurück zum Start“ und „Zeichnen“ stehen am Handy immer sichtbar und mit Worten unter der Strecke, nicht mehr hinter dem Griff oder als Stift auf der Karte. Der Griff heißt „Mehr anzeigen“ | Die Abnahme fand am Handy ohne Erklärung weder, wie man die Runde schließt, noch, dass man eine Datei öffnen kann, noch, was der Stift tut |
+| 29.12.2026 | Die Quellenangabe der Karte klappt beim ersten Tippen ein, wie sonst beim Verschieben | Am Handy lag sie über einem gesetzten Punkt, der sich dann nicht antippen ließ |
+| 29.12.2026 | „Dein Standort“ wird nie Teil des Streckennamens | Der Name steht in der Datei und beim Teilen, dort verrät er sonst, wo jemand losgefahren ist |
+| 29.12.2026 | Der Belag heißt „Rau, Pflaster“ statt „Pflaster, rau“ | Dazu zählt auch schlechter Asphalt, Pflaster ist nur ein Teil davon |
 | 29.12.2026 | Löschen und Abschalten ist nie der hervorgehobene Knopf und hat immer „Abbrechen“ daneben. Knöpfe sagen, was passiert, nicht „Weiter“ | Regeln von Apple und unsere Textregeln |
 | 29.12.2026 | Die Datenbank arbeitet mit „read committed“, geänderte Zeilen werden ausdrücklich gesperrt | Mit der Vorgabe von MariaDB brach Sichern ab, wenn ein Bild gerade nach S3 umzog |
 | 29.12.2026 | KI-Programme verbinden sich über OAuth mit PKCE und melden sich selbst an. Die Person wählt: nur ansehen, ansehen und ändern, oder als Admin auch den Server verwalten | So machen es Claude und ChatGPT. Niemand muss Schlüssel kopieren, und jede Verbindung lässt sich einzeln trennen |

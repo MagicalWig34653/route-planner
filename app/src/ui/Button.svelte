@@ -32,6 +32,8 @@
   .main:active { background: var(--action-pressed); }
   .danger { color: var(--accent-text); }
   .plain { background: none; }
+  /* a button that stays on or off */
+  button[aria-checked='true'] { background: var(--selected); color: var(--on-selected); }
   /* On the map, more room for the map counts more than ever larger symbols. */
   .floating.round { --size: min(var(--tap), 60px); width: var(--size); min-height: var(--size); height: var(--size); }
   .floating { background: var(--surface); box-shadow: var(--shadow), inset 0 0 0 1px var(--floating-edge); }
