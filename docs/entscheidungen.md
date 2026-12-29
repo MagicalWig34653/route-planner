@@ -69,3 +69,4 @@ Neueste oben. Jede Zeile: was gilt, warum, wann.
 | 28.12.2026 | Streckenrechner ist brouter-rust als WebAssembly, auf einen Commit festgelegt | Gleiche Ergebnisse wie BRouter, läuft im Browser und auf dem Server |
 | 28.12.2026 | Ohne Konto rechnet und sucht der Server nie | Er liefert nur Dateien aus und bleibt damit klein und kostenlos zu betreiben |
 | 28.12.2026 | Lizenz AGPL-3.0, neutraler Arbeitsname `route-planner` | Der endgültige Name ist offen |
+| 29.12.2026 | Namen, die andere lesen (Konto, Ausfahrt, Mitfahrende), dürfen keine unsichtbaren oder Text umdrehenden Zeichen enthalten. Verbindungszeichen bleiben erlaubt | Ein umgedrehter Name kann wie ein anderer aussehen; manche Schriften und Bildzeichen brauchen die Verbindungszeichen |

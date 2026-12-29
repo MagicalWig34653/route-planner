@@ -84,3 +84,17 @@ Zwei Prüfer haben unabhängig voneinander nur den Quelltext gelesen: einer die 
 - Echte Geräte im Flugmodus, echte Domain mit HTTPS.
 - Ob ein Browser den Speicher nach längerer Zeit selbst leert.
 - Ein gleichzeitiges „Beenden“ und Sichern durch Mitplanende unter Last.
+
+## Nachtrag 29.12.2026: Einladungen und Rechte mit dem Skill `security-audit`
+
+Gezielte Prüfung (keine volle Prüfung des ganzen Projekts) nach dem Zusammenführen mit `main`, nur am Quelltext: Einladungen zur Ausfahrt, Links zum Mitplanen, Rechte an Routen, Konto-Einladungen, Rechte der KI-Anbindung und was auf dem Gerät bleibt.
+
+Keine Funde mit hoher oder mittlerer Stufe.
+
+| Stufe | Fund | Behoben durch |
+|---|---|---|
+| Niedrig | Namen von Ausfahrten und Konten durften Text umdrehende oder unsichtbare Zeichen enthalten, Namen von Mitfahrenden nicht. Gäste und Mitplanende lesen beide | Gleiche Regel für alle drei (`crates/server/tests/rides.rs`). Verbindungszeichen, die manche Schriften und Bilder brauchen, bleiben jetzt erlaubt |
+
+Außerdem gefunden, kein Sicherheitsproblem: Schlug beim Speichern für ohne Netz ein einzelner Kartenabruf fehl, ging die ganze Karte verloren. Jetzt wird bis zu dreimal gefragt (`app/tests/unit/keep.test.ts`).
+
+Von den oben „ohne eigenen Test“ geführten Behebungen haben jetzt Tests: Gelöschtes wird nicht zurückgeschrieben (`keep.test.ts`), ohne Anmeldung hört das Nachfragen auf und Entfernte verlieren ihre Kopie (`together.spec.ts`), 100 Zusagen je Ausfahrt und Tag (`rides.rs`), höchstens 10.000 Punkte (`rides.rs` im Quelltext). Weiter ohne Test: alte Ausfahrten werden vom Gerät gelöscht.

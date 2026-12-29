@@ -86,7 +86,7 @@ const ownStart = (page: Page) => page.evaluate(() => new Promise<Place>((resolve
 /** Places as they could show up in a text, to about 100 m. */
 const traces = ([lon, lat]: Place) => [String(lon).slice(0, 6), String(lat).slice(0, 6)];
 
-test('three people arrange to ride by link; each gets a meeting point and nobody a foreign start', async ({ service, mara, person }) => {
+test('three people arrange to ride by link; each gets a meeting point and nobody a foreign start', async ({ service, mara, person }, info) => {
   test.slow();
   await savedRoute(mara, service, 'Sonntagsrunde', RAILWAY, REDDEBER, SILSTEDT);
   const link = await arrange(mara, 'Sonntag ins Grüne');
@@ -95,6 +95,7 @@ test('three people arrange to ride by link; each gets a meeting point and nobody
   for (const [name, from] of riders) {
     const one = await guest(person);
     await join(one.page, link, name, from);
+    await one.page.screenshot({ path: info.outputPath(`meeting-point-${name}.png`) });
     guests.push(one);
   }
   const starts = await Promise.all(guests.map(({ page }) => ownStart(page)));
@@ -167,7 +168,8 @@ test('two people plan one route at the same time and see each other', async ({ s
   await jonas.page.reload();
   await finished(jonas.page);
   await plan(jonas.page, SILSTEDT);
-  await plan(mara.page, [10.77, 51.855]);
+  // Clear of the credit line above the panel, which is open until the first tap.
+  await plan(mara.page, [10.77, 51.866]);
   await expect(mara.page.getByRole('button', { name: 'Gesichert' })).toBeVisible();
   await expect(jonas.page.locator('.route-point')).toHaveCount(3);
   await jonas.page.unroute('**/api/routes/**');
