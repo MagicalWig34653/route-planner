@@ -234,13 +234,6 @@ fn ride_of(row: sqlx::mysql::MySqlRow) -> Result<Ride> {
     })
 }
 
-/// Control and format characters: they are not seen, but turn text around or make two names look like one.
-fn is_unseen(c: char) -> bool {
-    c.is_control()
-        || matches!(c, '\u{ad}' | '\u{61c}' | '\u{180e}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}'
-            | '\u{2060}'..='\u{2064}' | '\u{2066}'..='\u{2069}' | '\u{feff}')
-}
-
 async fn by_token(app: &App, token: &str) -> Result<Ride> {
     let row = sqlx::query(sqlx::AssertSqlSafe(format!("{RIDE} r.token_hash = ?")))
         .bind(DAYS_AFTER)
@@ -422,12 +415,15 @@ fn start_time(text: &str) -> Result<DateTime> {
 }
 
 fn ride_name(text: &str) -> Result<String> {
-    drawing::valid_name(text).map_err(|_| {
-        Error::Field(
-            "name",
-            "Gib der Verabredung einen Namen mit höchstens 100 Zeichen.".into(),
-        )
-    })
+    drawing::valid_name(text)
+        .ok()
+        .filter(|name| !name.chars().any(drawing::is_unseen))
+        .ok_or_else(|| {
+            Error::Field(
+                "name",
+                "Gib der Verabredung einen Namen mit höchstens 100 Zeichen.".into(),
+            )
+        })
 }
 
 pub async fn create(app: &App, user_id: u64, wish: Wish) -> Result<(u64, String)> {
@@ -679,7 +675,7 @@ async fn join(
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ");
-    if name.is_empty() || name.chars().count() > MAX_NAME || name.chars().any(is_unseen) {
+    if name.is_empty() || name.chars().count() > MAX_NAME || name.chars().any(drawing::is_unseen) {
         return Err(Error::Field(
             "name",
             "Gib deinen Namen mit höchstens 40 Zeichen ein.".into(),
@@ -781,7 +777,9 @@ mod tests {
 
     #[test]
     fn no_course_has_more_places_than_a_map_shows() {
-        let long: Vec<Place> = (0..100_000).map(|i| (10.0 + f64::from(i) * 0.000_2, 51.0)).collect();
+        let long: Vec<Place> = (0..100_000)
+            .map(|i| (10.0 + f64::from(i) * 0.000_2, 51.0))
+            .collect();
         let kept = thinned(&long);
         assert!(kept.len() <= MOST_PLACES as usize + 1, "{}", kept.len());
     }

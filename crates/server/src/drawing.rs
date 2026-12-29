@@ -136,6 +136,14 @@ pub struct Figures {
     pub outline: Vec<(f64, f64)>,
 }
 
+/// Control and format characters: they are not seen, but turn text around or make two names look like one. Names
+/// that other people read must not hold them. The joiners (U+200C, U+200D) stay: some scripts and pictures need them.
+pub fn is_unseen(c: char) -> bool {
+    c.is_control()
+        || matches!(c, '\u{ad}' | '\u{61c}' | '\u{180e}' | '\u{200b}' | '\u{200e}' | '\u{200f}'
+            | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{2064}' | '\u{2066}'..='\u{2069}' | '\u{feff}')
+}
+
 pub fn valid_name(text: &str) -> Result<String> {
     let name = text.split_whitespace().collect::<Vec<_>>().join(" ");
     if name.is_empty() || name.chars().count() > MAX_NAME || name.chars().any(char::is_control) {

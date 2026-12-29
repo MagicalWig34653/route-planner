@@ -502,7 +502,11 @@ async fn names_cannot_hide_or_turn_around_letters_and_a_reading_assistant_gets_n
     assert_eq!(status, 400, "{v}");
     let (status, v) = mara
         .browser
-        .send(Method::PATCH, "/api/account", json!({"name": "Ma\u{202e}ra"}))
+        .send(
+            Method::PATCH,
+            "/api/account",
+            json!({"name": "Ma\u{202e}ra"}),
+        )
         .await;
     assert_eq!(status, 400, "{v}");
     // Joined letters, as some scripts and pictures are written, stay.
