@@ -27,11 +27,13 @@ pub async fn is_paused(db: impl MySqlExecutor<'_>) -> Result<bool> {
     Ok(settings::get(db, "pictures_paused").await?.is_some())
 }
 
-/// Which objects of a person have to go; call it before their pictures are deleted.
+/// Which objects of a person have to go; call it before their pictures are deleted. Locks them, so that none moves
+/// in between and stays in S3 for good.
 pub async fn leave_behind(db: impl MySqlExecutor<'_>, user_id: u64) -> Result<()> {
     sqlx::query(
         "INSERT IGNORE INTO picture_leftovers (object_key, remove_after) \
-         SELECT object_key, UTC_TIMESTAMP() FROM pictures WHERE user_id = ? AND object_key IS NOT NULL",
+         SELECT object_key, UTC_TIMESTAMP() FROM pictures \
+         WHERE user_id = ? AND object_key IS NOT NULL FOR UPDATE",
     )
     .bind(user_id)
     .execute(db)
@@ -92,7 +94,8 @@ pub async fn read(app: &App, id: u64) -> Result<(String, Bytes)> {
 pub async fn remove(db: &mut MySqlConnection, id: u64) -> Result<()> {
     sqlx::query(
         "INSERT IGNORE INTO picture_leftovers (object_key, remove_after) \
-         SELECT object_key, UTC_TIMESTAMP() FROM pictures WHERE id = ? AND object_key IS NOT NULL",
+         SELECT object_key, UTC_TIMESTAMP() FROM pictures \
+         WHERE id = ? AND object_key IS NOT NULL FOR UPDATE",
     )
     .bind(id)
     .execute(&mut *db)
@@ -194,6 +197,9 @@ async fn to_s3(db: &MySqlPool, s3: &AmazonS3, id: u64) -> Result<bool> {
             .bind(&key)
             .execute(&mut *tx)
             .await?;
+    } else {
+        // Deleted in the meantime: the copy goes in this round.
+        leftover(&mut *tx, &key, 0).await?;
     }
     tx.commit().await?;
     Ok(true)
@@ -290,10 +296,11 @@ async fn move_all(app: &App) -> Result<()> {
 }
 
 async fn round(app: &App) -> Result<()> {
-    // One replica at a time; the lock goes with its connection.
+    // One replica at a time; the lock goes with its connection, but the database may take a moment to notice. So this
+    // waits for it: whoever came away empty-handed would leave the new work lying until the next minute.
     let mut lock: MySqlConnection = app.db.acquire().await?.detach();
     let mine: Option<i64> =
-        sqlx::query_scalar("SELECT GET_LOCK(CONCAT('route-planner pictures ', DATABASE()), 0)")
+        sqlx::query_scalar("SELECT GET_LOCK(CONCAT('route-planner pictures ', DATABASE()), 10)")
             .fetch_one(&mut lock)
             .await?;
     let done = if mine == Some(1) {
