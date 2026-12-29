@@ -211,7 +211,8 @@
       {#if !changing}<Field label="Dein Name" autocomplete="given-name" maxlength={40} bind:value={name} error={task.field('name')} />{/if}
       <div class="start">
         <b>Wo startest du?</b>
-        <SearchBox planner={{ search: { ...search, find: async (text, area) => { await opened(); return search.find(text, area); } } }} {bounds} placeholder="Ort oder Straße, oder tippe auf die Karte" onpick={({ lon, lat, name }) => begin([lon, lat], name)} />
+        <SearchBox planner={{ search: { ...search, find: async (text, area) => { await opened(); return search.find(text, area); } } }} {bounds} onpick={({ lon, lat, name }) => begin([lon, lat], name)} />
+        {#if !start}<p class="soft">Oder tippe auf die Karte.</p>{/if}
         {#if start}<p>Start: {start.name}</p>{/if}
         {#if task.field('start')}<p class="error" role="alert">{task.field('start')}</p>{/if}
       </div>

@@ -13,7 +13,7 @@
   interface Props { long: LonLat[]; short?: LonLat[]; way?: LonLat[]; marks: Mark[]; /** a tap on the map */ onpick?: (at: LonLat) => void }
   let { long, short, way, marks, onpick }: Props = $props();
   let map: MapLibre | undefined = $state.raw();
-  let styled = $state(0);
+  let styled = $state(0), sized = $state(0);
 
   const around = (places: LonLat[]): [number, number, number, number] => {
     const lons = places.map(([lon]) => lon), lats = places.map(([, lat]) => lat);
@@ -45,7 +45,8 @@
   $effect(() => {
     void styled;
     const places = [...long, ...(short ?? []), ...(way ?? [])];
-    const key = JSON.stringify([long.length, long[0], way?.length, way?.[0]]);
+    // Also after turning the phone: the room beside and above the ride is another then.
+    const key = JSON.stringify([sized, long.length, long[0], way?.length, way?.[0]]);
     if (!map?.style?._loaded || key === shownLine) return;
     shownLine = key;
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
@@ -87,6 +88,7 @@
     map = created;
     created.on('style.load', () => styled++);
     created.on('load', () => styled++);
+    created.on('resize', () => sized++);
   }
 </script>
 
