@@ -7,13 +7,13 @@ WORK="$(mktemp -d "$HOME/.cache/route-planner-smoke.XXXXXX")"
 REGISTRY_NAME="rp-smoke-registry-$$"
 # The versions of a smoke: the same program, told apart by the revision of the image.
 # shellcheck disable=SC2034
-A=aaaaaaa1111111111111111111111111111111111
+A=aaaaaaa111111111111111111111111111111111
 # shellcheck disable=SC2034
-B=bbbbbbb2222222222222222222222222222222222
+B=bbbbbbb222222222222222222222222222222222
 # shellcheck disable=SC2034
-C=ccccccc3333333333333333333333333333333333
+C=ccccccc333333333333333333333333333333333
 # shellcheck disable=SC2034
-D=ddddddd4444444444444444444444444444444444
+D=ddddddd444444444444444444444444444444444
 
 die() { echo "FAIL: $*" >&2; exit 1; }
 case_() { printf '\n### %s\n' "$*"; }

@@ -16,7 +16,7 @@ unset COMPOSE_PROJECT_NAME ROUTE_PLANNER_IMAGE
 cleanup() {
   status=$?
   if [ -f "$HERE/.env" ]; then
-    [ "$status" = 0 ] || (cd "$HERE" && docker compose --env-file .env -f deploy/compose/compose.yaml logs --tail 40) >&2 || true
+    [ "$status" = 0 ] || (cd "$HERE" && ROUTE_PLANNER_TAG="$(sed -n 's/^ROUTE_PLANNER_TAG=//p' .env | grep . || echo x)" docker compose --env-file .env -f deploy/compose/compose.yaml logs --tail 40) >&2 || true
     ROUTE_PLANNER_TAG=x docker compose --env-file "$HERE/.env" -f "$HERE/deploy/compose/compose.yaml" down -v >/dev/null 2>&1 || true
   fi
   docker rm -fv "$REGISTRY_NAME" >/dev/null 2>&1 || true
