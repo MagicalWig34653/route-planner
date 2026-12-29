@@ -80,18 +80,39 @@ async fn three_people_with_three_starts_each_get_their_meeting_point_and_nobody_
         assert_eq!(own[0]["at_m"], *at_m);
         // A quarter, half and three quarters of an hour after the start.
         let minute = 15 * (i + 1);
-        assert_eq!(own[0]["time"], format!("2027-01-03T09:{minute:02}"), "{seen}");
+        assert_eq!(
+            own[0]["time"],
+            format!("2027-01-03T09:{minute:02}"),
+            "{seen}"
+        );
         assert_eq!(own[0]["at"][1], 51.84);
         for p in everybody {
             assert_eq!(
                 keys(p),
-                ["id", "name", "length", "at_m", "at", "time", "is_you", "is_organizer"].into(),
+                [
+                    "id",
+                    "name",
+                    "length",
+                    "at_m",
+                    "at",
+                    "time",
+                    "is_you",
+                    "is_organizer"
+                ]
+                .into(),
                 "nothing but the meeting point"
             );
         }
         // Nothing of how Mara planned the route: no points, no places, no name of it, nobody's secret.
         let text = seen.to_string();
-        for word in ["secret-home", "Heimatdorf", "Zur Arbeit", "points", "plan", "mara@"] {
+        for word in [
+            "secret-home",
+            "Heimatdorf",
+            "Zur Arbeit",
+            "points",
+            "plan",
+            "mara@",
+        ] {
             assert!(!text.contains(word), "{word} in {text}");
         }
         for other in secrets.iter().filter(|o| **o != secrets[i]) {
@@ -100,7 +121,11 @@ async fn three_people_with_three_starts_each_get_their_meeting_point_and_nobody_
     }
 
     // A start cannot even be handed over by mistake.
-    for extra in [("start", json!([10.6, 51.9])), ("lon", json!(10.6)), ("at", json!([10.6, 51.9]))] {
+    for extra in [
+        ("start", json!([10.6, 51.9])),
+        ("lon", json!(10.6)),
+        ("at", json!([10.6, 51.9])),
+    ] {
         let mut wish = json!({"token": token, "name": "Nele", "length": "long", "at_m": 100});
         wish[extra.0] = extra.1;
         let (status, v) = s.browser().post("/api/ride/join", wish).await;
@@ -114,7 +139,9 @@ async fn three_people_with_three_starts_each_get_their_meeting_point_and_nobody_
     .await
     .unwrap();
     assert!(
-        columns.iter().all(|c| !["lon", "lat", "start", "address"].iter().any(|w| c.contains(w))),
+        columns.iter().all(|c| !["lon", "lat", "start", "address"]
+            .iter()
+            .any(|w| c.contains(w))),
         "{columns:?}"
     );
 
@@ -171,8 +198,16 @@ async fn two_lengths_arrive_at_the_same_time() {
     assert_eq!(short_way["arrives_at"], "2027-01-03T10:00");
     let joined = join(&s.browser(), &token, "Elif", "short", 0).await;
     let seen = open(&s.browser(), &token, joined["secret"].as_str()).await;
-    let elif = seen["participants"].as_array().unwrap().iter().find(|p| p["is_you"] == true).unwrap();
-    assert_eq!((&elif["length"], &elif["time"]), (&json!("short"), &json!("2027-01-03T09:31")));
+    let elif = seen["participants"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["is_you"] == true)
+        .unwrap();
+    assert_eq!(
+        (&elif["length"], &elif["time"]),
+        (&json!("short"), &json!("2027-01-03T09:31"))
+    );
     // Somewhere else to end is another ride, not a shorter one.
     let elsewhere = save(&mara, eastward("Woanders", END + 0.2, 10)).await;
     let long = save(&mara, eastward("Lang", END, 29)).await;
@@ -197,13 +232,22 @@ async fn only_the_link_lets_somebody_in_and_only_as_long_as_it_holds() {
     let stranger = s.browser();
     let gone = |status: u16, v: &Value| assert_eq!(status, 404, "{v}");
 
-    let (status, v) = stranger.post("/api/ride/open", json!({"token": "0".repeat(64)})).await;
+    let (status, v) = stranger
+        .post("/api/ride/open", json!({"token": "0".repeat(64)}))
+        .await;
     gone(status.as_u16(), &v);
     for (path, wish) in [
         ("/api/rides", json!({})),
-        ("/api/rides", json!({"name": "x", "starts_at": "2027-01-03T09:00", "route_id": 1})),
+        (
+            "/api/rides",
+            json!({"name": "x", "starts_at": "2027-01-03T09:00", "route_id": 1}),
+        ),
     ] {
-        let method = if wish == json!({}) { Method::GET } else { Method::POST };
+        let method = if wish == json!({}) {
+            Method::GET
+        } else {
+            Method::POST
+        };
         let (status, v) = stranger.send(method, path, wish).await;
         assert_eq!(status, 401, "{v}");
     }
@@ -221,7 +265,10 @@ async fn only_the_link_lets_somebody_in_and_only_as_long_as_it_holds() {
     let theirs = save(&tom, eastward("Toms", END, 5)).await;
     let (status, v) = mara
         .browser
-        .post("/api/rides", json!({"name": "R", "starts_at": "2027-01-03T09:00", "route_id": theirs}))
+        .post(
+            "/api/rides",
+            json!({"name": "R", "starts_at": "2027-01-03T09:00", "route_id": theirs}),
+        )
         .await;
     gone(status.as_u16(), &v);
 
@@ -230,17 +277,33 @@ async fn only_the_link_lets_somebody_in_and_only_as_long_as_it_holds() {
     let jonas = join(&s.browser(), &token, "Jonas", "long", 2_000).await;
     let secret = elif["secret"].as_str().unwrap();
     stranger
-        .ok("/api/ride/change", json!({"token": token, "secret": secret, "length": "long", "at_m": 3_000}))
+        .ok(
+            "/api/ride/change",
+            json!({"token": token, "secret": secret, "length": "long", "at_m": 3_000}),
+        )
         .await;
     let seen = open(&stranger, &token, Some(secret)).await;
-    let at: Vec<u64> = seen["participants"].as_array().unwrap().iter().map(|p| p["at_m"].as_u64().unwrap()).collect();
+    let at: Vec<u64> = seen["participants"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["at_m"].as_u64().unwrap())
+        .collect();
     assert_eq!(at, [0, 3_000, 2_000]);
     let (status, v) = stranger
-        .post("/api/ride/change", json!({"token": token, "secret": "0".repeat(43), "length": "long", "at_m": 1}))
+        .post(
+            "/api/ride/change",
+            json!({"token": token, "secret": "0".repeat(43), "length": "long", "at_m": 1}),
+        )
         .await;
     gone(status.as_u16(), &v);
-    stranger.ok("/api/ride/leave", json!({"token": token, "secret": secret})).await;
-    assert_eq!(open(&stranger, &token, Some(secret)).await["you"], Value::Null);
+    stranger
+        .ok("/api/ride/leave", json!({"token": token, "secret": secret}))
+        .await;
+    assert_eq!(
+        open(&stranger, &token, Some(secret)).await["you"],
+        Value::Null
+    );
 
     // Nonsense stays out.
     for wish in [
@@ -255,21 +318,41 @@ async fn only_the_link_lets_somebody_in_and_only_as_long_as_it_holds() {
     // The organizer can take somebody off the list.
     let (status, v) = mara
         .browser
-        .send(Method::DELETE, &format!("/api/rides/{id}/participants/{}", jonas["id"]), Value::Null)
+        .send(
+            Method::DELETE,
+            &format!("/api/rides/{id}/participants/{}", jonas["id"]),
+            Value::Null,
+        )
         .await;
     assert_eq!(status, 200, "{v}");
-    assert_eq!(open(&stranger, &token, None).await["participants"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        open(&stranger, &token, None).await["participants"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
 
     // A new link, and the old one is over.
-    let new = mara.browser.ok(&format!("/api/rides/{id}/link"), json!({})).await;
+    let new = mara
+        .browser
+        .ok(&format!("/api/rides/{id}/link"), json!({}))
+        .await;
     let fresh = token_of(new["link"].as_str().unwrap());
-    let (status, v) = stranger.post("/api/ride/open", json!({"token": token})).await;
+    let (status, v) = stranger
+        .post("/api/ride/open", json!({"token": token}))
+        .await;
     gone(status.as_u16(), &v);
     open(&stranger, &fresh, None).await;
 
-    let (status, v) = mara.browser.send(Method::DELETE, &format!("/api/rides/{id}"), Value::Null).await;
+    let (status, v) = mara
+        .browser
+        .send(Method::DELETE, &format!("/api/rides/{id}"), Value::Null)
+        .await;
     assert_eq!(status, 200, "{v}");
-    let (status, v) = stranger.post("/api/ride/open", json!({"token": fresh})).await;
+    let (status, v) = stranger
+        .post("/api/ride/open", json!({"token": fresh}))
+        .await;
     gone(status.as_u16(), &v);
 }
 
@@ -284,27 +367,52 @@ async fn invitations_end_with_the_account_and_cannot_be_flooded() {
         join(&stranger, &token, &format!("Gast {i}"), "long", i).await;
     }
     let (status, v) = stranger
-        .post("/api/ride/join", json!({"token": token, "name": "Zu viel", "length": "long", "at_m": 1}))
+        .post(
+            "/api/ride/join",
+            json!({"token": token, "name": "Zu viel", "length": "long", "at_m": 1}),
+        )
         .await;
     assert_eq!(status, 429, "{v}");
     // Also from many places a ride stays a ride and not a list of thousands.
     for i in 0..19 {
-        join(&s.browser().from(&format!("198.51.100.{i}")), &token, "Gast", "long", 1).await;
+        join(
+            &s.browser().from(&format!("198.51.100.{i}")),
+            &token,
+            "Gast",
+            "long",
+            1,
+        )
+        .await;
     }
     let (status, v) = s
         .browser()
         .from("198.51.100.200")
-        .post("/api/ride/join", json!({"token": token, "name": "Zu viel", "length": "long", "at_m": 1}))
+        .post(
+            "/api/ride/join",
+            json!({"token": token, "name": "Zu viel", "length": "long", "at_m": 1}),
+        )
         .await;
     assert_eq!(status, 400, "{v}");
     let (_, users) = mara.browser.get("/api/admin/users").await;
-    let tom_id = users["users"].as_array().unwrap().iter().find(|u| u["name"] == "Tom").unwrap()["id"].clone();
+    let tom_id = users["users"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|u| u["name"] == "Tom")
+        .unwrap()["id"]
+        .clone();
     let (status, v) = mara
         .browser
-        .send(Method::PATCH, &format!("/api/admin/users/{tom_id}"), json!({"is_blocked": true}))
+        .send(
+            Method::PATCH,
+            &format!("/api/admin/users/{tom_id}"),
+            json!({"is_blocked": true}),
+        )
         .await;
     assert_eq!(status, 200, "{v}");
-    let (status, v) = stranger.post("/api/ride/open", json!({"token": token})).await;
+    let (status, v) = stranger
+        .post("/api/ride/open", json!({"token": token}))
+        .await;
     assert_eq!(status, 404, "{v}");
 }
 
@@ -315,25 +423,39 @@ async fn an_assistant_arranges_a_ride_and_learns_no_address_either() {
     let route = save(&mara, eastward("Runde", END, 29)).await;
     let ai = Assistant::connect(&s, &mara, "write").await;
     let made = ai
-        .call("ride_create", json!({"name": "Sonntag", "starts_at": "2027-01-03T09:00", "route_id": route}))
+        .call(
+            "ride_create",
+            json!({"name": "Sonntag", "starts_at": "2027-01-03T09:00", "route_id": route}),
+        )
         .await
         .unwrap();
     let token = token_of(made["link"].as_str().unwrap());
     join(&s.browser(), &token, "Elif", "long", 5_000).await;
     let all = ai.call("rides_list", json!({})).await.unwrap();
     assert_eq!(all["rides"][0]["id"], made["id"]);
-    let read = ai.call("ride_read", json!({"id": made["id"]})).await.unwrap();
+    let read = ai
+        .call("ride_read", json!({"id": made["id"]}))
+        .await
+        .unwrap();
     assert_eq!(read["participants"][1]["name"], "Elif");
     let text = read.to_string();
     for word in ["secret-home", "Heimatdorf", "course", "secret"] {
         assert!(!text.contains(word), "{word} in {text}");
     }
-    let e = ai.call("ride_delete", json!({"id": made["id"]})).await.unwrap_err();
+    let e = ai
+        .call("ride_delete", json!({"id": made["id"]}))
+        .await
+        .unwrap_err();
     assert!(e.contains("confirm"), "{e}");
-    ai.call("ride_delete", json!({"id": made["id"], "confirm": true})).await.unwrap();
+    ai.call("ride_delete", json!({"id": made["id"], "confirm": true}))
+        .await
+        .unwrap();
     let tom = invited(&s, &mara, "Tom", "tom@example.org").await;
     let other = Assistant::connect(&s, &tom, "read").await;
     assert!(!other.tools().await.contains(&"ride_create".into()));
-    let e = other.call("ride_read", json!({"id": made["id"]})).await.unwrap_err();
+    let e = other
+        .call("ride_read", json!({"id": made["id"]}))
+        .await
+        .unwrap_err();
     assert_eq!(e, "Das gibt es hier nicht (mehr).");
 }

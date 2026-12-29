@@ -4,6 +4,9 @@ use sqlx::MySqlPool;
 use std::time::Duration;
 
 const OLD: &[&str] = &[
+    // Keep in step with rides::DAYS_AFTER.
+    "DELETE FROM rides WHERE starts_at < UTC_TIMESTAMP() - INTERVAL 14 DAY",
+    "DELETE FROM route_presence WHERE seen_at < UTC_TIMESTAMP() - INTERVAL 1 DAY",
     "DELETE FROM flows WHERE expires_at < UTC_TIMESTAMP()",
     "DELETE FROM shared_links WHERE expires_at < UTC_TIMESTAMP()",
     "DELETE FROM attempts WHERE attempted_at < UTC_TIMESTAMP() - INTERVAL 1 DAY",

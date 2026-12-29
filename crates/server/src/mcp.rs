@@ -7,6 +7,7 @@ use crate::drawing::distance;
 use crate::error::{Error, Result, invalid};
 use crate::links::{self, Sender};
 use crate::planning;
+use crate::rides;
 use crate::routes;
 use crate::sessions::SignedIn;
 use crate::web::{self, App, Caller};
@@ -34,6 +35,7 @@ enum Does {
     PlanRoute,
     WriteGpx,
     ShareLink,
+    ReadRide,
 }
 
 struct Tool {
@@ -189,6 +191,65 @@ const TOOLS: &[Tool] = &[
         arguments: id,
     },
     Tool {
+        name: "route_share",
+        needs: Access::Write,
+        does: Does::Ask(Method::POST, "/routes/{id}/share"),
+        is_grave: true,
+        description: "A link for planning this route together. Whoever has it and an account here sees the whole route, \
+            with its start, and may change it, until route_unshare.",
+        arguments: id,
+    },
+    Tool {
+        name: "route_unshare",
+        needs: Access::Write,
+        does: Does::Ask(Method::DELETE, "/routes/{id}/share"),
+        is_grave: true,
+        description: "End planning together: the link stops working and nobody else gets to the route any more.",
+        arguments: id,
+    },
+    Tool {
+        name: "rides_list",
+        needs: Access::Read,
+        does: Does::Ask(Method::GET, "/rides"),
+        is_grave: false,
+        description: "The rides the person arranged: name, day and time, how many come.",
+        arguments: nothing,
+    },
+    Tool {
+        name: "ride_read",
+        needs: Access::Read,
+        does: Does::ReadRide,
+        is_grave: false,
+        description: "One ride: lengths and times, and who joins where and when. Where anybody lives is not known here.",
+        arguments: id,
+    },
+    Tool {
+        name: "ride_create",
+        needs: Access::Write,
+        does: Does::Ask(Method::POST, "/rides"),
+        is_grave: false,
+        description: "Arrange a ride along a saved route and get the link for the others; they need no account. starts_at \
+            like 2027-01-03T09:00, local time. short_route_id: a shorter route with the same end, both arrive together. \
+            hide_ends (default true) leaves out the first and last 500 m.",
+        arguments: || {
+            json!({
+                "name": {"type": "string"},
+                "starts_at": {"type": "string"},
+                "route_id": {"type": "integer"},
+                "short_route_id": {"type": "integer", "optional": true},
+                "hide_ends": {"type": "boolean", "default": true, "optional": true},
+            })
+        },
+    },
+    Tool {
+        name: "ride_delete",
+        needs: Access::Write,
+        does: Does::Ask(Method::DELETE, "/rides/{id}"),
+        is_grave: true,
+        description: "Call a ride off; its link stops working.",
+        arguments: id,
+    },
+    Tool {
         name: "server_overview",
         needs: Access::Admin,
         does: Does::Ask(Method::GET, "/admin/overview"),
@@ -280,7 +341,11 @@ fn described(tool: &Tool) -> Value {
     }
     let is_read = matches!(
         tool.does,
-        Does::Ask(Method::GET, _) | Does::ListRoutes | Does::ReadRoute | Does::WriteGpx
+        Does::Ask(Method::GET, _)
+            | Does::ListRoutes
+            | Does::ReadRoute
+            | Does::ReadRide
+            | Does::WriteGpx
     );
     json!({
         "name": tool.name,
@@ -431,6 +496,17 @@ async fn call(
         }
         Does::ListRoutes => list_routes(app, user_id, arguments).await,
         Does::ReadRoute => read_route(app, user_id, route_id(arguments)?).await,
+        Does::ReadRide => {
+            let mut ride =
+                rides::read(app, &caller.site.origin, user_id, route_id(arguments)?).await?;
+            // No flood of coordinates.
+            for length in ["long", "short"] {
+                if let Some(way) = ride["ride"][length].as_object_mut() {
+                    way.remove("course");
+                }
+            }
+            Ok(ride)
+        }
         Does::PlanRoute => {
             let id = planning::plan(app, user_id, arguments).await?;
             read_route(app, user_id, id).await

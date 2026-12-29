@@ -1,5 +1,5 @@
-//! Routes and folders of a person. Every function takes the owner and touches nothing of anybody else; the app and
-//! assistants use the same ones.
+//! Routes and folders of a person. Every function takes the person and touches nothing of anybody else; the app and
+//! assistants use the same ones. Somebody planning along (see together.rs) may read and change one route, no more.
 
 use crate::drawing::{self, Bike, Drawing, Line, Plan};
 use crate::error::{Error, Result, invalid};
@@ -102,9 +102,15 @@ fn check(save: Save) -> Result<Checked> {
     })
 }
 
-const SUMMARY: &str = "id, folder_id, name, bike, is_loop, length_m, climb_m, asphalt_m, rough_m, gravel_m, unknown_m, \
-    places, outline, version, picture_id, DATE_FORMAT(created_at, '%Y-%m-%dT%TZ') AS created_at, \
-    DATE_FORMAT(updated_at, '%Y-%m-%dT%TZ') AS updated_at";
+/// Takes the number of the person who asks, twice.
+const SUMMARY: &str = "id, IF(routes.user_id = ?, folder_id, NULL) AS folder_id, \
+    IF(routes.user_id = ?, NULL, (SELECT u.name FROM users u WHERE u.id = routes.user_id)) AS shared_by, \
+    name, bike, is_loop, length_m, climb_m, asphalt_m, rough_m, gravel_m, unknown_m, places, outline, version, picture_id, \
+    DATE_FORMAT(created_at, '%Y-%m-%dT%TZ') AS created_at, DATE_FORMAT(updated_at, '%Y-%m-%dT%TZ') AS updated_at";
+
+/// Routes this person owns or plans along with. Takes their number twice.
+const MINE: &str = "(routes.user_id = ? OR EXISTS (SELECT 1 FROM route_editors e JOIN users o ON o.id = routes.user_id \
+    AND NOT o.is_blocked WHERE e.route_id = routes.id AND e.user_id = ?))";
 
 #[derive(Serialize)]
 pub struct Surfaces {
@@ -133,6 +139,10 @@ pub struct Summary {
     pub picture: Option<u64>,
     pub created_at: String,
     pub updated_at: String,
+    /// The owner of a route somebody plans along with.
+    pub shared_by: Option<String>,
+    /// Who plans along; only the owner is told.
+    pub shared_with: Vec<String>,
 }
 
 impl TryFrom<MySqlRow> for Summary {
@@ -172,20 +182,38 @@ impl TryFrom<MySqlRow> for Summary {
             picture: r.try_get("picture_id")?,
             created_at: r.try_get("created_at")?,
             updated_at: r.try_get("updated_at")?,
+            shared_by: r.try_get("shared_by")?,
+            shared_with: Vec::new(),
         })
     }
 }
 
 pub async fn list(db: &MySqlPool, user_id: u64) -> Result<Vec<Summary>> {
-    sqlx::query(sqlx::AssertSqlSafe(format!(
-        "SELECT {SUMMARY} FROM routes WHERE user_id = ? ORDER BY updated_at DESC, id DESC"
+    let mut routes: Vec<Summary> = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "SELECT {SUMMARY} FROM routes WHERE {MINE} ORDER BY updated_at DESC, id DESC"
     )))
+    .bind(user_id)
+    .bind(user_id)
+    .bind(user_id)
     .bind(user_id)
     .fetch_all(db)
     .await?
     .into_iter()
     .map(Summary::try_from)
-    .collect()
+    .collect::<Result<_>>()?;
+    let editors: Vec<(u64, String)> = sqlx::query_as(
+        "SELECT e.route_id, u.name FROM route_editors e JOIN routes r ON r.id = e.route_id \
+         JOIN users u ON u.id = e.user_id WHERE r.user_id = ? ORDER BY u.name",
+    )
+    .bind(user_id)
+    .fetch_all(db)
+    .await?;
+    for (route, name) in editors {
+        if let Some(summary) = routes.iter_mut().find(|r| r.id == route) {
+            summary.shared_with.push(name);
+        }
+    }
+    Ok(routes)
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -205,9 +233,12 @@ pub async fn folders(db: &MySqlPool, user_id: u64) -> Result<Vec<Folder>> {
 
 pub async fn read(db: &MySqlPool, user_id: u64, id: u64) -> Result<(Summary, Drawing)> {
     let row = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "SELECT {SUMMARY}, drawing FROM routes WHERE id = ? AND user_id = ?"
+        "SELECT {SUMMARY}, drawing FROM routes WHERE id = ? AND {MINE}"
     )))
+    .bind(user_id)
+    .bind(user_id)
     .bind(id)
+    .bind(user_id)
     .bind(user_id)
     .fetch_optional(db)
     .await?
@@ -313,17 +344,56 @@ async fn version(db: &mut MySqlConnection, user_id: u64, id: u64) -> Result<u32>
         .ok_or(Error::NotFound)
 }
 
+/// Version and owner of a route this person owns or plans along with.
+async fn reachable(db: &mut MySqlConnection, user_id: u64, id: u64) -> Result<(u32, u64)> {
+    sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT version, user_id FROM routes WHERE id = ? AND {MINE} FOR UPDATE"
+    )))
+    .bind(id)
+    .bind(user_id)
+    .bind(user_id)
+    .fetch_optional(db)
+    .await?
+    .ok_or(Error::NotFound)
+}
+
+pub async fn version_of(db: &MySqlPool, user_id: u64, id: u64) -> Result<u32> {
+    sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT version FROM routes WHERE id = ? AND {MINE}"
+    )))
+    .bind(id)
+    .bind(user_id)
+    .bind(user_id)
+    .fetch_optional(db)
+    .await?
+    .ok_or(Error::NotFound)
+}
+
 /// Replaces a route by a newer state; returns the new version.
 pub async fn change(app: &App, user_id: u64, id: u64, save: Save) -> Result<u32> {
     let (folder, base) = (save.folder_id, save.version);
     let c = check(save)?;
     let mut tx = app.db.begin().await?;
-    lock_account(&mut tx, user_id).await?;
-    let version = version(&mut tx, user_id, id).await?;
+    // The room is the owner's, also when somebody else changes the route. Account before route, as everywhere.
+    let owner: u64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT user_id FROM routes WHERE id = ? AND {MINE}"
+    )))
+    .bind(id)
+    .bind(user_id)
+    .bind(user_id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Error::NotFound)?;
+    lock_account(&mut tx, owner).await?;
+    let (version, owner) = reachable(&mut tx, user_id, id).await?;
+    // Folders are the owner's business.
+    if owner != user_id && folder.is_some() {
+        return Err(Error::NotFound);
+    }
     if base != Some(version) {
         return Err(Error::ChangedElsewhere);
     }
-    make_room(app, &mut tx, user_id, Some(id), c.packed.len()).await?;
+    make_room(app, &mut tx, owner, Some(id), c.packed.len()).await?;
     if let Some(folder) = folder {
         own_folder(&mut tx, user_id, folder).await?;
         sqlx::query("UPDATE routes SET folder_id = ? WHERE id = ?")
@@ -520,16 +590,22 @@ async fn show_all(State(app): State<App>, me: SignedIn) -> Result<Json<Value>> {
     Ok(Json(json!({"routes": routes, "folders": folders})))
 }
 
+/// One route with everything, as the app opens it.
+#[derive(Serialize)]
+pub struct Full {
+    #[serde(flatten)]
+    summary: Summary,
+    #[serde(flatten)]
+    drawing: Drawing,
+}
+
+pub async fn full(db: &MySqlPool, user_id: u64, id: u64) -> Result<Full> {
+    let (summary, drawing) = read(db, user_id, id).await?;
+    Ok(Full { summary, drawing })
+}
+
 async fn show(State(app): State<App>, me: SignedIn, Path(id): Path<u64>) -> Result<Response> {
-    #[derive(Serialize)]
-    struct Full {
-        #[serde(flatten)]
-        summary: Summary,
-        #[serde(flatten)]
-        drawing: Drawing,
-    }
-    let (summary, drawing) = read(&app.db, me.user.id, id).await?;
-    Ok(Json(Full { summary, drawing }).into_response())
+    Ok(Json(full(&app.db, me.user.id, id).await?).into_response())
 }
 
 async fn add(
@@ -640,12 +716,12 @@ async fn set_picture(
         return invalid("Das ist kein Bild einer Route.");
     }
     let mut tx = app.db.begin().await?;
-    version(&mut tx, me.user.id, id).await?;
+    let (_, owner) = reachable(&mut tx, me.user.id, id).await?;
     let old: Option<u64> = sqlx::query_scalar("SELECT picture_id FROM routes WHERE id = ?")
         .bind(id)
         .fetch_one(&mut *tx)
         .await?;
-    let new = pictures::add(&mut tx, me.user.id, "image/jpeg", &content).await?;
+    let new = pictures::add(&mut tx, owner, "image/jpeg", &content).await?;
     sqlx::query("UPDATE routes SET picture_id = ? WHERE id = ?")
         .bind(new)
         .bind(id)
@@ -664,13 +740,15 @@ async fn show_picture(
     me: SignedIn,
     Path(id): Path<u64>,
 ) -> Result<Response> {
-    let picture: Option<u64> =
-        sqlx::query_scalar("SELECT picture_id FROM routes WHERE id = ? AND user_id = ?")
-            .bind(id)
-            .bind(me.user.id)
-            .fetch_optional(&app.db)
-            .await?
-            .ok_or(Error::NotFound)?;
+    let picture: Option<u64> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT picture_id FROM routes WHERE id = ? AND {MINE}"
+    )))
+    .bind(id)
+    .bind(me.user.id)
+    .bind(me.user.id)
+    .fetch_optional(&app.db)
+    .await?
+    .ok_or(Error::NotFound)?;
     let (content_type, content) = pictures::read(&app, picture.ok_or(Error::NotFound)?).await?;
     let headers = [
         (header::CONTENT_TYPE, content_type),
