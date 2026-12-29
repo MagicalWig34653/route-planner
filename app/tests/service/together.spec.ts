@@ -152,6 +152,9 @@ test('two people plan one route at the same time and see each other', async ({ s
 
   await jonas.page.addInitScript(() => localStorage.getItem('map-view') ?? localStorage.setItem('map-view', '[10.79,51.835,11]'));
   await jonas.page.goto(link);
+  // Nothing happens to the account before the person says so.
+  await expect(jonas.page.getByText('Was du änderst, sehen die anderen.')).toBeVisible();
+  await jonas.page.getByRole('button', { name: 'Mitplanen' }).click();
   await finished(jonas.page);
   await expect(jonas.page.locator('.route-point')).toHaveCount(2);
   await expect(jonas.page.getByRole('status').filter({ hasText: 'Mara plant mit' })).toBeVisible();
@@ -209,6 +212,34 @@ test('a saved route and a joined ride open without network, with line, figures a
   await expect(jonas.page.getByRole('region', { name: 'Dein Treffpunkt' })).toContainText('Losfahren um');
   await mapDrawn(jonas.page);
   await jonas.page.screenshot({ path: info.outputPath('ride-offline.png') });
+});
+
+test('signing out leaves neither routes nor rides on the device', async ({ service, person }) => {
+  test.slow();
+  const mara = await person();
+  const { joinWithPasskey, openAccount } = await import('./service');
+  await joinWithPasskey(mara.page, service.adminLink(), 'Mara', 'mara@example.org');
+  await mara.page.getByRole('button', { name: 'Später' }).click();
+  await onMap(mara.page);
+  await savedRoute(mara, service, 'Von zu Hause', RAILWAY, REDDEBER);
+  const link = await arrange(mara, 'Unterwegs');
+  await join(mara.page, link, 'Zweitname', 'Silstedt').catch(async () => {
+    // Signed in, the page behind the link reads the same.
+    throw new Error('the guest flow must work for somebody signed in too');
+  });
+  await onDevice(mara.page);
+  await mara.page.goto(`${service.url}/`);
+  await openAccount(mara.page);
+  await mara.page.getByRole('button', { name: 'Abmelden', exact: true }).click();
+  await expect(mara.page.getByRole('button', { name: 'Anmelden', exact: true })).toBeVisible();
+  await expect.poll(() => mara.page.evaluate(() => new Promise<number>((resolve) => {
+    const open = indexedDB.open('route-planner-offline');
+    open.onsuccess = () => {
+      const all = open.result.transaction('items').objectStore('items').count();
+      all.onsuccess = () => resolve(all.result);
+    };
+  }))).toBe(0);
+  expect(await mara.page.evaluate(() => localStorage.getItem('saved-route'))).toBeNull();
 });
 
 /** Until the things kept on this device have their map. */

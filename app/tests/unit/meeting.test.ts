@@ -37,10 +37,10 @@ describe('places to meet', () => {
     expect(shortlist(spots, [10.7, 51.85], 1).map(({ name }) => name)).toEqual(['Minsleben']);
   });
 
-  it('can also be the nearest point of the course', () => {
+  it('can also be a point of the course near the start, but never exactly the one in front of the door', () => {
     const spot = nearestOnCourse(course, [10.75, 51.85]);
-    expect(spot.at_m).toBeGreaterThan(3300);
-    expect(spot.at_m).toBeLessThan(3600);
+    expect(spot.at_m).toBe(3500);
     expect(spot.at[1]).toBeCloseTo(51.84, 5);
+    expect(distance(course[0], spot.at)).toBeCloseTo(3500, -1);
   });
 });
