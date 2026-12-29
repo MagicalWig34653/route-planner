@@ -21,7 +21,7 @@
     forgot: 'Neues Passwort', register: 'Konto anlegen', sent: 'Schau in deine Mails',
   };
   const INTROS: Partial<Record<Step, string>> = {
-    start: 'Damit deine Routen gesichert und auf allen Geräten da sind',
+    start: 'Damit deine Routen gesichert und auf allen Geräten da sind.',
     code: 'Öffne deine Passwort-App und tippe den Code für den Routenplaner ab.',
     spare: 'Er ersetzt den Code aus der App und gilt einmal.',
     recovery: 'Wenn dein Gerät mit dem Passkey weg ist. Danach legst du einen neuen an.',
