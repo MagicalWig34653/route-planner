@@ -399,6 +399,17 @@ async fn nonsense_is_not_kept() {
     }
 }
 
+/// Whether the bucket comes to hold so many objects.
+async fn holds(bucket: &Bucket, expected: usize) -> bool {
+    for _ in 0..100 {
+        if bucket.names().await.len() == expected {
+            return true;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    false
+}
+
 #[tokio::test]
 async fn pictures_belong_to_their_route_wherever_they_are_kept() {
     let s = Server::start().await;
@@ -441,21 +452,25 @@ async fn pictures_belong_to_their_route_wherever_they_are_kept() {
     // New ones follow by themselves, and nothing is left there of the old ones.
     assert_eq!(send_picture(&mara, id, jpeg(3)).await, 200);
     assert!(picture(&mara, id).await.2 == jpeg(3));
-    let empty = async |expected: usize| {
-        for _ in 0..100 {
-            if bucket.names().await.len() == expected {
-                return true;
-            }
-            tokio::time::sleep(Duration::from_millis(50)).await;
-        }
-        false
-    };
-    assert!(empty(1).await, "{:?}", bucket.names().await);
+    assert!(holds(&bucket, 1).await, "{:?}", bucket.names().await);
+    // Even if somebody else is still at the pictures in this moment.
+    let mut other = s.db.acquire().await.unwrap();
+    let taken: i64 =
+        sqlx::query_scalar("SELECT GET_LOCK(CONCAT('route-planner pictures ', DATABASE()), 9)")
+            .fetch_one(&mut *other)
+            .await
+            .unwrap();
+    assert_eq!(taken, 1);
     let (status, _) = b
         .send(Method::DELETE, "/api/routes", json!({"ids": [id]}))
         .await;
     assert_eq!(status, 200);
-    assert!(empty(0).await, "{:?}", bucket.names().await);
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    sqlx::query("DO RELEASE_LOCK(CONCAT('route-planner pictures ', DATABASE()))")
+        .execute(&mut *other)
+        .await
+        .unwrap();
+    assert!(holds(&bucket, 0).await, "{:?}", bucket.names().await);
     assert_eq!(count().await, 0);
     assert_eq!(list(&mara).await["routes"], json!([]));
 }
@@ -561,22 +576,13 @@ async fn a_copy_nobody_needs_any_more_goes_right_away() {
         json!({"paused": false}),
     )
     .await;
-    let holds = async |expected: usize| {
-        for _ in 0..100 {
-            if bucket.names().await.len() == expected {
-                return true;
-            }
-            tokio::time::sleep(Duration::from_millis(50)).await;
-        }
-        false
-    };
-    assert!(holds(1).await);
+    assert!(holds(&bucket, 1).await);
     sqlx::query("DELETE FROM pictures")
         .execute(&mut *deleting)
         .await
         .unwrap();
     deleting.commit().await.unwrap();
-    assert!(holds(0).await, "{:?}", bucket.names().await);
+    assert!(holds(&bucket, 0).await, "{:?}", bucket.names().await);
 }
 
 #[tokio::test]

@@ -296,10 +296,11 @@ async fn move_all(app: &App) -> Result<()> {
 }
 
 async fn round(app: &App) -> Result<()> {
-    // One replica at a time; the lock goes with its connection.
+    // One replica at a time; the lock goes with its connection, but the database may take a moment to notice. So this
+    // waits for it: whoever came away empty-handed would leave the new work lying until the next minute.
     let mut lock: MySqlConnection = app.db.acquire().await?.detach();
     let mine: Option<i64> =
-        sqlx::query_scalar("SELECT GET_LOCK(CONCAT('route-planner pictures ', DATABASE()), 0)")
+        sqlx::query_scalar("SELECT GET_LOCK(CONCAT('route-planner pictures ', DATABASE()), 10)")
             .fetch_one(&mut lock)
             .await?;
     let done = if mine == Some(1) {
