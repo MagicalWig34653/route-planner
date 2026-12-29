@@ -4,6 +4,8 @@ Neueste oben. Jede Zeile: was gilt, warum, wann.
 
 | Datum | Entscheidung | Grund |
 |---|---|---|
+| 29.12.2026 | Die Testfassung läuft auf Linos vorhandenem Swarm unter einer eigenen Unteradresse mit HTTPS, Termin Sa 9.1.2027. Lino installiert selbst | Linos Entscheidung (Karte 5F21DC8D). Passkeys gehen nur über HTTPS und hängen an genau diesem Namen |
+| 29.12.2026 | Die KI liest nur, wer ein Konto anlegen darf; ändern geht nur in der App | Linos Entscheidung (Karte 8EDEFFB1), so ist es gebaut |
 | 29.12.2026 | Fehlen die Kartendaten, sagt der Bildschirm genau das und nicht „Prüfe deine Internetverbindung“. Admins kommen von dort mit einem Knopf zu „Speicher“, andere zur Anmeldung oder zum Konto. Nach der Rückkehr von einer Seite lädt die Karte neu | Wer nach Anleitung einrichtet, landete vorher in einer Sackgasse: falsche Ursache, kein Weg zum S3-Speicher |
 | 29.12.2026 | „GPX öffnen“, „Zurück zum Start“ und „Zeichnen“ stehen am Handy immer sichtbar und mit Worten unter der Strecke, nicht mehr hinter dem Griff oder als Stift auf der Karte. Der Griff heißt „Mehr anzeigen“ | Die Abnahme fand am Handy ohne Erklärung weder, wie man die Runde schließt, noch, dass man eine Datei öffnen kann, noch, was der Stift tut |
 | 29.12.2026 | Die Quellenangabe der Karte klappt beim ersten Tippen ein, wie sonst beim Verschieben | Am Handy lag sie über einem gesetzten Punkt, der sich dann nicht antippen ließ |
