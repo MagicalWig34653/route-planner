@@ -14,12 +14,13 @@ async function look(person: Person, name: string) {
     await page.setViewportSize({ width, height });
     await page.evaluate((zoom) => (document.documentElement.style.fontSize = zoom === 1 ? '' : `${zoom * 106.25}%`), zoom);
     await page.evaluate(() => new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next)))); // the layout follows
+    // (A switch is drawn small but hit all around it.)
     const found = await page.evaluate(() => {
       const layer = document.querySelector('dialog[open]') ?? document.querySelector('.page') ?? document.body;
       const parts = (what: string) => [...layer.querySelectorAll<HTMLInputElement>(what)].filter((e) => !e.disabled && e.checkVisibility({ visibilityProperty: true }));
       return {
         sticksOut: layer.scrollWidth > layer.clientWidth,
-        small: parts('button, input:not([type=radio]):not([aria-hidden]), li a').filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.outerHTML.slice(0, 120)),
+        small: parts('button, input:not([type=radio]):not([role=switch]):not([aria-hidden]), li a').filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.outerHTML.slice(0, 120)),
         squeezed: parts('button').filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.outerHTML.slice(0, 120)),
         nameless: parts('button, input:not([aria-hidden])').filter((e) => !e.textContent && !e.getAttribute('aria-label') && !e.labels?.length).length,
       };
@@ -304,4 +305,59 @@ test('routes and saving', async ({ service, mara, person }) => {
   await guest.page.goto(`${service.url}/routes`);
   await expect(guest.page.getByText('brauchst du ein Konto')).toBeVisible();
   await look(guest, '37-routes-signed-out');
+});
+
+test('rides and planning together', async ({ service, mara, person }) => {
+  test.slow();
+  const { page } = mara, guest = await person(), { page: kim } = guest;
+  await kim.goto(`${service.url}/ride#${'x'.repeat(43)}`);
+  await expect(kim.getByRole('alert')).toContainText('gilt nicht mehr');
+  await look(guest, '60-ride-dead-link');
+  await kim.goto(`${service.url}/ride`);
+  await expect(kim.getByText('Noch keine Ausfahrt')).toBeVisible();
+  await look(guest, '61-rides-empty');
+  await kim.goto(`${service.url}/together#${'x'.repeat(43)}`);
+  await expect(kim.getByText('eine Route mit dir planen')).toBeVisible();
+  await look(guest, '62-together-signed-out');
+  await page.evaluate(() => localStorage.setItem('map-view', '[10.79,51.835,11]'));
+  await openMap(page, service.url);
+  await plan(page, RAILWAY, REDDEBER);
+  await page.getByRole('button', { name: 'Sichern', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Sichern' }).click();
+  await expect(page.getByRole('button', { name: 'Gesichert' })).toBeVisible();
+  await page.getByRole('button', { name: 'Einladen', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Zur Ausfahrt einladen' })).toBeVisible();
+  await look(mara, '64-invite');
+  await page.getByRole('button', { name: 'Zusammen planen' }).click();
+  await look(mara, '65-plan-together');
+  await page.getByRole('button', { name: 'Link zum Mitplanen erzeugen' }).click();
+  await expect(page.getByLabel('Link')).toBeVisible();
+  await look(mara, '66-plan-link');
+  await page.getByRole('button', { name: 'Schließen' }).click();
+  await page.getByRole('button', { name: 'Einladen', exact: true }).click();
+  await page.getByRole('button', { name: 'Zur Ausfahrt einladen' }).click();
+  await expect(page.getByLabel('Name der Ausfahrt')).toBeVisible();
+  await look(mara, '67-arrange');
+  await page.getByRole('dialog').getByRole('button', { name: 'Ausfahrt anlegen' }).click();
+  await expect(page.getByRole('list', { name: 'Wer mitfährt' })).toBeVisible();
+  const link = await page.getByLabel('Link').inputValue();
+  await look(mara, '68-ride-organizer');
+  await page.getByRole('button', { name: 'Ausfahrt absagen' }).click();
+  await look(mara, '69-ride-call-off');
+  await page.getByRole('button', { name: 'Schließen' }).click();
+  await kim.goto(link);
+  await expect(kim.getByLabel('Dein Name')).toBeVisible();
+  await look(guest, '70-ride-guest');
+  await kim.getByLabel('Dein Name').fill('Kim');
+  await kim.getByRole('searchbox').fill('Silstedt');
+  await kim.getByRole('region', { name: 'Suchergebnisse' }).getByRole('button').first().click();
+  await kim.getByRole('button', { name: 'Treffpunkt finden' }).click();
+  await expect(kim.getByRole('group', { name: 'Dein Treffpunkt' })).toBeVisible({ timeout: 30_000 });
+  await look(guest, '71-ride-choose');
+  await kim.getByRole('button', { name: 'Ich fahre mit' }).click();
+  await expect(kim.getByRole('region', { name: 'Dein Treffpunkt' })).toBeVisible();
+  await look(guest, '72-ride-joined');
+  await page.goto(`${service.url}/routes`);
+  await expect(page.getByRole('region', { name: 'Deine Ausfahrten' })).toBeVisible();
+  await look(mara, '73-routes-with-ride');
 });

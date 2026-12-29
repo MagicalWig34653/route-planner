@@ -1,5 +1,6 @@
 <script lang="ts">
   // Arranging a ride along a saved route.
+  import { getContext } from 'svelte';
   import { api, ApiError } from '../account/api';
   import { Task } from '../account/task.svelte';
   import { loadShelf, type Shelf } from '../routes/kept.svelte';
@@ -20,11 +21,14 @@
   // svelte-ignore state_referenced_locally: a suggestion to start with
   let name = $state(suggested), date = $state(sunday()), time = $state('09:00'), short = $state(0), hide = $state(true);
   const task = new Task(), id = $props.id();
+  const closeSheet = getContext<() => void>('close-sheet');
 
   async function arrange() {
     if (!name.trim()) throw new ApiError('Gib der Ausfahrt einen Namen.', 'invalid', 400, 'name');
     if (!date || !time) throw new ApiError('Wähle Tag und Uhrzeit.', 'invalid', 400, 'starts_at');
     const made = await api<{ id: number }>('POST', '/api/rides', { name: name.trim(), starts_at: `${date}T${time}`, route_id: routeId, hide_ends: hide, ...(short && { short_route_id: short }) });
+    // The sheet belongs to the map underneath and would lie over the new page.
+    closeSheet();
     navigate(`/ride#id=${made.id}`);
   }
 </script>

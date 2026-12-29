@@ -44,6 +44,7 @@ async function arrange(mara: Person, name: string, short?: string) {
   if (short) await sheet.getByLabel('Zweite, kürzere Länge').selectOption({ label: await sheet.getByRole('option', { name: new RegExp(short) }).innerText() });
   await sheet.getByRole('button', { name: 'Ausfahrt anlegen' }).click();
   await expect(page).toHaveURL(/\/ride#id=\d+$/);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   return page.getByLabel('Link').inputValue();
 }
 
