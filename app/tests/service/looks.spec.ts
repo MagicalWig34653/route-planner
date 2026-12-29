@@ -1,8 +1,9 @@
 // Every page of accounts and server, in its states: nothing sticks out, everything can be hit with a finger.
-// SHOTS=/folder saves pictures as well.
+// SHOTS=folder saves pictures as well; every run on GitHub keeps them as review-pictures.
+import { createHash, randomBytes } from 'node:crypto';
 import { openMap, plan, RAILWAY, REDDEBER } from './planning';
 import { S3 } from './s3';
-import { call, expect, invite, joinWithPasskey, test, useMailbox, type Person } from './service';
+import { appCode, call, expect, invite, joinWithPasskey, joinWithPassword, onMap, signInWithPassword, test, useMailbox, type Person } from './service';
 
 /** Width, height, how much larger the text is. The normal size comes last and stays. */
 const SIZES = [[390, 844, 2], [320, 640, 1], [390, 844, 1], [820, 1180, 1], [1280, 800, 1]] as const;
@@ -24,7 +25,7 @@ async function look(person: Person, name: string) {
       };
     });
     expect(found, `${name} at ${width}${zoom === 1 ? '' : ', large text'}`).toEqual({ sticksOut: false, small: [], squeezed: [], nameless: 0 });
-    if (!process.env.SHOTS || width === 320 || zoom !== 1) continue;
+    if (!process.env.SHOTS || test.info().project.name !== 'desktop' || width === 320 || zoom !== 1) continue;
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme });
       // The whole page, not only what fits on the screen.
@@ -34,6 +35,12 @@ async function look(person: Person, name: string) {
       await page.screenshot({ path: `${process.env.SHOTS}/${name}-${width}-${colorScheme}.png` });
     }
   }
+}
+
+/** A route drawn as a loop, each one different. */
+function drawing(i: number, name: string) {
+  const points = Array.from({ length: 40 }, (_, k) => { const a = (k / 39) * Math.PI * 2; return [10.7 + i / 50 + Math.cos(a) * 0.08 * (1 + 0.3 * Math.sin(a * (i + 2))), 51.84 + Math.sin(a) * 0.05 * (1 + 0.2 * Math.cos(a * 3)), 240 + k]; });
+  return { plan: { name, bike: 'gravel', avoidBigRoads: true, closed: true, points: [0, 20].map((k) => ({ id: `${i}-${k}`, at: points[k].slice(0, 2) })), legs: [{ id: `a${i}`, kind: 'drawn', held: false }, { id: `b${i}`, kind: 'drawn', held: false }] }, lines: [[`a${i}`, { coordinates: points.slice(0, 21), sections: [{ start: 0, surface: 'asphalt', bigRoad: false, oneWay: false, steps: false }] }], [`b${i}`, { coordinates: points.slice(20), sections: [{ start: 0, surface: 'gravel', bigRoad: false, oneWay: false, steps: false }] }]], climb_m: 120 + ((i * 197) % 900), places: [] };
 }
 
 test('pages at the sign-in and behind links', async ({ service, person, mailbox }) => {
@@ -101,6 +108,7 @@ test('account and server pages', async ({ service, mara, person, mailbox, bucket
   await page.getByRole('button', { name: 'Konto löschen' }).click();
   await look(mara, '14-account-delete');
   await service.db.query("INSERT INTO traffic (month, kind, bytes) VALUES ('2026-11', 'map', 48200000000), ('2026-11', 'other', 310000000)");
+  await service.db.query("INSERT INTO storage_use (month, kind, bytes) VALUES ('2026-11', 'map_folder', 4100000000), ('2026-11', 'database', 38000000), ('2026-10', 'map_folder', 3900000000), ('2026-10', 'map_s3', 3900000000)");
   await page.goto(`${service.url}/server`);
   await expect(page.getByText('2 Konten')).toBeVisible();
   await look(mara, '15-server');
@@ -116,10 +124,17 @@ test('account and server pages', async ({ service, mara, person, mailbox, bucket
   await page.reload();
   await expect(page.getByText('Verbunden mit')).toBeVisible();
   await look(mara, '19-storage');
+});
+
+test('moving to another address', async ({ service, mara, person, mailbox }) => {
+  test.slow();
+  const tom = await person(), { page } = mara, address = `http://new.localhost:${service.port}`;
+  await invite(mara, tom, 'Tom', 'tom@example.org');
+  await useMailbox(mara, mailbox.port);
   await page.goto(`${service.url}/server/address`);
   await expect(page.getByLabel('Neue Adresse')).toBeVisible();
   await look(mara, '20-address');
-  await call(page, 'POST', '/api/admin/address', { address: `http://new.localhost:${service.port}` });
+  await call(page, 'POST', '/api/admin/address', { address });
   await page.reload();
   await expect(page.getByText('0 von 2 Konten')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Zur neuen Adresse' })).toBeVisible();
@@ -129,6 +144,122 @@ test('account and server pages', async ({ service, mara, person, mailbox, bucket
   await tom.page.getByRole('button', { name: 'Zur neuen Adresse' }).click();
   await expect(tom.page.getByRole('button', { name: 'Neuen Passkey anlegen' })).toBeVisible();
   await look(tom, '22-welcome');
+  await page.getByRole('button', { name: 'Zur neuen Adresse' }).click();
+  await page.getByRole('button', { name: 'Neuen Passkey anlegen' }).click();
+  await onMap(page);
+  await page.goto(`${address}/server/address`);
+  await page.getByRole('button', { name: 'Per Mail erinnern' }).click();
+  await expect(page.getByRole('status')).toContainText('unterwegs');
+  await look(mara, '23-address-remind');
+  await tom.page.getByRole('button', { name: 'Neuen Passkey anlegen' }).click();
+  await onMap(tom.page);
+  await page.getByRole('button', { name: 'Erneut prüfen' }).click();
+  await expect(page.getByText('2 von 2 Konten')).toBeVisible();
+  await look(mara, '24-address-all-moved');
+  await page.getByRole('button', { name: 'Alte Adresse abschalten' }).click();
+  await look(mara, '25-address-switch-off');
+  await page.getByRole('dialog').getByRole('button', { name: 'Alte Adresse abschalten' }).click();
+  await expect(page.getByLabel('Neue Adresse')).toBeVisible();
+  await look(mara, '26-address-over');
+});
+
+test('maps and pictures on their way to S3 and there', async ({ service, mara, bucket }) => {
+  test.slow();
+  const { page } = mara;
+  await call(page, 'PUT', '/api/admin/storage/s3', { ...S3, bucket });
+  // As while a large map is copied: the lock of the copy is held, and it has noted how far it is.
+  const copying = await service.db.getConnection();
+  await copying.query("DO GET_LOCK(CONCAT('route-planner map copy ', DATABASE()), 0)");
+  await copying.query('REPLACE INTO server_settings (name, value) VALUES (?, ?)', ['map_copy', JSON.stringify({ state: 'running', files: 214, total_bytes: 4.6e9, done_bytes: 1.9e9, error: null })]);
+  await page.goto(`${service.url}/server/storage`);
+  await expect(page.getByText('1,9 GB von 4,6 GB')).toBeVisible();
+  await look(mara, '45-maps-copying');
+  await copying.query("DELETE FROM server_settings WHERE name = 'map_copy'");
+  await copying.query("DO RELEASE_LOCK(CONCAT('route-planner map copy ', DATABASE()))");
+  await call(page, 'POST', '/api/admin/storage/map/copy', {});
+  await expect.poll(async () => (await call(page, 'GET', '/api/admin/storage')).map.copy.state).toBe('done');
+  await call(page, 'POST', '/api/admin/storage/map', { source: 's3' });
+
+  for (let i = 0; i < 30; i++) {
+    const content = randomBytes(40_000);
+    await copying.query("INSERT INTO pictures (user_id, content_type, size, sha256, store, content, created_at) SELECT id, 'image/jpeg', ?, ?, 'database', ?, UTC_TIMESTAMP() FROM users LIMIT 1", [content.length, createHash('sha256').update(content).digest('hex'), content]);
+  }
+  // The thirteenth is held, so the move stays there for a moment.
+  await copying.query('START TRANSACTION');
+  await copying.query('SELECT id FROM pictures WHERE id = 13 FOR UPDATE');
+  await call(page, 'POST', '/api/admin/storage/pictures', { store: 's3' });
+  await page.reload();
+  await expect(page.getByText('12 von 30')).toBeVisible();
+  await look(mara, '46-pictures-moving');
+  await copying.query('COMMIT');
+  copying.release();
+  await expect(page.getByText('Alle 30 Bilder liegen im S3-Speicher')).toBeVisible({ timeout: 75_000 });
+  await look(mara, '47-storage-s3');
+});
+
+test('other ways to sign in', async ({ service, mara, person, mailbox }) => {
+  test.slow();
+  await useMailbox(mara, mailbox.port);
+  await call(mara.page, 'PUT', '/api/admin/settings', { registration: 'open' });
+  const { link } = await call(mara.page, 'POST', '/api/admin/invitations', {}), password = 'ein ziemlich langer Satz';
+  const secret = await joinWithPassword((await person()).page, link, mailbox, 'Tom', 'tom@example.org', password);
+  const abroad = await person({ extraHTTPHeaders: { 'x-forwarded-for': '81.2.69.160' } }), { page } = abroad;
+  await signInWithPassword(page, service.url, 'tom@example.org', password);
+  await expect(page.getByRole('heading', { name: 'Code aus deiner App' })).toBeVisible();
+  await look(abroad, '50-app-code');
+  await page.getByLabel(/^Code/).fill('123456');
+  await page.getByRole('button', { name: 'Anmelden', exact: true }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await look(abroad, '51-app-code-wrong');
+  await page.getByLabel(/^Code/).fill(appCode(secret, 1));
+  await page.getByRole('button', { name: 'Anmelden', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Bist du das?' })).toBeVisible();
+  await look(abroad, '52-mail-code');
+  await page.getByRole('button', { name: 'Zurück zum Anmelden' }).click();
+  await page.getByRole('button', { name: 'Passwort vergessen?' }).click();
+  await look(abroad, '53-forgotten');
+  await page.getByRole('button', { name: 'Zurück zum Anmelden' }).click();
+  await page.getByRole('button', { name: 'Konto anlegen' }).click();
+  await look(abroad, '54-register');
+  await page.getByLabel('E-Mail').fill('jonas@example.org');
+  await page.getByRole('button', { name: 'Link schicken' }).click();
+  await expect(page.getByRole('heading', { name: 'Schau in deine Mails' })).toBeVisible();
+  await look(abroad, '55-look-into-mails');
+});
+
+test('loading, without a connection, without the right', async ({ service, mara, person }) => {
+  test.slow();
+  const { page } = mara, tom = await person();
+  await invite(mara, tom, 'Tom', 'tom@example.org');
+  await tom.page.goto(`${service.url}/server`);
+  await expect(tom.page.getByText('nur Admins')).toBeVisible();
+  await look(tom, '40-not-admin');
+  let go = () => {};
+  const held = new Promise<void>((done) => (go = done));
+  await page.route('**/api/routes', async (route) => { await held; await route.abort(); });
+  await page.goto(`${service.url}/routes`);
+  await expect(page.getByText('Wird geladen').last()).toBeAttached();
+  await page.waitForTimeout(400); // the outline only shows when it takes a moment
+  await look(mara, '41-loading');
+  go();
+  await expect(page.getByRole('button', { name: /Erneut/ })).toBeVisible();
+  await look(mara, '42-no-connection');
+});
+
+test('long lists', async ({ service, mara }) => {
+  test.slow();
+  const { page } = mara;
+  const folders: number[] = [];
+  for (const name of ['Nach der Arbeit', 'Urlaub Annecy', 'Harz mit den Kindern', 'Bikepacking Schwarzwald und Vogesen 2027', 'Arbeitsweg']) folders.push((await call(page, 'POST', '/api/folders', { name })).id);
+  const places = ['Wernigerode', 'Halberstadt', 'Blankenburg', 'Ilsenburg', 'Quedlinburg', 'Schierke', 'Thale', 'Elbingerode'];
+  for (let i = 0; i < 40; i++) await call(page, 'POST', '/api/routes', { ...drawing(i, i % 9 === 4 ? `Über ${places[i % 8]} und den langen Höhenweg nach ${places[(i + 3) % 8]} zurück` : `${places[i % 8]} – ${places[(i * 3 + 1) % 8]}`), folder_id: i % 3 ? folders[i % 5] : null });
+  await page.goto(`${service.url}/routes`);
+  await expect(page.locator('.routes').getByRole('listitem')).toHaveCount(40);
+  await look(mara, '43-routes-many');
+  await service.db.query(`INSERT INTO users (name, email, is_admin, is_blocked, handle, last_seen_on, created_at) VALUES ${Array.from({ length: 34 }, (_, i) => `('${['Anna', 'Ben', 'Clara Marie von der Heydebrand', 'Deniz', 'Elif', 'Finn'][i % 6]} ${i + 1}', 'person${i + 1}@example.org', ${i === 3}, ${i === 7}, RANDOM_BYTES(16), UTC_DATE() - INTERVAL ${i * 4} DAY, UTC_TIMESTAMP())`).join(', ')}`);
+  await page.goto(`${service.url}/server/accounts`);
+  await expect(page.getByRole('region', { name: 'Alle Konten' }).getByRole('listitem')).toHaveCount(35);
+  await look(mara, '44-people-many');
 });
 
 test('routes and saving', async ({ service, mara, person }) => {
@@ -148,8 +279,7 @@ test('routes and saving', async ({ service, mara, person }) => {
   await expect(page.getByRole('button', { name: 'Gesichert' })).toBeVisible();
   await expect.poll(async () => (await call(page, 'GET', '/api/routes')).routes[0].picture, { timeout: 25_000 }).not.toBeNull();
   for (const [i, name] of ['Sonntagsrunde', 'Über Hasserode nach Veckenstedt', 'Rund um Blankenburg', 'Auf den Semnoz', 'Neujahrsrunde'].entries()) {
-    const points = Array.from({ length: 40 }, (_, k) => { const a = (k / 39) * Math.PI * 2; return [10.7 + i / 50 + Math.cos(a) * 0.08 * (1 + 0.3 * Math.sin(a * (i + 2))), 51.84 + Math.sin(a) * 0.05 * (1 + 0.2 * Math.cos(a * 3)), 240 + k]; });
-    await call(page, 'POST', '/api/routes', { plan: { name, bike: 'gravel', avoidBigRoads: true, closed: true, points: [0, 20].map((k) => ({ id: `${i}-${k}`, at: points[k].slice(0, 2) })), legs: [{ id: `a${i}`, kind: 'drawn', held: false }, { id: `b${i}`, kind: 'drawn', held: false }] }, lines: [[`a${i}`, { coordinates: points.slice(0, 21), sections: [{ start: 0, surface: 'asphalt', bigRoad: false, oneWay: false, steps: false }] }], [`b${i}`, { coordinates: points.slice(20), sections: [{ start: 0, surface: 'gravel', bigRoad: false, oneWay: false, steps: false }] }]], climb_m: 300 + i * 210, places: [] });
+    await call(page, 'POST', '/api/routes', drawing(i, name));
   }
   await page.goto(`${service.url}/routes`);
   await expect(page.locator('.routes').getByRole('listitem')).toHaveCount(6);

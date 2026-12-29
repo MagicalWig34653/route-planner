@@ -1,5 +1,5 @@
 // Getting an account, signing in and looking after it, the way people do it.
-import { appCode, call, expect, invite, joinWithPasskey, onMap, openAccount, test, useMailbox } from './service';
+import { appCode, call, expect, invite, joinWithPasskey, joinWithPassword, onMap, openAccount, signInWithPassword, test, useMailbox } from './service';
 
 test('the first admin comes in through the link from the server, with passkeys only', async ({ service, person }) => {
   const mara = await person(), { page } = mara;
@@ -124,26 +124,11 @@ test('something odd at the sign-in: a code by mail, and what to do if it was not
   await useMailbox(mara, mailbox.port);
   const { link } = await call(mara.page, 'POST', '/api/admin/invitations', {});
   const { page } = await person();
-  await page.goto(link);
-  await page.getByLabel('Name').fill('Tom');
-  await page.getByRole('textbox', { name: 'E-Mail' }).fill('tom@example.org');
-  await page.getByRole('radio', { name: /Mit Passwort/ }).check();
-  await page.getByLabel('Passwort', { exact: true }).fill('ein ziemlich langer Satz');
-  await page.getByRole('button', { name: 'Konto anlegen' }).click();
   // The link was handed over, so the address has to be proven.
-  await expect(page.getByText('tom@example.org')).toBeVisible();
-  await page.getByLabel(/^Code/).fill((await mailbox.wait('tom@example.org', 'bestätigst du deine Adresse')).code);
-  await page.getByRole('button', { name: 'Code bestätigen' }).click();
-  const secret = (await page.locator('code').textContent())!;
-  await page.getByLabel(/^Code/).fill(appCode(secret));
-  await page.getByRole('button', { name: 'Code bestätigen' }).click();
-  await page.getByRole('button', { name: 'Ich habe sie gesichert' }).click();
+  const secret = await joinWithPassword(page, link, mailbox, 'Tom', 'tom@example.org', 'ein ziemlich langer Satz');
 
   const thief = await person({ extraHTTPHeaders: { 'x-forwarded-for': '81.2.69.160' } });
-  await thief.page.goto(`${service.url}/login`);
-  await thief.page.getByRole('textbox', { name: 'E-Mail' }).fill('tom@example.org');
-  await thief.page.getByLabel('Passwort', { exact: true }).fill('ein ziemlich langer Satz');
-  await thief.page.getByRole('button', { name: 'Mit Passwort anmelden' }).click();
+  await signInWithPassword(thief.page, service.url, 'tom@example.org', 'ein ziemlich langer Satz');
   await thief.page.getByLabel(/^Code/).fill(appCode(secret, 1));
   await thief.page.getByRole('button', { name: 'Anmelden', exact: true }).click();
   await expect(thief.page.getByRole('heading', { name: 'Bist du das?' })).toBeVisible();
@@ -188,7 +173,13 @@ test('looks after an account: name, address, passkeys, codes, devices, and goes'
   await page.getByRole('dialog').getByRole('button', { name: 'Sichern' }).click();
   await expect(keys).toContainText('Rechner');
   await keys.getByRole('button', { name: /ändern/ }).first().click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Passkey entfernen' }).click();
+  await page.getByRole('dialog', { name: 'Passkey' }).getByRole('button', { name: 'Passkey entfernen' }).click();
+  // Only after asking, with a way out.
+  await page.getByRole('dialog', { name: 'Passkey entfernen?' }).getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(keys.getByRole('listitem')).toHaveCount(2);
+  await keys.getByRole('button', { name: /ändern/ }).first().click();
+  await page.getByRole('dialog', { name: 'Passkey' }).getByRole('button', { name: 'Passkey entfernen' }).click();
+  await page.getByRole('dialog', { name: 'Passkey entfernen?' }).getByRole('button', { name: 'Passkey entfernen' }).click();
   await expect(keys.getByRole('listitem')).toHaveCount(1);
 
   const password = page.getByRole('region', { name: 'Passwort und App' });
