@@ -34,6 +34,7 @@
   dialog[open] { animation: rise 0.22s ease-out; }
   dialog::backdrop { background: #03161b59; }
   .panel { padding: 1rem 1.1rem calc(1.2rem + env(safe-area-inset-bottom)); display: grid; gap: 0.9rem; }
+  h2 { outline: none; font-size: min(1.4rem, 30px); hyphens: auto; }
   header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
   @keyframes rise { from { transform: translateY(2.5rem); opacity: 0; } }
   @media (min-width: 700px) {
