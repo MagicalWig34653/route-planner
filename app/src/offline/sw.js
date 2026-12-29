@@ -4,7 +4,11 @@ const VERSION = '__VERSION__', FILES = __FILES__;
 const CACHE = `app-${VERSION}`, MANIFEST = '/data/manifest.json';
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES.map((file) => new Request(file, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then(async (cache) => {
+    await cache.addAll(FILES.map((file) => new Request(file, { cache: 'reload' })));
+    // The page asked for the list of map data before this worker was there. A server without maps has none yet.
+    await cache.add(MANIFEST).catch(() => {});
+  }).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {

@@ -308,7 +308,8 @@ test('routes and saving', async ({ service, mara, person }) => {
 });
 
 test('rides and planning together', async ({ service, mara, person }) => {
-  test.slow();
+  // Thirteen pages in six sizes each: four minutes on a slow machine.
+  test.setTimeout(480_000);
   const { page } = mara, guest = await person(), { page: kim } = guest;
   await kim.goto(`${service.url}/ride#${'x'.repeat(43)}`);
   await expect(kim.getByRole('alert')).toContainText('gilt nicht mehr');

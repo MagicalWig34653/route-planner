@@ -169,7 +169,7 @@ test('two people plan one route at the same time and see each other', async ({ s
   await finished(jonas.page);
   // Both clear of the buttons and of the credit line, which sits higher where wide fonts make the panel taller.
   await plan(jonas.page, [10.82, 51.866]);
-  await plan(mara.page, [10.77, 51.866]);
+  await plan(mara.page, [10.77, 51.878]);
   await expect(mara.page.getByRole('button', { name: 'Gesichert' })).toBeVisible();
   await expect(jonas.page.locator('.route-point')).toHaveCount(3);
   await jonas.page.unroute('**/api/routes/**');
