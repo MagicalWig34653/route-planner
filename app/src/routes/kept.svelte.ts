@@ -40,6 +40,8 @@ export async function loadShelf(): Promise<Shelf> {
   } catch (error) {
     if (!isOffline(error)) throw error;
     const routes = (await keptRoutes()).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+    // With nothing on this device there is nothing to show but that it did not work, and a way to try again.
+    if (!routes.length) throw error;
     return { routes, folders: [], offline: true, kept: routes.map(({ id }) => id) };
   }
   // What is kept follows the account: gone routes are forgotten, changed ones fetched again.
