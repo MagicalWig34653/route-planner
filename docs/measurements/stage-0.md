@@ -11,10 +11,10 @@ mid-range phone. Everything a server has to store is 15.4 GB of plain files.
 | Question | Result |
 |---|---|
 | Storage for the whole EU | 15.4 GB (table below) |
-| Route in the browser, up to 50 km between two points | 0.1 to 0.9 s typical, 9 out of 10 below 1.5 s |
+| Route in the browser, up to 50 km between two points | 0.1 to 0.9 s typical, 9 out of 10 within 1.7 s, slowest 3.9 s |
 | When a server should calculate | From **50 km between two points** (about 35 km as the crow flies), only for people with an account |
 | Place search without a server | 10 ms typical, below 50 ms at worst; 4 MB once, then up to 1.2 MB per region |
-| Ascent | Ötztaler Radmarathon 5,506 m, published 5,500 m; median 1.0 % off laser data |
+| Ascent | Ötztaler Radmarathon 5,506 m, published 5,500 m; 1.0 % off laser data in the median of 27 routes |
 
 "Mid-range phone" is an assumption: Chromium on an Apple M4 Pro, slowed down four times. No real phone was tested.
 
@@ -48,44 +48,46 @@ parts of neighbouring countries.
 [brouter-rust](https://github.com/jb381/brouter-rust) as WebAssembly (0.5 MB), 240 random routes in the Alps,
 in German uplands and in the dense Rhine/Ruhr/Netherlands area, road and gravel profile. Loading is not part of these times.
 
-| Route length | Routes | No throttling, median | 4x slower: median | 9 of 10 below | slowest | 6x slower: median |
+| Route length | Routes | No throttling, median | 4x slower: median | 9 of 10 within | slowest | 6x slower: median |
 |---|---|---|---|---|---|---|
-| 0 to 15 km | 40 | 0.02 s | 0.1 s | 0.3 s | 0.7 s | 0.1 s |
-| 15 to 30 km | 34 | 0.08 s | 0.4 s | 0.7 s | 1.7 s | 0.6 s |
-| 30 to 50 km | 32 | 0.19 s | 0.9 s | 1.5 s | 3.9 s | 1.3 s |
-| 50 to 75 km | 25 | 0.42 s | 1.8 s | 4.3 s | 8.1 s | 2.9 s |
-| 75 to 100 km | 18 | 0.65 s | 2.8 s | 7.6 s | 16.7 s | 4.3 s |
-| 100 to 150 km | 30 | 1.57 s | 7.7 s | 18.9 s | 26.2 s | 12.1 s |
-| 150 to 250 km | 53 | 3.28 s | 15.6 s | 34.6 s | 69.7 s | 25.0 s |
-| over 250 km | 8 | 5.59 s | 26.7 s | 39.3 s | 41.7 s | 42.1 s |
+| 0 to 15 km | 40 | 0.02 s | 0.1 s | 0.4 s | 0.7 s | 0.1 s |
+| 15 to 30 km | 34 | 0.08 s | 0.4 s | 1.0 s | 1.7 s | 0.6 s |
+| 30 to 50 km | 32 | 0.19 s | 0.9 s | 1.7 s | 3.9 s | 1.3 s |
+| 50 to 75 km | 25 | 0.42 s | 1.8 s | 5.0 s | 8.1 s | 2.9 s |
+| 75 to 100 km | 18 | 0.65 s | 2.8 s | 10.8 s | 16.7 s | 4.3 s |
+| 100 to 150 km | 30 | 1.57 s | 7.7 s | 19.0 s | 26.2 s | 12.1 s |
+| 150 to 250 km | 53 | 3.28 s | 15.6 s | 36.1 s | 69.7 s | 25.0 s |
+| over 250 km | 8 | 5.59 s | 26.7 s | 41.7 s | 41.7 s | 42.1 s |
 
 By beeline and bike:
 
-| Bike, beeline | Routes | No throttling, median | 4x slower: median | 9 of 10 below | slowest | 6x slower: median |
+| Bike, beeline | Routes | No throttling, median | 4x slower: median | 9 of 10 within | slowest | 6x slower: median |
 |---|---|---|---|---|---|---|
-| road, 5 km | 15 | 0.02 s | 0.1 s | 0.2 s | 0.3 s | 0.1 s |
-| road, 10 km | 15 | 0.03 s | 0.1 s | 0.4 s | 1.0 s | 0.2 s |
-| road, 20 km | 15 | 0.11 s | 0.5 s | 1.5 s | 3.1 s | 0.7 s |
-| road, 30 km | 15 | 0.20 s | 0.9 s | 3.0 s | 4.2 s | 1.4 s |
-| road, 50 km | 15 | 0.41 s | 1.8 s | 4.7 s | 8.1 s | 2.7 s |
-| road, 80 km | 15 | 1.08 s | 4.6 s | 10.8 s | 15.6 s | 7.9 s |
-| road, 120 km | 15 | 1.79 s | 9.4 s | 12.3 s | 31.1 s | 14.7 s |
-| road, 160 km | 15 | 3.51 s | 17.5 s | 24.4 s | 41.7 s | 26.1 s |
-| gravel, 5 km | 15 | 0.02 s | 0.1 s | 0.3 s | 2.2 s | 0.1 s |
+| road, 5 km | 15 | 0.02 s | 0.1 s | 0.3 s | 0.3 s | 0.1 s |
+| road, 10 km | 15 | 0.03 s | 0.1 s | 0.5 s | 1.0 s | 0.2 s |
+| road, 20 km | 15 | 0.11 s | 0.5 s | 1.7 s | 3.1 s | 0.7 s |
+| road, 30 km | 15 | 0.20 s | 0.9 s | 3.3 s | 4.2 s | 1.4 s |
+| road, 50 km | 15 | 0.41 s | 1.8 s | 8.0 s | 8.1 s | 2.7 s |
+| road, 80 km | 15 | 1.08 s | 4.6 s | 12.6 s | 15.6 s | 7.9 s |
+| road, 120 km | 15 | 1.79 s | 9.4 s | 19.0 s | 31.1 s | 14.7 s |
+| road, 160 km | 15 | 3.51 s | 17.5 s | 30.6 s | 41.7 s | 26.1 s |
+| gravel, 5 km | 15 | 0.02 s | 0.1 s | 0.5 s | 2.2 s | 0.1 s |
 | gravel, 10 km | 15 | 0.03 s | 0.1 s | 0.7 s | 0.9 s | 0.2 s |
-| gravel, 20 km | 15 | 0.12 s | 0.5 s | 1.3 s | 13.8 s | 0.8 s |
-| gravel, 30 km | 15 | 0.25 s | 1.2 s | 2.2 s | 8.9 s | 1.8 s |
-| gravel, 50 km | 15 | 0.60 s | 2.7 s | 6.4 s | 16.7 s | 4.2 s |
-| gravel, 80 km | 15 | 1.72 s | 9.4 s | 17.5 s | 26.2 s | 13.8 s |
-| gravel, 120 km | 15 | 4.51 s | 22.0 s | 31.7 s | 36.1 s | 37.6 s |
-| gravel, 160 km | 15 | 6.72 s | 34.6 s | 52.7 s | 69.7 s | 55.0 s |
+| gravel, 20 km | 15 | 0.12 s | 0.5 s | 2.6 s | 13.8 s | 0.8 s |
+| gravel, 30 km | 15 | 0.25 s | 1.2 s | 4.0 s | 8.9 s | 1.8 s |
+| gravel, 50 km | 15 | 0.60 s | 2.7 s | 13.4 s | 16.7 s | 4.2 s |
+| gravel, 80 km | 15 | 1.72 s | 9.4 s | 19.9 s | 26.2 s | 13.8 s |
+| gravel, 120 km | 15 | 4.51 s | 22.0 s | 32.0 s | 36.1 s | 37.6 s |
+| gravel, 160 km | 15 | 6.72 s | 34.6 s | 62.1 s | 69.7 s | 55.0 s |
 
 The WebAssembly version is about 1.2 times slower than the same code compiled for the machine. Moving it into a
 worker does not change the time, but keeps the page responsive.
 
-**The limit.** Below 50 km waiting is short even in bad cases. Beyond it the slowest tenth takes more than four
-seconds, beyond 100 km a quarter of a minute and more. The app does not know the length beforehand, so it decides
-by the beeline: 35 km (route length divided by beeline is 1.43 in the median). It applies to each pair of neighbouring points,
+**The limit.** Below 50 km waiting is short even in bad cases. Between 50 and 75 km one route in
+ten takes more than 5 seconds (slowest 8.1), between 100 and 150 km more than 19 seconds. The app does not know the length beforehand, so it decides
+by the beeline: 35 km (route length divided by beeline is 1.43 in the median). That is only an approximation: 14 of the 120
+measured routes with a beeline below 35 km turned out 54 to 225 km long, all in the Alps, and stay in the browser even with an account. The slowest of
+them took 13.8 s. It applies to each pair of neighbouring points,
 not to the whole tour: a 200 km tour with a point every 30 km stays in the browser. Without an account the browser
 always calculates, long legs just take longer.
 
@@ -93,14 +95,16 @@ always calculates, long legs just take longer.
 
 First route on a fresh page, nothing cached. The browser loads only blocks of 32 KB in an ellipse around both points.
 
+Time until the first route appears, loading and calculating together, shortest to longest measured:
+
 | Beeline | Data | Good connection (20 Mbit/s, 50 ms) | Poor connection (1 Mbit/s, 400 ms) |
 |---|---|---|---|
-| 5 km | 0.4 to 0.9 MB | about 1 s | about 9 s |
-| 10 km | about 0.9 MB | about 1 s | about 9 s |
-| 20 km | 1.5 to 3.3 MB | 1 to 2 s | 17 to 29 s |
-| 50 km | 6 to 7 MB | 5 to 6 s | not measured |
+| 5 km | 0.3 to 1.2 MB | 0.6 to 1.4 s | 5.5 to 13.6 s |
+| 10 km | 0.6 to 2.1 MB | 0.7 to 3.2 s | 8.0 to 23.7 s |
+| 20 km | 1.1 to 4.9 MB | 1.1 to 5.2 s | 16.0 to 42.7 s |
+| 50 km | 3.9 to 8.4 MB | 3.3 to 14.4 s | not measured |
 
-Medians of three or four routes per region, so read them as orders of magnitude. The app should load the visible region
+Eight routes per row on the good connection, six on the poor one, so read them as orders of magnitude. The app should load the visible region
 before the first point is set.
 
 ## Place search
@@ -136,8 +140,10 @@ terrain differ by more than 20 m (tunnels, bridges), the height from the road ne
 | Timmelsjoch from St. Leonhard, 30 km | 1,724 to 1,820 m | 1,900 m |
 | Sellaronda, 52 km | 1,650 m | 1,707 m |
 
-Against laser scans on 22 ordinary routes, terrain at zoom 11 is 1.0 % off in the median, at worst 11 % too low or 9 % too
-high. Heights from the road network alone are up to 36 % too low in hilly country. Terrain alone counts the mountain
+Against laser scans on 27 ordinary routes, the result is 1.0 % off in the median. On the 22 routes with at least 50 m of
+ascent it is at worst 11 % too low or 9 % too high. The other 5 are nearly flat; there a few metres are a large share: at worst
+35 m instead of 46 m (24 % too low) and 46 m instead of 40 m (15 % too high). Heights from the road
+network alone are up to 41 % too low (27 m instead of 46 m, 70 m instead of 110 m). Terrain alone counts the mountain
 above a tunnel: 2,149 m on the Timmelsjoch.
 
 ## Known gaps

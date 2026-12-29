@@ -185,11 +185,13 @@ export class Planner {
   /** Opens a GPX file. Throws NoTrack when there is nothing to ride. */
   open(bytes: Uint8Array<ArrayBuffer>, fileName: string) {
     const { plan, lines } = readGpx(bytes, fileName);
+    this.drawing = false;
     this.#apply(() => ({ plan: { ...plan, bike: this.plan.bike, avoidBigRoads: this.plan.avoidBigRoads }, lines }));
   }
   /** Puts another plan on the map, with the lines that are known. */
   load(plan: Plan, lines: [string, Line][]) {
     this.selection = null;
+    this.drawing = false;
     this.#apply(() => ({ plan, lines }));
   }
   /** A newer state from somebody planning along. Undo would take back their changes too, so it starts afresh. */

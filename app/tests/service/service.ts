@@ -38,13 +38,14 @@ function wholeData(to: string) {
   }
 }
 
-async function startService() {
+async function startService(mapData: boolean) {
   const name = `rp_ui_${randomBytes(6).toString('hex')}`;
   const root = createPool(DATABASE);
   await root.query(`CREATE DATABASE ${name}`);
   const port = await freePort(), url = `http://localhost:${port}`;
   const folder = mkdtempSync(join(tmpdir(), 'route-planner-')), data = join(folder, 'data');
-  wholeData(data);
+  if (mapData) wholeData(data);
+  else mkdirSync(data);
   mkdirSync(join(folder, 'cache'));
   const env = {
     PATH: process.env.PATH, RUST_LOG: 'warn', DATABASE_URL: `${DATABASE}/${name}`,
@@ -66,6 +67,12 @@ async function startService() {
     log: () => log,
     /** The server is gone, as far as a browser can tell the same as no network. */
     halt: () => new Promise<void>((resolve) => { if (child.exitCode !== null || child.signalCode) return resolve(); child.once('exit', () => resolve()); child.kill('SIGKILL'); }),
+    /** Map data put into the S3 storage set up in the app, as from a computer that has it. */
+    pushData() {
+      const elsewhere = join(folder, 'elsewhere');
+      wholeData(elsewhere);
+      execFileSync(PROGRAM, ['data', 'push'], { env: { ...env, ROUTE_PLANNER_DATA_DIR: elsewhere }, stdio: 'pipe' });
+    },
     /** Address of the first admin's page, as the command on the server prints it. */
     adminLink: () => execFileSync(PROGRAM, ['admin-link'], { env, encoding: 'utf8' }).match(/http\S+#\S+/)![0],
     async stop() {
@@ -106,6 +113,8 @@ export type Person = Awaited<ReturnType<typeof newPerson>>;
 export type Service = Awaited<ReturnType<typeof startService>>;
 
 interface Fixtures {
+  /** false: a fresh server that has no map data yet. */
+  mapData: boolean;
   service: Service;
   mailbox: Awaited<ReturnType<typeof openMailbox>>;
   person: (options?: object) => Promise<Person>;
@@ -115,8 +124,9 @@ interface Fixtures {
 }
 
 export const test = base.extend<Fixtures>({
-  service: async ({}, use, info) => {
-    const service = await startService();
+  mapData: [true, { option: true }],
+  service: async ({ mapData }, use, info) => {
+    const service = await startService(mapData);
     await use(service);
     if (info.status !== info.expectedStatus) console.log(service.log());
     await service.stop();
@@ -138,11 +148,13 @@ export const test = base.extend<Fixtures>({
       await person.context.close();
     }
   },
-  mara: async ({ service, person }, use) => {
+  mara: async ({ service, person, mapData }, use) => {
     const mara = await person();
     await joinWithPasskey(mara.page, service.adminLink(), 'Mara', 'mara@example.org');
     await mara.page.getByRole('button', { name: 'Später' }).click();
-    await onMap(mara.page);
+    // Without map data there is no map to arrive on; the screen says so instead.
+    if (mapData) await onMap(mara.page);
+    else await expect(mara.page.getByRole('heading', { name: 'Es fehlen Kartendaten' })).toBeVisible();
     await use(mara);
   },
   bucket: async ({}, use) => {

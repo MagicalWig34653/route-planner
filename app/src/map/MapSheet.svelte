@@ -28,7 +28,7 @@
       <h3>Belag</h3>
       <ul>
         <li><i class="line asphalt"></i>Asphalt</li>
-        <li><i class="line rough"></i>Pflaster, rau</li>
+        <li><i class="line rough"></i>Rau, Pflaster</li>
         <li><i class="line gravel"></i>Schotter</li>
         <li><i class="line unknown"></i>unbekannt</li>
       </ul>
@@ -39,7 +39,7 @@
         <li><i class="band local"></i>lokal</li>
         <li><i class="lanes"></i>Radstreifen</li>
       </ul>
-      <p class="soft">Das breite Band zeigt eine ausgeschilderte Route, die Linie darin den Belag. „Unbekannt“ heißt: In OpenStreetMap steht dazu nichts.</p>
+      <p class="soft">Das breite Band zeigt eine ausgeschilderte Route, die Linie darin den Belag. „Unbekannt“ heißt: In OpenStreetMap steht dazu nichts. Deine Strecke ist rot und trägt dieselben Muster in Weiß.</p>
     </section>
   {/if}
 </Sheet>

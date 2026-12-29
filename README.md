@@ -90,6 +90,8 @@ data key become Docker secrets.
 deploy/swarm/setup.sh --public-url https://routes.example.org --db-host db.example.org
 ```
 
+Give it a subdomain of its own with HTTPS, also next to other services: passkeys need it and belong to that name.
+
 The port is published on the node itself; close it to the outside with a firewall. Details, the SQL for the database and
 the data key: [README of the branch `deploy`](deploy/branch/README.md).
 

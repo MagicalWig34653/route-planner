@@ -4,12 +4,14 @@
   import type { Planner } from '../planner.svelte';
   import { PLACE_KINDS } from '../words';
 
-  let { planner, bounds, onpick, placeholder = 'Ort oder Straße' }: { planner: Pick<Planner, 'search'>; placeholder?: string; bounds: () => Bounds; onpick: (hit: Hit) => void } = $props();
+  let { planner, bounds, onpick, placeholder: wording = 'Ort oder Straße' }: { planner: Pick<Planner, 'search'>; placeholder?: string; bounds: () => Bounds; onpick: (hit: Hit) => void } = $props();
   let text = $state(''), open = $state(false), failed = $state(false), box: HTMLDivElement;
   let found = $state.raw<{ for: string; here: Hit[]; elsewhere: Hit[] } | null>(null);
   const groups = $derived(found ? [{ title: 'Im Kartenausschnitt', hits: found.here }, { title: 'Weiter weg', hits: found.elsewhere }].filter(({ hits }) => hits.length) : []);
   let question = 0;
   const id = $props.id();
+  /** Very large text leaves room for one short word. */
+  const placeholder = $derived(parseFloat(getComputedStyle(document.documentElement).fontSize) > 24 ? 'Suche' : wording);
 
   async function ask() {
     const ticket = ++question, wanted = text.trim();

@@ -182,3 +182,28 @@ test('moves to another address: everybody is led over, then the old one goes', a
   await page.getByRole('button', { name: 'Mit Passkey anmelden' }).click();
   await onMap(page);
 });
+
+test.describe('a fresh server without map data', () => {
+  test.use({ mapData: false });
+
+  test('the admin gets from the map to the storage, takes the maps from S3 and arrives on the map', async ({ mara, service, bucket }) => {
+    test.slow();
+    const { page } = mara;
+    await page.getByRole('button', { name: 'Speicher öffnen' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Speicher' })).toBeVisible();
+    await page.getByLabel('Adresse').fill(S3.endpoint);
+    await page.getByLabel('Name des Speichers').fill(bucket);
+    await page.getByLabel('Region').fill(S3.region);
+    await page.getByLabel('Zugangskennung').fill(S3.access_key);
+    await page.getByLabel('Geheimer Schlüssel').fill(S3.secret_key);
+    await page.getByRole('button', { name: 'Verbinden' }).click();
+    await expect(page.getByText(`Verbunden mit ${bucket}`)).toBeVisible();
+    service.pushData();
+    await page.getByRole('radio', { name: /Aus dem S3-Speicher/ }).check();
+    await expect(page.getByText(/^Stand der Daten:/)).toBeVisible();
+    await page.getByRole('button', { name: 'Server verwalten' }).click();
+    await page.getByRole('button', { name: 'Konto' }).click();
+    await page.getByRole('button', { name: 'Karte' }).click();
+    await onMap(page);
+  });
+});

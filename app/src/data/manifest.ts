@@ -12,8 +12,15 @@ export interface Manifest {
 /** Address of a data file. The version makes every map edition a new address, so browsers may keep files for long. */
 export const dataUrl = (path: string, version: string) => new URL(`/data/${path}?v=${version}`, self.location.origin).href;
 
+/** The server answered, but without the list of map data. 404: it has none yet. */
+export class NoManifest extends Error {
+  constructor(readonly status: number) {
+    super(`manifest: ${status}`);
+  }
+}
+
 export async function loadManifest(): Promise<Manifest> {
   const response = await fetch('/data/manifest.json');
-  if (!response.ok) throw new Error(`manifest: ${response.status}`);
+  if (!response.ok) throw new NoManifest(response.status);
   return response.json();
 }

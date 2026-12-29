@@ -14,6 +14,9 @@ export function duration(minutes: number) {
   return hours ? `${hours} Std ${rounded % 60} Min` : `${rounded} Min`;
 }
 
+/** Shown for the own position, never part of a route: its name may be passed on. */
+export const HERE = 'Dein Standort';
+
 /** A name for a route that has none, from the towns along the way. */
 export function suggestedName({ plan, nameOf }: Planner) {
   const names = plan.points.map(({ at }) => nameOf(at)).filter((name) => name !== undefined);
@@ -22,7 +25,7 @@ export function suggestedName({ plan, nameOf }: Planner) {
 }
 
 export const SURFACES: { surface: Surface; text: string }[] = [
-  { surface: 'asphalt', text: 'Asphalt' }, { surface: 'rough', text: 'Pflaster, rau' }, { surface: 'gravel', text: 'Schotter' }, { surface: 'unknown', text: 'unbekannt' },
+  { surface: 'asphalt', text: 'Asphalt' }, { surface: 'rough', text: 'Rau, Pflaster' }, { surface: 'gravel', text: 'Schotter' }, { surface: 'unknown', text: 'unbekannt' },
 ];
 export const BIKES: { value: Bike; text: string }[] = [{ value: 'road', text: 'Rennrad' }, { value: 'gravel', text: 'Gravel' }];
 

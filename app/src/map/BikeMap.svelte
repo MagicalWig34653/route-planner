@@ -36,6 +36,8 @@
     });
     created.touchZoomRotate.disableRotation();
     created.addControl(new AttributionControl({ compact: true }), 'bottom-right');
+    // The sources fold up on the first tap, as they do on the first move, so that they never lie over a point.
+    created.once('click', () => element.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
     created.addControl(new ScaleControl({ maxWidth: 90 }), 'bottom-left');
     created.on('moveend', () => {
       if (shows) return;
@@ -68,6 +70,9 @@
   .map :global(canvas:focus-visible) { outline: 3px solid var(--focus); outline-offset: -3px; }
   .map :global(.maplibregl-ctrl-bottom-left), .map :global(.maplibregl-ctrl-bottom-right) { bottom: var(--map-bottom, 0); }
   .map :global(.maplibregl-ctrl-bottom-left) { left: var(--map-left, 0); }
+  /* On phones the unfolded sources take the whole width, so the scale stands above them. */
+  @media (max-width: 759px) { .map:has(:global(.maplibregl-compact-show)) :global(.maplibregl-ctrl-bottom-left) { bottom: calc(var(--map-bottom, 0px) + 1.7rem); } }
+  .map :global(.maplibregl-ctrl-scale) { pointer-events: none; } /* a point below it can be tapped */
   .map :global(.maplibregl-ctrl-attrib) { background: color-mix(in srgb, var(--surface) 85%, transparent); color: var(--ink); font: min(0.72rem, 15px) var(--font); }
   .map :global(.maplibregl-ctrl-attrib a) { color: var(--ink); }
   .map :global(.maplibregl-ctrl-attrib.maplibregl-compact) { background-color: var(--surface); }
