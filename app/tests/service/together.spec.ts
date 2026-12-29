@@ -167,8 +167,8 @@ test('two people plan one route at the same time and see each other', async ({ s
   await jonas.page.evaluate(() => localStorage.setItem('map-view', '[10.79,51.835,11]'));
   await jonas.page.reload();
   await finished(jonas.page);
-  await plan(jonas.page, SILSTEDT);
-  // Clear of the credit line above the panel, which is open until the first tap.
+  // Both clear of the buttons and of the credit line, which sits higher where wide fonts make the panel taller.
+  await plan(jonas.page, [10.82, 51.866]);
   await plan(mara.page, [10.77, 51.866]);
   await expect(mara.page.getByRole('button', { name: 'Gesichert' })).toBeVisible();
   await expect(jonas.page.locator('.route-point')).toHaveCount(3);
