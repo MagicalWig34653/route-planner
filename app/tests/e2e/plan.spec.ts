@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { validateXML } from 'xmllint-wasm';
 import { expect, mapReady, test } from './app';
 
@@ -29,8 +29,11 @@ async function plan(page: Page, ...places: Place[]) {
   if (places.length > 1) await finished(page);
 }
 const finished = (page: Page) => expect(page.getByRole('group', { name: 'Deine Strecke' })).toContainText('bergauf', { timeout: 20_000 });
-/** Waits until something no longer moves. */
-async function settled(what: Locator) {
+/** Waits until the panel has risen to its new height: the route is finished, its buttons are in view and the profile no longer moves. */
+async function settled(page: Page) {
+  const load = page.getByRole('button', { name: 'Herunterladen' }), what = page.getByRole('figure', { name: 'Höhenprofil' });
+  await expect(load).toBeEnabled();
+  await expect(load).toBeInViewport({ ratio: 1 });
   let last = -1;
   await expect.poll(async () => { const { y } = (await what.boundingBox())!, still = y === last; last = y; return still; }, { intervals: [250] }).toBe(true);
 }
@@ -206,7 +209,7 @@ test('big roads are avoided, and marked and listed when somebody allows them', a
 test('shows ways out at a place in the profile', async ({ page, open, hasTouch }) => {
   await open({ view: VIEW });
   await plan(page, RAILWAY, REDDEBER, SILSTEDT);
-  await settled(page.getByRole('figure', { name: 'Höhenprofil' }));
+  await settled(page);
   const profile = page.getByRole('figure', { name: 'Höhenprofil' }).getByRole('presentation'), { width } = (await profile.boundingBox())!;
   const place = { position: { x: width / 2, y: 25 } };
   await (hasTouch ? profile.tap(place) : profile.click(place));
@@ -226,21 +229,18 @@ test('shows ways out at a place in the profile', async ({ page, open, hasTouch }
 });
 
 test('the profile stays under the finger until it is lifted', async ({ page, open }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // on a slow machine a rising panel would put a button under the press
   await open({ view: VIEW });
   await plan(page, RAILWAY, REDDEBER, SILSTEDT);
+  await settled(page);
   const profile = page.getByRole('figure', { name: 'Höhenprofil' }).getByRole('presentation'), exits = page.getByRole('region', { name: 'Abkürzen' });
-  // Measured from the top of the content: the panel may still be rising.
-  const place = () => profile.evaluate((e) => e.getBoundingClientRect().top - (e.closest('.first') ?? e.closest('.strip'))!.getBoundingClientRect().top);
-  const before = await place(), { width } = (await profile.boundingBox())!;
-  await expect(async () => {
-    await page.mouse.up();
-    await profile.hover({ position: { x: width / 3, y: 25 } });
-    await page.mouse.down();
-    await expect(page.locator('.route-marked')).toBeVisible({ timeout: 1000 });
-  }).toPass();
+  const { y, width } = (await profile.boundingBox())!;
+  await profile.hover({ position: { x: width / 3, y: 25 } });
+  await page.mouse.down();
+  await expect(page.locator('.route-marked')).toBeVisible();
   await profile.hover({ position: { x: width / 2, y: 25 } });
-  expect(await place()).toBeCloseTo(before, 0);
   await expect(exits).toBeEmpty();
+  expect((await profile.boundingBox())!.y).toBeCloseTo(y, 0);
   await page.mouse.up();
   await expect(exits).toContainText(/zurück zum Start/);
 });
