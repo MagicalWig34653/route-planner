@@ -4,8 +4,8 @@
   import Icon, { type IconName } from './Icon.svelte';
 
   interface Props extends HTMLButtonAttributes {
-    /** main: the one most likely action of a view. danger: removes something, never the highlighted one. floating: round button on the map. */
-    look?: 'main' | 'quiet' | 'danger' | 'plain' | 'floating';
+    /** main: the one most likely action of a view. danger: removes something, never the highlighted one. done: says that it happened, with disabled. floating: round button on the map. */
+    look?: 'main' | 'quiet' | 'danger' | 'done' | 'plain' | 'floating';
     icon?: IconName;
     /** Name for screen readers and tooltip, needed when there is no text. */
     label?: string;
@@ -34,6 +34,7 @@
   .floating { background: var(--surface); box-shadow: var(--shadow), inset 0 0 0 1px var(--floating-edge); }
   button[aria-pressed='true'].floating { background: var(--selected); color: var(--on-selected); }
   button:disabled { opacity: 0.45; cursor: default; }
+  .done:disabled { opacity: 1; background: none; }
   .floating:disabled { opacity: 1; color: color-mix(in srgb, var(--ink) 38%, var(--surface)); }
   @media (hover: hover) {
     button:not(:disabled):hover { background: var(--fill-pressed); }
