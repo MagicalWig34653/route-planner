@@ -32,7 +32,7 @@ async function look(person: Person, name: string) {
       await page.waitForTimeout(150); // colours pass from element to element
       const tall = await page.evaluate(() => (document.querySelector('dialog[open]') ? 0 : (document.querySelector('.page')?.scrollHeight ?? 0)));
       await page.setViewportSize({ width, height: Math.max(height, tall) });
-      await page.screenshot({ path: `${process.env.SHOTS}/${name}-${width}-${colorScheme}.png` });
+      await page.screenshot({ path: `${process.env.SHOTS}/${name}-${width}-${colorScheme}.png`, animations: 'disabled' });
     }
   }
 }
@@ -196,6 +196,7 @@ test('maps and pictures on their way to S3 and there', async ({ service, mara, b
   await copying.query('COMMIT');
   copying.release();
   await expect(page.getByText('Alle 30 Bilder liegen im S3-Speicher')).toBeVisible({ timeout: 75_000 });
+  await expect(page.getByRole('radio', { name: 'Aus dem S3-Speicher Die Kopie dort' })).toBeChecked(); // no longer to be copied first
   await look(mara, '47-storage-s3');
 });
 
