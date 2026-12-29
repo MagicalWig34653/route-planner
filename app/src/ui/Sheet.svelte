@@ -4,11 +4,11 @@
   import Button from './Button.svelte';
 
   let { title, open = $bindable(false), children }: { title: string; open?: boolean; children: Snippet } = $props();
-  let dialog: HTMLDialogElement;
+  let dialog: HTMLDialogElement, heading: HTMLElement | undefined = $state();
   const id = $props.id();
 
   $effect(() => {
-    if (open && !dialog.open) dialog.showModal();
+    if (open && !dialog.open) { dialog.showModal(); heading?.focus(); }
     if (!open && dialog.open) dialog.close();
   });
 </script>
@@ -19,7 +19,7 @@
   {#if open}
     <div class="panel">
       <header>
-        <h2 {id}>{title}</h2>
+        <h2 {id} bind:this={heading} tabindex="-1">{title}</h2>
         <Button look="quiet" icon="close" label="Schließen" onclick={() => dialog.close()} />
       </header>
       {@render children()}
@@ -32,6 +32,7 @@
   dialog[open] { animation: rise 0.22s ease-out; }
   dialog::backdrop { background: #03161b59; }
   .panel { padding: 1rem 1.1rem calc(1.2rem + env(safe-area-inset-bottom)); display: grid; gap: 0.9rem; }
+  h2 { outline: none; font-size: min(1.4rem, 30px); hyphens: auto; }
   header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
   @keyframes rise { from { transform: translateY(2.5rem); opacity: 0; } }
   @media (min-width: 700px) {

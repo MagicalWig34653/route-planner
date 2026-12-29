@@ -7,7 +7,9 @@
   let start = $state<{ y: number; moved: boolean } | null>(null);
   const GRIP = 30, LOW = 150;
 
-  const middle = $derived(Math.min(GRIP + firstHeight, sheetHeight));
+  // With very large text the map keeps a third of the screen; the rest of the panel is a pull away.
+  const largeText = parseFloat(getComputedStyle(document.documentElement).fontSize) > 24;
+  const middle = $derived(Math.min(GRIP + firstHeight, sheetHeight, largeText ? innerHeight * 0.6 : Infinity));
   const rest = $derived(high ? sheetHeight : low ? Math.min(LOW, middle) : middle);
   const shown = $derived(Math.max(Math.min(LOW, middle), Math.min(sheetHeight, rest - pull)));
   $effect(() => { if (!start && !high) visible = rest; });

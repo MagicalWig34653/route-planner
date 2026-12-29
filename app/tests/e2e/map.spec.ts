@@ -30,6 +30,20 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
+test('shows the whole country, also where no heights are known', async ({ open, requests }) => {
+  await open({ view: [10.45, 51.2, 5.4] }); // reports every error on the console
+  expect(requests.some(({ url }) => url.pathname.endsWith('terrain.pmtiles'))).toBe(true);
+});
+
+test('a page for the account does not load the map underneath until it is shown', async ({ page, server, requests }) => {
+  await page.goto(`http://127.0.0.1:${server.port}/login`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Anmelden' })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  expect(requests.filter(({ url }) => url.pathname.startsWith('/data/')).map(({ url }) => url.pathname)).toEqual([]);
+  await page.getByRole('navigation').getByRole('button').first().click();
+  await mapReady(page);
+});
+
 test('the page itself never scrolls, so the panel stays off the map', async ({ page, open }) => {
   await open();
   const moved = await page.evaluate(() => {
