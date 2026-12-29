@@ -3,7 +3,7 @@
   import { confirmation } from './account/confirmation.svelte';
   import Moved from './account/Moved.svelte';
   import { loadSession, session } from './account/session.svelte';
-  import { loadManifest } from './data/manifest';
+  import { loadManifest, NoManifest } from './data/manifest';
   import BikeMap from './map/BikeMap.svelte';
   import Planner from './planner/ui/Planner.svelte';
   import MapSheet from './map/MapSheet.svelte';
@@ -19,8 +19,19 @@
   const roomy = new MediaQuery('min-width: 1100px');
   let map: MapLibre | undefined = $state.raw();
   const view = $derived(viewFor(location.path));
+  let failed = false;
+  function load() {
+    const next = loadManifest();
+    failed = false;
+    next.catch(() => (failed = true));
+    loading = next;
+  }
   // The map loads when it is first shown and stays from then on: whoever opens an account page does not wait for it.
-  $effect(() => { if (!view) loading ??= loadManifest(); });
+  // After a failure it is tried anew on the way back from a page, which may have put it right.
+  $effect(() => {
+    if (!view) { if (!loading) load(); }
+    else if (failed) loading = undefined;
+  });
 
   // Without a connection the map still works; pages that need the account say so themselves.
   if (session.me === undefined) loadSession().catch(() => {});
@@ -46,11 +57,23 @@
       </Planner>
     {/if}
     <MapSheet bind:open={choosingMap} />
-  {:catch}
+  {:catch problem}
+    {const answered = $derived(problem instanceof NoManifest)}
+    {const user = $derived(answered ? session.me?.user : undefined)}
     <div class="message" role="alert">
-      <h2>Die Karte lädt nicht</h2>
-      <p>Prüfe deine Internetverbindung und versuche es noch einmal.</p>
-      <Button onclick={() => (loading = loadManifest())}>Erneut versuchen</Button>
+      {#if answered && problem.status === 404}
+        <h2>Es fehlen Kartendaten</h2>
+        <p>Auf diesem Server liegen noch keine Kartendaten.
+          {#if user?.is_admin}Lege sie in den Ordner „data“ auf dem Server oder verbinde einen S3-Speicher, in dem sie liegen.
+          {:else}Wer den Server betreibt, richtet sie ein.{/if}</p>
+      {:else}
+        <h2>Die Karte lädt nicht</h2>
+        <p>{answered ? 'Der Server antwortet gerade nicht. Versuche es gleich noch einmal.' : 'Prüfe deine Internetverbindung und versuche es noch einmal.'}</p>
+      {/if}
+      {#if user?.is_admin}<Button look="main" icon="server" onclick={() => navigate('/server/storage')}>Speicher öffnen</Button>{/if}
+      <Button onclick={load}>Erneut versuchen</Button>
+      {#if answered && session.me === null}<Button look="plain" icon="person" onclick={() => navigate('/login')}>Anmelden</Button>
+      {:else if user && !user.is_admin}<Button look="plain" icon="person" onclick={() => navigate('/account')}>Konto</Button>{/if}
     </div>
   {/await}{/if}
 </main>
@@ -78,5 +101,7 @@
     .search { display: none; }
     .panel { inset: 1rem auto 1rem 1rem; width: min(23rem, 44vw); border-radius: 1.6rem; align-content: start; }
   }
-  .message { height: 100%; display: grid; gap: 0.8rem; place-content: center; justify-items: center; text-align: center; padding: 2rem; }
+  /* Scrolls instead of cutting off when the text is large. */
+  .message { height: 100%; overflow: auto; display: grid; gap: 0.8rem; justify-content: center; align-content: safe center; justify-items: center; text-align: center; padding: 2rem; }
+  .message p { max-width: 26rem; text-wrap: balance; }
 </style>

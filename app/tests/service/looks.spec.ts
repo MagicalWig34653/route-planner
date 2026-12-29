@@ -305,3 +305,21 @@ test('routes and saving', async ({ service, mara, person }) => {
   await expect(guest.page.getByText('brauchst du ein Konto')).toBeVisible();
   await look(guest, '37-routes-signed-out');
 });
+
+test.describe('a fresh server without map data', () => {
+  test.use({ mapData: false });
+
+  test('the map says what is missing, to the admin and to everybody else', async ({ mara, person, service }) => {
+    test.slow();
+    await look(mara, '40-map-no-data-admin');
+    const visitor = await person();
+    await visitor.page.goto(service.url);
+    await expect(visitor.page.getByRole('heading', { name: 'Es fehlen Kartendaten' })).toBeVisible();
+    await look(visitor, '41-map-no-data-visitor');
+    await mara.page.setViewportSize({ width: 390, height: 844 });
+    await mara.page.getByRole('button', { name: 'Speicher öffnen' }).click();
+    await expect(mara.page.getByRole('heading', { level: 1, name: 'Speicher' })).toBeVisible();
+    await expect(mara.page.getByText('Es fehlen Kartendaten').first()).toBeVisible();
+    await look(mara, '42-storage-no-data');
+  });
+});

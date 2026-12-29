@@ -85,3 +85,53 @@ test('says what to do when the map cannot be loaded', async ({ page, server }) =
   await page.getByRole('button', { name: 'Erneut versuchen' }).click();
   await expect(page.getByRole('button', { name: 'Karte wählen' })).toBeVisible();
 });
+
+/** A server without map data: it answers, but has no file to give. */
+const noMapData = (page: import('@playwright/test').Page) => page.route('**/data/manifest.json', (route) => route.fulfill({ status: 404 }));
+
+/** Signed in as the service would report it, without one. */
+async function signedIn(page: import('@playwright/test').Page, isAdmin: boolean) {
+  await page.addInitScript(() => localStorage.setItem('signed-in', 'yes'));
+  await page.route('**/api/me', (route) => route.fulfill({ json: { user: { name: 'Mara', email: 'mara@example.org', is_admin: isAdmin }, recovery_codes_left: 8, moved_to: null } }));
+}
+
+test('without map data it says so, not that the internet is missing, and leads to the sign-in', async ({ page, server }) => {
+  await noMapData(page);
+  await page.goto(`http://127.0.0.1:${server.port}/`);
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('Es fehlen Kartendaten');
+  await expect(alert).not.toContainText('Internetverbindung');
+  await alert.getByRole('button', { name: 'Anmelden' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Anmelden' })).toBeVisible();
+});
+
+test('without map data an admin gets to the storage page, and the map is loaded anew on the way back', async ({ page, server }) => {
+  let missing = true;
+  await page.route('**/data/manifest.json', (route) => (missing ? route.fulfill({ status: 404 }) : route.continue()));
+  await signedIn(page, true);
+  await page.goto(`http://127.0.0.1:${server.port}/`);
+  await page.getByRole('alert').getByRole('button', { name: 'Speicher öffnen' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Speicher' })).toBeVisible();
+  missing = false;
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'Karte wählen' })).toBeVisible();
+});
+
+test('without map data somebody who is not an admin gets to the account', async ({ page, server }) => {
+  await noMapData(page);
+  await signedIn(page, false);
+  await page.goto(`http://127.0.0.1:${server.port}/`);
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('Wer den Server betreibt');
+  await expect(alert.getByRole('button', { name: 'Speicher öffnen' })).toHaveCount(0);
+  await alert.getByRole('button', { name: 'Konto' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Konto' })).toBeVisible();
+});
+
+test('a server in trouble is not blamed on the internet', async ({ page, server }) => {
+  await page.route('**/data/manifest.json', (route) => route.fulfill({ status: 502 }));
+  await page.goto(`http://127.0.0.1:${server.port}/`);
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('Der Server antwortet gerade nicht');
+  await expect(alert).not.toContainText('Internetverbindung');
+});
