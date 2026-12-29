@@ -346,9 +346,9 @@ test('keeps the plan and helps when the network is gone', async ({ page, server 
   await finished(page);
 });
 
-test('text twice as large stays readable and leaves the map usable', async ({ page, open }) => {
+test('text twice as large stays readable and leaves the map usable', async ({ page, open, isMobile }) => {
   await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => document.head.insertAdjacentHTML('beforeend', '<style>html { font-size: 200% !important }</style>')));
-  await open({ view: [10.82, 51.815, 11] }); // both places in the part that the large panel and buttons leave free
+  await open({ view: isMobile ? [10.82, 51.789, 10.5] : VIEW }); // both places in the part that the large panel and buttons leave free
   await plan(page, RAILWAY, REDDEBER);
   const problems = () => page.evaluate(() => {
     const box = (e: Element) => e.getBoundingClientRect(), name = (e: Element) => e.getAttribute('aria-label') ?? e.textContent!.trim();

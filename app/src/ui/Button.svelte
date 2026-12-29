@@ -44,6 +44,6 @@
   @media (hover: hover) {
     button:not(:disabled):hover { background: var(--fill-pressed); }
     .main:not(:disabled):hover { background: var(--action-pressed); }
-    button[aria-pressed='true'].floating:hover { background: var(--selected); }
+    button[aria-checked='true']:hover, button[aria-pressed='true'].floating:hover { background: var(--selected); }
   }
 </style>
