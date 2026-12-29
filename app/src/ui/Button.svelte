@@ -21,8 +21,9 @@
 
 <style>
   button {
-    min-height: var(--tap); padding: 0.35rem 1rem; border: 0; border-radius: var(--radius-pill);
+    min-height: var(--tap); padding: 0.35rem min(1rem, 4vw); border: 0; border-radius: var(--radius-pill);
     display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+    overflow-wrap: anywhere; hyphens: auto; /* only where a word is wider than the button, in very large text */
     font-weight: 700; line-height: 1.2; color: var(--ink); background: var(--fill); cursor: pointer; transition: background-color 0.12s;
   }
   button:active, button[aria-pressed='true'] { background: var(--fill-pressed); }
