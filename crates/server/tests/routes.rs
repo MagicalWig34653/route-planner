@@ -480,6 +480,105 @@ async fn a_new_picture_waits_for_the_move_of_the_old_one() {
     assert!(picture(&mara, id).await.2 == jpeg(2));
 }
 
+/// Whoever deletes something while its picture moves leaves nothing behind in S3.
+#[tokio::test]
+async fn a_picture_deleted_while_it_moves_is_removed_from_s3_too() {
+    let s = Server::start().await;
+    let mara = first_admin(&s).await;
+    for what in ["route", "picture", "account"] {
+        let tom = invited(&s, &mara, "Tom", &format!("{what}@example.org")).await;
+        let id = save(&tom, loop_of("Runde")).await;
+        assert_eq!(send_picture(&tom, id, jpeg(1)).await, 200);
+        let mut moving = s.db.begin().await.unwrap();
+        sqlx::query(
+            "UPDATE pictures SET store = 's3', object_key = ?, content = NULL WHERE store = 'database'",
+        )
+        .bind(what)
+        .execute(&mut *moving)
+        .await
+        .unwrap();
+        let deleting = async {
+            match what {
+                "picture" => send_picture(&tom, id, jpeg(2)).await,
+                "route" => {
+                    let ids = json!({"ids": [id]});
+                    let b = &tom.browser;
+                    b.send(Method::DELETE, "/api/routes", ids).await.0.as_u16()
+                }
+                _ => {
+                    let sure = json!({"confirm": true});
+                    let b = &tom.browser;
+                    b.send(Method::DELETE, "/api/account", sure)
+                        .await
+                        .0
+                        .as_u16()
+                }
+            }
+        };
+        let (status, ()) = tokio::join!(deleting, async {
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            moving.commit().await.unwrap();
+        });
+        assert_eq!(status, 200, "{what}");
+        let noted: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM picture_leftovers WHERE object_key = ?")
+                .bind(what)
+                .fetch_one(&s.db)
+                .await
+                .unwrap();
+        assert_eq!(noted, 1, "{what}");
+        sqlx::query("DELETE FROM pictures")
+            .execute(&s.db)
+            .await
+            .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn a_copy_nobody_needs_any_more_goes_right_away() {
+    let s = Server::start().await;
+    let mara = first_admin(&s).await;
+    let b = &mara.browser;
+    let id = save(&mara, loop_of("Runde")).await;
+    assert_eq!(send_picture(&mara, id, jpeg(1)).await, 200);
+    let bucket = Bucket::new().await;
+    let (status, v) = b
+        .send(Method::PUT, "/api/admin/storage/s3", bucket.settings())
+        .await;
+    assert_eq!(status, 200, "{v}");
+    b.ok("/api/admin/storage/pictures/pause", json!({"paused": true}))
+        .await;
+    b.ok("/api/admin/storage/pictures", json!({"store": "s3"}))
+        .await;
+    // The copy gets as far as S3, and then the picture is gone.
+    let mut deleting = s.db.begin().await.unwrap();
+    sqlx::query("SELECT id FROM pictures FOR UPDATE")
+        .execute(&mut *deleting)
+        .await
+        .unwrap();
+    b.ok(
+        "/api/admin/storage/pictures/pause",
+        json!({"paused": false}),
+    )
+    .await;
+    let holds = async |expected: usize| {
+        for _ in 0..100 {
+            if bucket.names().await.len() == expected {
+                return true;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        false
+    };
+    assert!(holds(1).await);
+    sqlx::query("DELETE FROM pictures")
+        .execute(&mut *deleting)
+        .await
+        .unwrap();
+    deleting.commit().await.unwrap();
+    assert!(holds(0).await, "{:?}", bucket.names().await);
+}
+
 #[tokio::test]
 async fn everything_can_be_taken_along_and_goes_with_the_account() {
     let s = Server::start().await;
