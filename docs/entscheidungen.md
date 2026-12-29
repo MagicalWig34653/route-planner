@@ -4,6 +4,12 @@ Neueste oben. Jede Zeile: was gilt, warum, wann.
 
 | Datum | Entscheidung | Grund |
 |---|---|---|
+| 29.12.2026 | KI-Programme verbinden sich über OAuth mit PKCE und melden sich selbst an. Die Person wählt: nur ansehen, ansehen und ändern, oder als Admin auch den Server verwalten | So machen es Claude und ChatGPT. Niemand muss Schlüssel kopieren, und jede Verbindung lässt sich einzeln trennen |
+| 29.12.2026 | Eine KI kann nicht: Adminrechte vergeben, Konten sperren oder löschen, neue Zugänge ausstellen, die Registrierung öffnen, S3, Mailserver oder Adresse ändern | Eine fremde Anweisung in einem Text könnte sie dazu bringen. Was entscheidet, wer hereinkommt, macht ein Mensch in der App |
+| 29.12.2026 | Admins sehen keine Routen anderer, nur deren Anzahl | Routen zeigen, wo jemand wohnt |
+| 29.12.2026 | Sichern überschreibt eine Route nur, wenn sie aus der gesicherten Fassung entstanden ist. Hat ein anderes Gerät sie geändert, fragt die App | Zwei Geräte sollen sich nie still etwas wegnehmen |
+| 29.12.2026 | Neue Routenbilder kommen erst in die Datenbank und ziehen von dort nach S3 | Sichern geht auch, wenn S3 gerade nicht antwortet |
+| 29.12.2026 | Von der KI geplante Routen rechnet der Server mit demselben Rechner, demselben Wegenetz und derselben Höhenmessung wie die App | Die Zahlen in der Liste und auf der Karte sind gleich |
 | 28.12.2026 | Fertiges bleibt fertig: Jeder Abschnitt hat eine Kennung, und zu einer Kennung gehört immer dieselbe Linie. Ein neuer, verschobener oder gelöschter Punkt gibt nur den direkt angrenzenden Abschnitten eine neue | Nichts, was schon passt, darf sich von selbst ändern. Rückgängig kommt so ohne neues Rechnen aus |
 | 28.12.2026 | Radwechsel und „Große Straßen meiden“ rechnen alle Abschnitte neu, die nicht festgehalten sind. Das ist ein einziger Schritt für Rückgängig | Beides ist eine bewusste Ansage für die ganze Strecke. Wer etwas behalten will, hält es fest |
 | 28.12.2026 | Ein festgehaltener Abschnitt hält auch seine beiden Punkte fest. Verschieben oder Löschen erklärt das, statt es stillschweigend zu tun | Sonst müsste sich die Linie doch ändern |

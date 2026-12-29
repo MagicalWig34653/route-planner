@@ -35,7 +35,8 @@
     <BikeMap {manifest} kind={settings.map} onready={(ready) => (map = ready)} />
     {#if map}
       <Planner {map} {manifest} onmaps={() => (choosingMap = true)}>
-        <Button look="floating" icon="person" label={session.me === null ? 'Anmelden' : 'Konto'} onclick={() => navigate(session.me === null ? '/login' : '/account')} />
+        {#if session.me === null}<Button look="floating" icon="person" label="Anmelden" onclick={() => navigate('/login')} />
+        {:else}<Button look="floating" icon="folder" label="Deine Routen" onclick={() => navigate('/routes')} />{/if}
       </Planner>
     {/if}
     <MapSheet bind:open={choosingMap} />

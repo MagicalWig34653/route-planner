@@ -5,7 +5,7 @@ use route_planner::mapfiles::MapFiles;
 use route_planner::storage::Storage;
 use route_planner::traffic::{self, Traffic};
 use route_planner::web::{self, App};
-use route_planner::{accounts, cleanup, mail, pictures, settings, sites, storage_admin};
+use route_planner::{accounts, brake, cleanup, mail, pictures, settings, sites, storage_admin};
 use sqlx::mysql::{MySqlConnectOptions, MySqlPoolOptions};
 use sqlx::{Connection, MySqlConnection, MySqlPool};
 use std::net::SocketAddr;
@@ -123,6 +123,7 @@ async fn connect(config: &Config) -> Result<MySqlPool, Failure> {
 
 async fn serve() -> Result<(), Failure> {
     let config = Config::from_env()?;
+    brake::keep_secret_with(config.key.clone());
     let db = connect(&config).await?;
     let traffic = Arc::new(Traffic::default());
     let config = Arc::new(config);

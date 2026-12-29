@@ -2,6 +2,7 @@
 
 use crate::account::Sure;
 use crate::accounts;
+use crate::connections;
 use crate::error::{Error, Result, invalid};
 use crate::invitations::{self, Kind, New};
 use crate::sessions::{self, Confirmed, SignedIn};
@@ -43,6 +44,10 @@ async fn overview(State(app): State<App>, caller: Caller) -> Result<Json<Value>>
     )
     .fetch_one(&app.db)
     .await?;
+    // Only how many: whose they are and where they go is nobody's business.
+    let routes: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM routes")
+        .fetch_one(&app.db)
+        .await?;
     let months = sqlx::query(
         "SELECT month, CAST(SUM(IF(kind = 'map', bytes, 0)) AS UNSIGNED) AS map, \
          CAST(SUM(IF(kind = 'map', 0, bytes)) AS UNSIGNED) AS other \
@@ -67,6 +72,7 @@ async fn overview(State(app): State<App>, caller: Caller) -> Result<Json<Value>>
     .await?;
     Ok(Json(json!({
         "accounts": {"total": total, "admins": admins, "active_30_days": active},
+        "routes": routes,
         "traffic": months,
         "storage": {"database_bytes": database},
         "version": env!("CARGO_PKG_VERSION"),
@@ -145,6 +151,9 @@ async fn change_user(
         ] {
             sqlx::query(sql).bind(id).execute(&mut *tx).await?;
         }
+        // Whoever is signed in or let in did not come through that passkey for sure.
+        sessions::end_all(&mut *tx, id, None).await?;
+        connections::end_all(&mut tx, id).await?;
     }
     sqlx::query(
         "UPDATE users SET is_admin = COALESCE(?, is_admin), is_blocked = COALESCE(?, is_blocked) WHERE id = ?",
@@ -154,8 +163,14 @@ async fn change_user(
     .bind(id)
     .execute(&mut *tx)
     .await?;
+    if change.is_admin == Some(false) {
+        connections::no_longer_admin(&mut *tx, id).await?;
+        invitations::withdraw_from(&mut *tx, id).await?;
+    }
     if change.is_blocked == Some(true) {
         sessions::end_all(&mut *tx, id, None).await?;
+        connections::end_all(&mut tx, id).await?;
+        invitations::withdraw_from(&mut *tx, id).await?;
         sqlx::query("DELETE FROM flows WHERE user_id = ?")
             .bind(id)
             .execute(&mut *tx)
@@ -240,7 +255,7 @@ struct Invite {
 /// With an address and mails the link is sent, otherwise it is shown once to be handed over.
 async fn invite(
     State(app): State<App>,
-    me: SignedIn,
+    Confirmed(me): Confirmed,
     Input(i): Input<Invite>,
 ) -> Result<Json<Value>> {
     let email = i

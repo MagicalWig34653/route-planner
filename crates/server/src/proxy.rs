@@ -93,6 +93,9 @@ mod tests {
             "198.51.100.7"
         );
         assert_eq!(client("", "127.0.0.1", &["nonsense"]), "127.0.0.1");
+        // What the sender wrote before the proxy added its part does not hide that part.
+        let odd = String::from_utf8_lossy(b"\xff, 198.51.100.7");
+        assert_eq!(client("", "127.0.0.1", &[&odd]), "198.51.100.7");
     }
 
     #[test]

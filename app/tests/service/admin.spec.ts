@@ -1,6 +1,6 @@
 // What admins do: people, mails, storage, moving to another address.
 import { randomBytes, createHash } from 'node:crypto';
-import { call, expect, invite, joinWithPasskey, test, useMailbox } from './service';
+import { call, expect, invite, joinWithPasskey, onMap, test, useMailbox } from './service';
 import { S3 } from './s3';
 
 test('invites with a link, looks after accounts', async ({ mara, person, service }) => {
@@ -18,7 +18,7 @@ test('invites with a link, looks after accounts', async ({ mara, person, service
   const tom = await person();
   await joinWithPasskey(tom.page, link, 'Tom', 'tom@example.org');
   await tom.page.getByRole('button', { name: 'Ich habe sie gesichert' }).click();
-  await expect(tom.page.getByRole('button', { name: 'Konto', exact: true })).toBeVisible();
+  await onMap(tom.page);
 
   await page.reload();
   await expect(page.getByRole('region', { name: 'Offene Einladungen' })).toContainText('Keine offenen Einladungen');
@@ -134,7 +134,7 @@ test('moves to another address: everybody is led over, then the old one goes', a
   await expect(tom.page.getByRole('heading', { name: 'Wir sind umgezogen' })).toBeVisible();
   expect(tom.page.url()).toContain(address);
   await tom.page.getByRole('button', { name: 'Neuen Passkey anlegen' }).click();
-  await expect(tom.page.getByRole('button', { name: 'Konto', exact: true })).toBeVisible();
+  await onMap(tom.page);
 
   await page.getByRole('button', { name: 'Erneut prüfen' }).click();
   await expect(page.getByText('1 von 2 Konten')).toBeVisible();
@@ -142,7 +142,7 @@ test('moves to another address: everybody is led over, then the old one goes', a
   await mailbox.wait('mara@example.org', 'umgezogen');
   await page.getByRole('button', { name: 'Zur neuen Adresse' }).click();
   await page.getByRole('button', { name: 'Neuen Passkey anlegen' }).click();
-  await expect(page.getByRole('button', { name: 'Konto', exact: true })).toBeVisible();
+  await onMap(page);
   await page.goto(`${address}/server/address`);
   await expect(page.getByText('2 von 2 Konten')).toBeVisible();
   await page.getByRole('button', { name: 'Alte Adresse abschalten' }).click();
@@ -153,5 +153,5 @@ test('moves to another address: everybody is led over, then the old one goes', a
   await call(page, 'POST', '/api/logout', {});
   await page.goto(`${address}/login`);
   await page.getByRole('button', { name: 'Mit Passkey anmelden' }).click();
-  await expect(page.getByRole('button', { name: 'Konto', exact: true })).toBeVisible();
+  await onMap(page);
 });

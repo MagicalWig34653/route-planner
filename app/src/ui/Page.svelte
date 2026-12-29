@@ -7,9 +7,9 @@
   import Note from './Note.svelte';
   import { navigate } from './views.svelte';
 
-  /** back: where the button at the top leads; need: who may see the page. */
-  interface Props { title: string; intro?: string; back?: { path: string; text: string }; need?: 'account' | 'admin'; children: Snippet }
-  let { title, intro, back = { path: '/', text: 'Karte' }, need, children }: Props = $props();
+  /** back: where the button at the top leads; need: who may see the page; corner: opposite the button; actions: beside the title. */
+  interface Props { title: string; intro?: string; back?: { path: string; text: string }; need?: 'account' | 'admin'; wide?: boolean; corner?: Snippet; actions?: Snippet; children: Snippet }
+  let { title, intro, back = { path: '/', text: 'Karte' }, need, wide = false, corner, actions, children }: Props = $props();
   let heading: HTMLHeadingElement;
 
   // Screen readers and keyboard start where the page, or its next step, starts.
@@ -21,10 +21,10 @@
 </script>
 
 <div class="page">
-  <div class={['inner', { notice: session.me?.moved_to }]}>
-    <nav aria-label="Zurück"><Button look="plain" icon="back" onclick={() => navigate(back.path)}>{back.text}</Button></nav>
+  <div class={['inner', { notice: session.me?.moved_to, wide }]}>
+    <nav aria-label="Zurück"><Button look="plain" icon="back" onclick={() => navigate(back.path)}>{back.text}</Button>{#if session.me}{@render corner?.()}{/if}</nav>
     <header>
-      <h1 bind:this={heading} tabindex="-1">{title}</h1>
+      <div><h1 bind:this={heading} tabindex="-1">{title}</h1>{#if session.me}{@render actions?.()}{/if}</div>
       {#if intro}<p class="soft">{intro}</p>{/if}
     </header>
     {#if !need || session.me}
@@ -47,7 +47,9 @@
   .inner { max-width: 34rem; margin: 0 auto; padding: calc(0.6rem + env(safe-area-inset-top)) 1.1rem calc(2.5rem + env(safe-area-inset-bottom)); display: grid; gap: 1.1rem; }
   /* Room for the notice about the new address (Moved.svelte). */
   .notice { padding-bottom: 14rem; }
-  nav { margin-left: -1rem; }
+  .wide { max-width: 78rem; }
+  nav { margin: 0 -1rem; display: flex; justify-content: space-between; }
+  header > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; }
   header { display: grid; gap: 0.35rem; }
   h1 { font-size: 1.7rem; outline: none; overflow-wrap: anywhere; }
 </style>

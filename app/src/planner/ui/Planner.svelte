@@ -7,7 +7,12 @@
   import Button from '../../ui/Button.svelte';
   import { location, viewFor } from '../../ui/views.svelte';
   import type { Bounds, Hit } from '../../workers/search.worker';
+  import { askService } from '../afar';
   import { Planner } from '../planner.svelte';
+  import { session } from '../../account/session.svelte';
+  import { followName, handOver, isSaved } from '../../routes/kept.svelte';
+  import SaveSheet from '../../routes/SaveSheet.svelte';
+  import { emptyPlan } from '../plan';
   import { indexAt } from '../route';
   import type { Coordinate } from '../types';
   import BottomSheet from './BottomSheet.svelte';
@@ -22,10 +27,12 @@
   import SelectionCard from './SelectionCard.svelte';
 
   let { map, manifest, onmaps, children }: { map: MapLibre; manifest: Manifest; onmaps: () => void; /** more buttons on the map */ children: Snippet } = $props();
-  const planner = untrack(() => new Planner(manifest));
+  const planner = untrack(() => new Planner(manifest, askService));
   const wide = new MediaQuery('min-width: 760px');
   let covered = $state(0), high = $state(false), downloading = $state(false), message = $state<string | null>(null);
   let aside: HTMLElement | undefined = $state(), strip: HTMLElement | undefined = $state();
+  let saving: SaveSheet | undefined = $state();
+  const saved = $derived(isSaved(planner.plan));
   const ready = $derived(planner.plan.legs.length > 0 && planner.route.complete);
 
   /** px around the part of the map that nothing covers. */
@@ -74,6 +81,22 @@
     map.easeTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), [12, 13, 14, 14][kind] ?? 15), padding: { left: 0, top: 0, right: 0, bottom: 0 }, offset: [(left - right) / 2, (top - bottom) / 2], duration: 700 });
   }
 
+  // What the page with all routes left for the map.
+  $effect(() => {
+    if (!planner.restored) return;
+    const { open, renamed } = handOver;
+    untrack(() => {
+      if (renamed) followName(planner, renamed);
+      if (open === 'nothing') planner.load(emptyPlan(planner.plan.bike, planner.plan.avoidBigRoads), []);
+      else if (open) {
+        planner.load(open.plan, open.lines);
+        high = false;
+        show(planner.route.coordinates);
+      }
+      handOver.open = handOver.renamed = null;
+    });
+  });
+
   let locating = $state(false);
   function locate() {
     locating = true;
@@ -112,7 +135,12 @@
 
 {#snippet search()}<SearchBox {planner} bounds={visibleBounds} onpick={pick} />{/snippet}
 {#snippet downloadButton()}
-  {#if planner.plan.points.length > 1}<Button look="main" icon="download" disabled={!ready} onclick={() => (downloading = true)}>Herunterladen</Button>{/if}
+  {#if planner.plan.points.length > 1}
+    <div class="keep">
+      <Button look={session.me ? 'main' : 'quiet'} icon={saved ? 'check' : 'bookmark'} disabled={!planner.finished || saved || saving?.isBusy()} aria-busy={saving?.isBusy()} onclick={() => saving?.start()}>{saved ? 'Gesichert' : 'Sichern'}</Button>
+      <Button look={session.me ? 'quiet' : 'main'} icon="download" disabled={!ready} onclick={() => (downloading = true)}>Herunterladen</Button>
+    </div>
+  {/if}
 {/snippet}
 {#snippet details()}<Details {planner} onclose={() => (high = false)} onshow={showStretch} onopened={opened} onproblem={(text) => (message = text)} />{/snippet}
 {#snippet tools()}
@@ -157,6 +185,7 @@
     <SelectionCard {planner} />
   </div>
 {/if}
+<SaveSheet bind:this={saving} {planner} />
 <DownloadSheet {planner} bind:open={downloading} />
 
 <style>
@@ -174,6 +203,7 @@
   aside { position: absolute; left: 1rem; top: 1rem; bottom: 1rem; width: min(23rem, 44vw); background: var(--surface); border-radius: 1.6rem; box-shadow: 0 2px 18px light-dark(#0d3b4530, #000000a0); padding: 1rem 0 0; display: flex; flex-direction: column; --search-fill: var(--fill); --search-shadow: none; }
   aside > :global(.search) { flex: none; margin: 0 1.1rem 0.8rem; }
   .scroll { flex: 1; min-height: 0; overflow: auto; display: grid; grid: auto-flow max-content / minmax(0, 1fr); gap: 0.75rem; align-content: start; padding: 0 1.1rem 1.1rem; }
+  .keep { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: 0.6rem; }
   .tools { position: absolute; right: 1rem; top: 1rem; display: grid; gap: 0.55rem; }
   .wide { left: calc(min(23rem, 44vw) + 2rem); right: 4.6rem; top: 1rem; display: grid; gap: 0.6rem; justify-items: center; }
   .wide > :global(*) { width: min(100%, 25rem); }

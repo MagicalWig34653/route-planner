@@ -9,6 +9,7 @@
 
   interface Overview {
     accounts: { total: number; admins: number; active_30_days: number };
+    routes: number;
     traffic: { month: string; map_bytes: number; other_bytes: number }[];
     storage: { database_bytes: number };
     version: string; your_address: string; your_country: string; countries_known: boolean;
@@ -22,6 +23,7 @@
         <Row icon="person" title="Konten" text="{count(data.accounts.total, 'Konto', 'Konten')}, davon {data.accounts.active_30_days.toLocaleString('de-DE')} in den letzten 30 Tagen aktiv" href="/server/accounts" />
         <Row icon="mail" title="Mails" text="Für Einladungen, Codes und Passwörter" href="/server/mail" />
         <Row icon="server" title="Speicher" text="Karten und Bilder, Datenbank {size(data.storage.database_bytes)}" href="/server/storage" />
+        <Row icon="folder" title="Gesicherte Routen" text="{data.routes.toLocaleString('de-DE')} insgesamt. Welche das sind, sieht nur, wem sie gehören." />
         <Row icon="link" title="Adresse umziehen" text={window.location.host} href="/server/address" />
       </ul>
 

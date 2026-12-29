@@ -16,6 +16,8 @@ pub struct Config {
     pub data_dir: PathBuf,
     pub cache_dir: PathBuf,
     pub cache_mb: u64,
+    /// Room for the routes of one account.
+    pub account_mb: u32,
     pub countries: PathBuf,
 }
 
@@ -85,6 +87,10 @@ impl Config {
                 .unwrap_or_else(|| "2048".into())
                 .parse()
                 .map_err(|_| "ROUTE_PLANNER_CACHE_MB: not a number")?,
+            account_mb: value("ROUTE_PLANNER_ACCOUNT_MB")?
+                .unwrap_or_else(|| "1024".into())
+                .parse()
+                .map_err(|_| "ROUTE_PLANNER_ACCOUNT_MB: not a number")?,
             countries: path(
                 "ROUTE_PLANNER_COUNTRIES",
                 "/usr/share/route-planner/countries.mmdb",

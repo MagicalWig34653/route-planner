@@ -16,6 +16,8 @@ pub const DAYS: u32 = 400;
 /// How long somebody counts as confirmed for important changes.
 const CONFIRMED_MINUTES: u32 = 15;
 
+const NO_ADMIN: Error = Error::Forbidden("Das können nur Admins.");
+
 #[derive(Clone, sqlx::FromRow)]
 pub struct SignedIn {
     #[sqlx(flatten)]
@@ -26,6 +28,31 @@ pub struct SignedIn {
 }
 
 impl SignedIn {
+    /// Somebody an assistant acts for: no session of a browser. Confirmed only for what the person was asked about.
+    pub fn through_assistant(user: User, is_confirmed: bool) -> Self {
+        Self {
+            user,
+            session_id: 0,
+            is_confirmed: is_confirmed.into(),
+            is_stale: 0,
+        }
+    }
+
+    /// Whether all of this still holds, for requests that took their time.
+    pub async fn check_again(&self, app: &App, caller: &Caller) -> Result<()> {
+        if self.session_id == 0 {
+            return Ok(()); // an assistant, checked after its request was complete
+        }
+        let now = load(app, caller).await?;
+        if self.is_confirmed() && !now.is_confirmed() {
+            return Err(Error::ConfirmIdentity);
+        }
+        if self.user.is_admin && !now.user.is_admin {
+            return Err(NO_ADMIN);
+        }
+        Ok(())
+    }
+
     pub fn is_confirmed(&self) -> bool {
         self.is_confirmed == 1
     }
@@ -180,7 +207,7 @@ pub async fn admins_only(State(app): State<App>, request: Request, next: Next) -
     let (mut parts, body) = request.into_parts();
     let me = SignedIn::from_request_parts(&mut parts, &app).await?;
     if !me.user.is_admin {
-        return Err(Error::Forbidden("Das können nur Admins."));
+        return Err(NO_ADMIN);
     }
     Ok(next.run(Request::from_parts(parts, body)).await)
 }

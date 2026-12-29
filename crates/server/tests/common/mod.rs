@@ -2,6 +2,8 @@
 //! TEST_DATABASE_URL, by default mysql://root:test@127.0.0.1:33317.
 #![allow(dead_code)]
 
+pub mod assistant;
+pub mod drawings;
 pub mod mailbox;
 pub mod passkey;
 pub mod people;

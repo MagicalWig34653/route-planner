@@ -343,10 +343,10 @@ test('text twice as large stays readable and leaves the map usable', async ({ pa
   const problems = () => page.evaluate(() => {
     const box = (e: Element) => e.getBoundingClientRect(), name = (e: Element) => e.getAttribute('aria-label') ?? e.textContent!.trim();
     const hit = (a: Element, b: Element) => { const p = box(a), q = box(b); return p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1; };
-    const all = (what: string) => [...document.querySelectorAll(what)], found: string[] = [];
+    const all = (what: string) => [...(document.querySelector('dialog[open]') ?? document).querySelectorAll(what)], found: string[] = [];
     /** The width a text really needs, not the box it was given. */
     const text = (e: Element) => { const range = document.createRange(); e.matches('dd') ? range.selectNode(e.firstChild!) : range.selectNodeContents(e); return { getBoundingClientRect: () => range.getBoundingClientRect(), getAttribute: () => null, textContent: e.textContent } as unknown as Element; };
-    const parts = all('dialog[open] h2, dialog[open] header button, .figures > *, dt, dd, .scroll h3, .scroll .main, .notice p, .notice button').filter((e) => e.checkVisibility() && !e.closest('.visually-hidden')).map(text);
+    const parts = all('h2, header button, .figures > *, dt, dd, .scroll h3, .scroll .main, .notice p, .notice button').filter((e) => e.checkVisibility() && !e.closest('.visually-hidden')).map(text);
     parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => hit(a, b) && found.push(`${name(a)} over ${name(b)}`)));
     const tools = all('button.floating');
     for (const panel of all('.sheet:not(.high), aside')) for (const tool of tools) if (hit(tool, panel)) found.push(`${name(tool)} over the panel`);

@@ -10,10 +10,10 @@ export class ApiError extends Error {
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-async function request(method: Method, path: string, body?: unknown) {
+async function request(method: Method, path: string, body?: unknown, signal?: AbortSignal) {
   let response: Response;
   try {
-    response = await fetch(path, { method, headers: body === undefined ? {} : { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    response = await fetch(path, { method, headers: body === undefined ? {} : { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), signal });
   } catch {
     throw new ApiError('Keine Verbindung zum Server. Prüfe dein Internet und versuche es noch einmal.', 'offline');
   }
@@ -24,12 +24,12 @@ async function request(method: Method, path: string, body?: unknown) {
 }
 
 /** One request. If the service wants to know again who it is, the person is asked and the request repeated. */
-export async function api<Answer = { done: true }>(method: Method, path: string, body?: unknown): Promise<Answer> {
+export async function api<Answer = { done: true }>(method: Method, path: string, body?: unknown, signal?: AbortSignal): Promise<Answer> {
   try {
-    return await request(method, path, body);
+    return await request(method, path, body, signal);
   } catch (error) {
     if (!(error instanceof ApiError) || error.code !== 'confirm_identity') throw error;
     if (!(await confirmIdentity())) throw new ApiError('Abgebrochen. Es wurde nichts geändert.', 'cancelled');
-    return request(method, path, body);
+    return request(method, path, body, signal);
   }
 }
