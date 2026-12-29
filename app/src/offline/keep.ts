@@ -7,20 +7,34 @@ import { corridorTiles, type Tile } from './corridor';
 import { era, getItem, getTile, putItem, putTile } from './store';
 
 const AT_ONCE = 6;
+/** How often a tile is asked for: on the way, single requests fail. */
+const TRIES = 3;
 
 const fileFor = ({ layer, z, x, y }: Tile, blocks: ReadonlySet<string>) => (layer === 'terrain' ? 'terrain/terrain.pmtiles' : fileOf(layer, z, x, y, blocks));
 
 async function fetchTiles(wanted: Tile[], manifest: Manifest) {
   const blocks = new Set(manifest.blocks), archives = new Map<string, PMTiles>(), kept: string[] = [];
   const queue = wanted.values();
+  async function ask(file: string, { z, x, y }: Tile) {
+    for (let left = TRIES; ; ) {
+      if (!archives.has(file)) archives.set(file, new PMTiles(dataUrl(file, manifest.version)));
+      const archive = archives.get(file)!;
+      try {
+        return await archive.getZxy(z, x, y);
+      } catch (error) {
+        // An archive remembers that its first request failed, so the next try needs a new one.
+        if (archives.get(file) === archive) archives.delete(file);
+        if (!--left) throw error;
+      }
+    }
+  }
   await Promise.all(Array.from({ length: AT_ONCE }, async () => {
     for (const tile of queue) {
       const file = fileFor(tile, blocks);
       if (!file) continue;
       const key = `${tile.layer}/${tile.z}/${tile.x}/${tile.y}`;
       if (!(await getTile(key))) {
-        if (!archives.has(file)) archives.set(file, new PMTiles(dataUrl(file, manifest.version)));
-        const found = await archives.get(file)!.getZxy(tile.z, tile.x, tile.y);
+        const found = await ask(file, tile);
         // Where there is nothing, an empty tile says so without network too.
         if (found || tile.layer !== 'terrain') await putTile(key, found?.data ?? new ArrayBuffer(0));
       }
