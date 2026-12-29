@@ -38,6 +38,17 @@ Set `max_allowed_packet=64M` on the database server: pictures of routes are up t
 The connection is encrypted if the database server offers TLS, but its certificate is not checked: keep the database in
 a private network.
 
+Give it a name of its own, also on a swarm that already serves other things, for example `routes.example.org`:
+
+1. Point the DNS name at your reverse proxy.
+2. Let the proxy serve that name with a certificate and pass it on to port 8080 of the node, as in
+   `deploy/proxy/nginx.conf.example`.
+3. Use it as `--public-url`.
+
+It has to be HTTPS: everybody signs in with a passkey, browsers offer passkeys only over HTTPS, and a passkey belongs to
+exactly this name. So choose the name before the first account. Moving later is possible
+(`deploy/swarm/settings.sh --set ROUTE_PLANNER_PUBLIC_URL=… --apply`, both addresses then work side by side).
+
 ```sh
 deploy/swarm/setup.sh --public-url https://routes.example.org --db-host db.example.org
 ```
