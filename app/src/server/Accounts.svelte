@@ -58,11 +58,11 @@
     managing = true;
   }
 
-  /** One of the actions for an account; closes the panel. */
+  /** One of the actions for an account; closes the panel once the list shows the result. */
   const act = (reload: () => Promise<void>, work: () => Promise<unknown>) => task.run(async () => {
     await work();
-    managing = false;
     await reload();
+    managing = false;
   });
 
   async function giveAccess() {
@@ -131,8 +131,8 @@
             <Note icon="mail" title="Der Link ist unterwegs">An {sentTo}. Er gilt eine Stunde.</Note>
           {:else if deleting}
             <p>Das Konto von {user.name} und alles darin wird sofort gelöscht. Das lässt sich nicht rückgängig machen.</p>
-            <Button look="main" disabled={task.busy} onclick={() => act(reload, () => api('DELETE', at, { confirm: true }))}>Endgültig löschen</Button>
-            <Button onclick={() => (deleting = false)}>Behalten</Button>
+            <Button look="danger" icon="trash" disabled={task.busy} onclick={() => act(reload, () => api('DELETE', at, { confirm: true }))}>Endgültig löschen</Button>
+            <Button onclick={() => (deleting = false)}>Abbrechen</Button>
           {:else}
             <Button disabled={task.busy} onclick={() => act(reload, () => api('PATCH', at, { is_admin: !user!.is_admin }))}>{user.is_admin ? 'Adminrechte entziehen' : 'Zum Admin machen'}</Button>
             {#if !user.is_you}

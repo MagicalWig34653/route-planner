@@ -1,11 +1,12 @@
 <script lang="ts">
   // A panel for one task: rises from the bottom on phones, sits in the middle on wide screens.
-  import type { Snippet } from 'svelte';
+  import { setContext, type Snippet } from 'svelte';
   import Button from './Button.svelte';
 
   let { title, open = $bindable(false), children }: { title: string; open?: boolean; children: Snippet } = $props();
   let dialog: HTMLDialogElement, heading: HTMLElement | undefined = $state();
   const id = $props.id();
+  setContext('close-sheet', () => dialog.close());
 
   $effect(() => {
     if (open && !dialog.open) { dialog.showModal(); heading?.focus(); }
@@ -13,9 +14,10 @@
   });
 </script>
 
-<!-- A click next to the panel closes it; keyboard users have Escape and the close button. -->
+<!-- A click next to the panel closes it; keyboard users have Escape and the close button.
+     The close event comes a little late; by then the panel can be open again. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<dialog bind:this={dialog} aria-labelledby={id} onclose={() => (open = false)} onclick={(event) => event.target === dialog && dialog.close()}>
+<dialog bind:this={dialog} aria-labelledby={id} onclose={(event) => { if (!event.currentTarget.open) open = false; }} onclick={(event) => event.target === dialog && dialog.close()}>
   {#if open}
     <div class="panel">
       <header>

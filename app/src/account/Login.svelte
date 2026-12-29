@@ -89,7 +89,7 @@
           </div>
           {#if server.password_allowed}
             <p class="or soft">oder mit Passwort</p>
-            <Form {task} submit={enterPassword} action="Weiter" look="quiet">
+            <Form {task} submit={enterPassword} action="Mit Passwort anmelden" look="quiet">
               <Field label="E-Mail" type="email" autocomplete="username" bind:value={email} />
               <Field label="Passwort" type="password" autocomplete="current-password" bind:value={password} />
             </Form>
@@ -105,20 +105,20 @@
       {/snippet}
     </Loaded>
   {:else if step === 'code'}
-    <Form {task} submit={enterCode} action="Weiter">
+    <Form {task} submit={enterCode} action="Anmelden">
       <CodeField label="Code" bind:value={code} />
       {#snippet after()}<Button onclick={() => go('spare')}>Ersatzcode benutzen</Button>{/snippet}
     </Form>
     <Note icon="key" title="Schneller mit Passkey">Dann brauchst du weder Passwort noch Code. Du kannst ihn nach der Anmeldung unter „Konto“ anlegen.</Note>
   {:else if step === 'spare'}
-    <Form {task} submit={enterCode} action="Weiter">
+    <Form {task} submit={enterCode} action="Anmelden">
       <Field label="Ersatzcode" autocomplete="off" autocapitalize="off" spellcheck="false" bind:value={code} />
       {#snippet after()}<Button onclick={() => go('code')}>Code aus der App benutzen</Button>{/snippet}
     </Form>
   {:else if step === 'mail' && sent}
     <p>{sent.reason === 'country' ? `Du meldest dich zum ersten Mal von hier an (${country(sent.country)}).` : 'Vorher gab es mehrere falsche Versuche.'} Deshalb haben wir dir einen Code geschickt.</p>
     <Note icon="mail" title={sent.to}>Der Code gilt 10 Minuten.</Note>
-    <Form {task} submit={enterMailCode} action="Bestätigen">
+    <Form {task} submit={enterMailCode} action="Code bestätigen">
       <CodeField label="Code aus der Mail" bind:value={code} />
       {#snippet after()}
         <Button disabled={task.busy} onclick={() => task.run(sendAgain)}>Neuen Code schicken</Button>

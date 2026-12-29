@@ -75,10 +75,10 @@ test('an invitation by mail: password, app code, wrong attempts, forgotten passw
   await expect(page.getByRole('img', { name: /QR-Code/ })).toBeVisible();
   const secret = (await page.locator('code').textContent())!;
   await page.getByLabel(/^Code/).fill('000000');
-  await page.getByRole('button', { name: 'Weiter' }).click();
+  await page.getByRole('button', { name: 'Code bestätigen' }).click();
   await expect(page.getByLabel(/^Code/)).toHaveAccessibleDescription(/stimmt nicht/);
   await page.getByLabel(/^Code/).fill(appCode(secret));
-  await page.getByRole('button', { name: 'Weiter' }).click();
+  await page.getByRole('button', { name: 'Code bestätigen' }).click();
   await expect(page.getByRole('list', { name: 'Ersatzcodes' })).toBeVisible();
   const codes = await page.getByRole('list', { name: 'Ersatzcodes' }).getByRole('listitem').allTextContents();
   expect(codes.length).toBeGreaterThan(5);
@@ -90,7 +90,7 @@ test('an invitation by mail: password, app code, wrong attempts, forgotten passw
   const signIn = async (password: string) => {
     await page.getByRole('textbox', { name: 'E-Mail' }).fill('tom@example.org');
     await page.getByLabel('Passwort', { exact: true }).fill(password);
-    await page.getByRole('button', { name: 'Weiter' }).click();
+    await page.getByRole('button', { name: 'Mit Passwort anmelden' }).click();
   };
   await page.getByRole('button', { name: 'Anmelden', exact: true }).click();
   await signIn('falsch falsch falsch');
@@ -99,7 +99,7 @@ test('an invitation by mail: password, app code, wrong attempts, forgotten passw
   await expect(page.getByRole('heading', { name: 'Code aus deiner App' })).toBeVisible();
   await page.getByRole('button', { name: 'Ersatzcode benutzen' }).click();
   await page.getByLabel('Ersatzcode').fill(codes[0]);
-  await page.getByRole('button', { name: 'Weiter' }).click();
+  await page.getByRole('button', { name: 'Anmelden', exact: true }).click();
   await onMap(page);
   await mailbox.wait('tom@example.org', 'einem deiner Ersatzcodes');
   await openAccount(page);
@@ -116,7 +116,7 @@ test('an invitation by mail: password, app code, wrong attempts, forgotten passw
   await page.getByRole('button', { name: 'Passwort sichern' }).click();
   await signIn('noch ein langer Satz');
   await page.getByLabel(/^Code/).fill(appCode(secret, 1));
-  await page.getByRole('button', { name: 'Weiter' }).click();
+  await page.getByRole('button', { name: 'Anmelden', exact: true }).click();
   await onMap(page);
 });
 
@@ -133,26 +133,26 @@ test('something odd at the sign-in: a code by mail, and what to do if it was not
   // The link was handed over, so the address has to be proven.
   await expect(page.getByText('tom@example.org')).toBeVisible();
   await page.getByLabel(/^Code/).fill((await mailbox.wait('tom@example.org', 'bestätigst du deine Adresse')).code);
-  await page.getByRole('button', { name: 'Weiter' }).click();
+  await page.getByRole('button', { name: 'Code bestätigen' }).click();
   const secret = (await page.locator('code').textContent())!;
   await page.getByLabel(/^Code/).fill(appCode(secret));
-  await page.getByRole('button', { name: 'Weiter' }).click();
+  await page.getByRole('button', { name: 'Code bestätigen' }).click();
   await page.getByRole('button', { name: 'Ich habe sie gesichert' }).click();
 
   const thief = await person({ extraHTTPHeaders: { 'x-forwarded-for': '81.2.69.160' } });
   await thief.page.goto(`${service.url}/login`);
   await thief.page.getByRole('textbox', { name: 'E-Mail' }).fill('tom@example.org');
   await thief.page.getByLabel('Passwort', { exact: true }).fill('ein ziemlich langer Satz');
-  await thief.page.getByRole('button', { name: 'Weiter' }).click();
+  await thief.page.getByRole('button', { name: 'Mit Passwort anmelden' }).click();
   await thief.page.getByLabel(/^Code/).fill(appCode(secret, 1));
-  await thief.page.getByRole('button', { name: 'Weiter' }).click();
+  await thief.page.getByRole('button', { name: 'Anmelden', exact: true }).click();
   await expect(thief.page.getByRole('heading', { name: 'Bist du das?' })).toBeVisible();
   await expect(thief.page.getByText('Vereinigtes Königreich')).toBeVisible();
   await expect(thief.page.getByText('t…@example.org')).toBeVisible();
   await thief.page.getByRole('button', { name: 'Neuen Code schicken' }).click();
   await expect(thief.page.getByRole('status')).toContainText('Neuer Code ist unterwegs');
   await thief.page.getByLabel(/^Code/).fill('123456');
-  await thief.page.getByRole('button', { name: 'Bestätigen' }).click();
+  await thief.page.getByRole('button', { name: 'Code bestätigen' }).click();
   await expect(thief.page.getByRole('alert')).toContainText('stimmt nicht');
 });
 
@@ -163,7 +163,7 @@ test('looks after an account: name, address, passkeys, codes, devices, and goes'
   const { link } = await call(mara.page, 'POST', '/api/admin/invitations', { });
   await joinWithPasskey(page, link, 'Tom', 'tom@example.org');
   await page.getByLabel(/^Code/).fill((await mailbox.wait('tom@example.org', 'bestätigst')).code);
-  await page.getByRole('button', { name: 'Weiter' }).click();
+  await page.getByRole('button', { name: 'Code bestätigen' }).click();
   await page.getByRole('button', { name: 'Ich habe sie gesichert' }).click();
   await openAccount(page);
 
@@ -174,9 +174,9 @@ test('looks after an account: name, address, passkeys, codes, devices, and goes'
 
   await page.getByRole('button', { name: 'E-Mail ändern' }).click();
   await page.getByRole('dialog').getByLabel('Neue E-Mail').fill('tom@example.com');
-  await page.getByRole('dialog').getByRole('button', { name: 'Weiter' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Code schicken' }).click();
   await page.getByRole('dialog').getByLabel(/^Code/).fill((await mailbox.wait('tom@example.com', 'Code')).code);
-  await page.getByRole('dialog').getByRole('button', { name: 'Bestätigen' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Code bestätigen' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: 'tom@example.com' })).toBeVisible();
 
   const keys = page.getByRole('region', { name: 'Passkeys' });
@@ -194,14 +194,14 @@ test('looks after an account: name, address, passkeys, codes, devices, and goes'
   const password = page.getByRole('region', { name: 'Passwort und App' });
   await password.getByRole('button', { name: 'Passwort einrichten' }).click();
   await page.getByRole('dialog').getByLabel('Neues Passwort').fill('ein ziemlich langer Satz');
-  await page.getByRole('dialog').getByRole('button', { name: 'Weiter' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Passwort festlegen' }).click();
   const secret = (await page.locator('dialog code').textContent())!;
   await page.getByRole('dialog').getByLabel(/^Code/).fill(appCode(secret));
-  await page.getByRole('dialog').getByRole('button', { name: 'Weiter' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Code bestätigen' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Ich habe sie gesichert' }).click();
   await expect(password).toContainText('eingerichtet');
   await password.getByRole('button', { name: 'Passwort entfernen' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Entfernen' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Passwort entfernen' }).click();
   await expect(password.getByRole('button', { name: 'Passwort einrichten' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Neue Ersatzcodes' }).click();

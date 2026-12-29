@@ -48,7 +48,9 @@
 {/if}
 
 <style>
-  .shape { display: grid; gap: 0.8rem; }
+  /* Pages that are there at once do not flicker. */
+  .shape { display: grid; gap: 0.8rem; animation: appear 0.1s 0.2s backwards; }
+  @keyframes appear { from { opacity: 0; } }
   i { height: 3.2rem; border-radius: var(--radius); background: var(--fill); animation: wait 1.2s ease-in-out infinite alternate; }
   i:first-of-type { height: 1.6rem; width: 45%; }
   @keyframes wait { to { opacity: 0.45; } }

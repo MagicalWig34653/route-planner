@@ -461,6 +461,26 @@ async fn pictures_belong_to_their_route_wherever_they_are_kept() {
 }
 
 #[tokio::test]
+async fn a_new_picture_waits_for_the_move_of_the_old_one() {
+    let s = Server::start().await;
+    let mara = first_admin(&s).await;
+    let id = save(&mara, loop_of("Runde")).await;
+    assert_eq!(send_picture(&mara, id, jpeg(1)).await, 200);
+    // Holds the old picture the way the move to S3 does.
+    let mut moving = s.db.begin().await.unwrap();
+    sqlx::query("UPDATE pictures SET has_problem = 1")
+        .execute(&mut *moving)
+        .await
+        .unwrap();
+    let (status, ()) = tokio::join!(send_picture(&mara, id, jpeg(2)), async {
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        moving.commit().await.unwrap();
+    });
+    assert_eq!(status, 200);
+    assert!(picture(&mara, id).await.2 == jpeg(2));
+}
+
+#[tokio::test]
 async fn everything_can_be_taken_along_and_goes_with_the_account() {
     let s = Server::start().await;
     let mara = first_admin(&s).await;

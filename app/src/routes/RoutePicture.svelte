@@ -24,5 +24,7 @@
 
 <style>
   img, svg { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; border-radius: 0.8rem; background: var(--fill); object-fit: cover; }
-  polyline { fill: none; stroke: var(--action); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+  /* The pictures show the light map. */
+  @media (prefers-color-scheme: dark) { img { filter: brightness(0.82); } }
+  polyline { fill: none; stroke: var(--accent-text); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
 </style>

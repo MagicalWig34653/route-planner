@@ -34,6 +34,6 @@
 <Button look="main" onclick={onkept}>Ich habe sie gesichert</Button>
 
 <style>
-  ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.4rem 1rem; padding: 0.9rem 1rem; background: var(--fill); border-radius: var(--radius); font-weight: 700; font-family: ui-monospace, Menlo, monospace; }
-  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+  ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); gap: 0.4rem 1rem; padding: 0.9rem 1rem; background: var(--fill); border-radius: var(--radius); font: 700 min(1rem, 5.5vw) ui-monospace, Menlo, monospace; line-height: 1.35; }
+  .actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); gap: 0.6rem; }
 </style>
