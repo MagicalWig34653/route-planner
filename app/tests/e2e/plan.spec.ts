@@ -5,7 +5,7 @@ import { expect, mapReady, test } from './app';
 
 type Place = [lon: number, lat: number];
 /** Chosen so that all places are on a phone's map, clear of the buttons and the panel. */
-const VIEW: [number, number, number] = [10.79, 51.835, 11];
+const VIEW: [number, number, number] = [10.79, 51.829, 11];
 const RAILWAY: Place = [10.7905, 51.8425], REDDEBER: Place = [10.7825, 51.876], SILSTEDT: Place = [10.83, 51.86], CHARLOTTENLUST: Place = [10.752, 51.868];
 
 /** Where a place is on the screen, from the view the app remembers. */
