@@ -4,6 +4,7 @@
   import Moved from './account/Moved.svelte';
   import { loadSession, session } from './account/session.svelte';
   import { loadManifest } from './data/manifest';
+  import { allItems } from './offline/store';
   import BikeMap from './map/BikeMap.svelte';
   import Planner from './planner/ui/Planner.svelte';
   import MapSheet from './map/MapSheet.svelte';
@@ -15,6 +16,9 @@
 
   let loading: ReturnType<typeof loadManifest> | undefined = $state.raw();
   let choosingMap = $state(false);
+  /** Rides joined on this device, to find them again without an account. */
+  let hasRides = $state(false);
+  $effect(() => { if (location.path === '/') void allItems().then((items) => (hasRides = items.some(({ key }) => key.startsWith('ride:')))); });
   /** Beside the panel is room for words on the button to the account. */
   const roomy = new MediaQuery('min-width: 1100px');
   let map: MapLibre | undefined = $state.raw();
@@ -41,6 +45,7 @@
     <BikeMap {manifest} kind={settings.map} onready={(ready) => (map = ready)} />
     {#if map}
       <Planner {map} {manifest} onmaps={() => (choosingMap = true)}>
+        {#if hasRides}<Button look="floating" icon="train" label="Deine Ausfahrten" onclick={() => navigate('/ride')} />{/if}
         {#if session.me === null}<Button look="floating" icon="person" label="Anmelden" onclick={() => navigate('/login')} children={roomy.current ? signInText : undefined} />
         {:else}<Button look="floating" icon="folder" label="Deine Routen" onclick={() => navigate('/routes')} children={roomy.current ? routesText : undefined} />{/if}
       </Planner>

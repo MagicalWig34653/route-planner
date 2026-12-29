@@ -39,6 +39,7 @@ type Place = (f64, f64);
 /// The way everybody rides: nothing of how it was planned.
 #[derive(Serialize, Deserialize, Clone)]
 struct Way {
+    bike: Bike,
     length_m: u32,
     climb_m: Option<u32>,
     minutes: u32,
@@ -153,6 +154,7 @@ fn way(
     let part = (length / full).min(1.0);
     let minutes = shares.minutes(climb_m.unwrap_or(0).into(), bike) * part;
     let way = Way {
+        bike,
         length_m: length.round() as u32,
         climb_m,
         minutes: minutes.round() as u32,
@@ -260,6 +262,7 @@ impl Ride {
     fn way_shown(&self, way: &Way) -> Result<Value> {
         let start = self.start_of(way)?;
         Ok(json!({
+            "bike": way.bike,
             "length_m": way.length_m,
             "climb_m": way.climb_m,
             "minutes": way.minutes,

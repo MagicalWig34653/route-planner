@@ -4,6 +4,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { PMTiles } from 'pmtiles';
 import { dataUrl, type Manifest } from '../data/manifest';
 import { fileOf } from './files';
+import { getTile } from '../offline/store';
 import { connect } from '../workers/rpc';
 import type { TerrainActions } from '../workers/terrain.worker';
 
@@ -32,6 +33,9 @@ export function registerTiles(manifest: Manifest) {
     } catch (error) {
       // An archive remembers that its first request failed, so the next try needs a new one.
       if (!abort.signal.aborted && archives.get(file) === archive) archives.delete(file);
+      // Without network: what was kept for a saved route.
+      const kept = await getTile(`${layer}/${z}/${x}/${y}`);
+      if (kept) return { data: kept };
       throw error;
     }
   });

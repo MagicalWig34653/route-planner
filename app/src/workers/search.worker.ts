@@ -1,6 +1,8 @@
 // Place search in the browser. What somebody types never leaves the device.
 import { dataUrl, type Manifest } from '../data/manifest';
 import type { LonLat } from '../planner/types';
+import { distance } from '../planner/heights';
+import type { Place } from '../rides/meeting';
 import { loadSearchFile, search, type SearchFile } from './search.js';
 import { serve } from './rpc';
 
@@ -73,6 +75,27 @@ const actions = {
     // A big town reaches further than a hamlet, so small places must be closer to win.
     const [found] = closest(await allPlaces(), at, (kind) => kind <= 4, 1, (kind) => [0, 0.4, 1, 1.4, 1.6][kind]);
     return found && found.km < 8 ? found.name : null;
+  },
+
+  /** Towns, villages and stations beside a way: where one could meet. */
+  async placesAlong(course: LonLat[]): Promise<Place[]> {
+    const samples = [course[0]];
+    for (const place of course) if (distance(samples.at(-1)!, place) > 200) samples.push(place);
+    samples.push(course.at(-1)!);
+    const names = new Set(samples.flatMap(([lon, lat]) => regionsIn([lon - 0.01, lat - 0.01, lon + 0.01, lat + 0.01])));
+    const files = await Promise.all([allPlaces(), ...[...names].map((name) => once(regions, name))]);
+    const found = new Map<string, Place>();
+    for (const file of files) {
+      for (let i = 0; i < file.lon.length; i++) {
+        const kind = file.kind[i];
+        if (kind > 4 && kind !== STATION) continue;
+        const at: LonLat = [file.lon[i] / 1e4, file.lat[i] / 1e4];
+        if (!samples.some((sample) => Math.abs(sample[1] - at[1]) < 0.006 && distance(sample, at) < 500)) continue;
+        const name = file.names[nameOf(file, i)];
+        found.set(`${kind === STATION}/${name}`, { name, kind: kind === STATION ? 'station' : 'town', at });
+      }
+    }
+    return [...found.values()];
   },
 
   async stationsNear(at: LonLat): Promise<{ name: string; at: LonLat }[]> {

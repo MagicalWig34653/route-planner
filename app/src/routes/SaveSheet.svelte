@@ -36,6 +36,8 @@
       try {
         await save(planner);
       } catch (error) {
+        // Planned together, the newer state is merged in by itself in a moment.
+        if (isBehind(error) && copyOf(planner.plan)?.shared) return;
         if (isGone(error)) forgetCopy();
         ask();
         behind = isBehind(error);

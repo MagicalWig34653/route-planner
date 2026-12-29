@@ -4,7 +4,7 @@
   import type { Planner } from '../planner.svelte';
   import { PLACE_KINDS } from '../words';
 
-  let { planner, bounds, onpick }: { planner: Planner; bounds: () => Bounds; onpick: (hit: Hit) => void } = $props();
+  let { planner, bounds, onpick, placeholder = 'Ort oder Straße' }: { planner: Pick<Planner, 'search'>; placeholder?: string; bounds: () => Bounds; onpick: (hit: Hit) => void } = $props();
   let text = $state(''), open = $state(false), failed = $state(false), box: HTMLDivElement;
   let found = $state.raw<{ for: string; here: Hit[]; elsewhere: Hit[] } | null>(null);
   const groups = $derived(found ? [{ title: 'Im Kartenausschnitt', hits: found.here }, { title: 'Weiter weg', hits: found.elsewhere }].filter(({ hits }) => hits.length) : []);
@@ -49,7 +49,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions: arrow keys are an extra, every hit is a button -->
 <div class="search" bind:this={box} onkeydown={keys} onfocusout={(event) => { if (event.relatedTarget && !box.contains(event.relatedTarget as Node)) open = false; }}>
   <label for={id}><Icon name="search" /><span class="visually-hidden">Ort oder Straße suchen</span></label>
-  <input {id} type="search" placeholder="Ort oder Straße" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" bind:value={text} oninput={ask} onfocus={() => (open = true)} />
+  <input {id} type="search" {placeholder} autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" bind:value={text} oninput={ask} onfocus={() => (open = true)} />
   {#if open && text.trim().length > 1}
     <div class="hits" role="region" aria-label="Suchergebnisse" aria-live="polite">
       {#if failed}<p>Die Suche lädt nicht. Prüfe deine Internetverbindung.</p>

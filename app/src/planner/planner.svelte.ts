@@ -192,6 +192,13 @@ export class Planner {
     this.selection = null;
     this.#apply(() => ({ plan, lines }));
   }
+  /** A newer state from somebody planning along. Undo would take back their changes too, so it starts afresh. */
+  receive(plan: Plan, lines: [string, Line][]) {
+    this.#past = [];
+    this.#future = [];
+    this.lines = new Map([...this.lines, ...lines]);
+    this.#show(plan);
+  }
   rename(name: string) {
     this.plan = { ...this.plan, name };
     this.#save();

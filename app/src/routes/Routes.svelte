@@ -15,6 +15,9 @@
   import Sheet from '../ui/Sheet.svelte';
   import { navigate } from '../ui/views.svelte';
   import FolderField from './FolderField.svelte';
+  import Row from '../ui/Row.svelte';
+  import type { RideList } from '../rides/api';
+  import { when } from '../rides/words';
   import Folders from './Folders.svelte';
   import RoutePicture from './RoutePicture.svelte';
   import { handOver, loadShelf, openRoute, renameRoute, type Route, type Shelf } from './kept.svelte';
@@ -26,6 +29,10 @@
   let selected = $state<number[]>([]);
   let sheet = $state<keyof typeof TITLES>('folders'), open = $state(false);
   let name = $state(''), target = $state<number | null>(null);
+
+  /** Without network the list of rides is just not there. */
+  const rides = api<RideList>('GET', '/api/rides').catch((): RideList => ({ rides: [] }));
+  const together = (route: Route) => route.shared_by ? `von ${route.shared_by}` : route.shared_with.length ? `mit ${route.shared_with.join(', ')}` : '';
 
   const shown = ({ routes }: Shelf) => {
     const words = wanted.trim().toLocaleLowerCase('de');
@@ -72,6 +79,15 @@
       {const current = $derived(shelf.folders.find(({ id }) => id === folder))}
       {const routes = $derived(shown(shelf))}
       {const chosen = $derived(shelf.routes.filter(({ id }) => selected.includes(id)))}
+      {#if shelf.offline}<Note icon="warning" title="Ohne Netz">Hier sind die Routen, die auf diesem Gerät liegen.</Note>{/if}
+      {#await rides then { rides }}
+        {#if rides.length}
+          <section aria-label="Deine Ausfahrten">
+            <h2>Ausfahrten</h2>
+            <ul>{#each rides as ride (ride.id)}<Row icon="person" title={ride.name} text="{when(ride.starts_at)}, {count(ride.people, 'Person', 'Personen')}" href="/ride#id={ride.id}" />{/each}</ul>
+          </section>
+        {/if}
+      {/await}
       <div class={{ shelf: wide.current }}>
         {#if wide.current}<nav aria-label="Ordner"><Folders {shelf} chosen={folder} onchoose={choose} oncreate={() => show('newFolder')} /></nav>{/if}
         <section aria-label={current?.name ?? 'Alle Routen'}>
@@ -93,7 +109,7 @@
                   <li class={{ picked: selected.includes(route.id) }}>
                     <button type="button" disabled={page.busy} aria-pressed={selecting ? selected.includes(route.id) : undefined} onclick={() => pick(route)}>
                       <span class="picture"><RoutePicture {route} />{#if selecting}<i>{#if selected.includes(route.id)}<Icon name="check" />{/if}</i>{/if}</span>
-                      <span class="text"><b>{route.name}</b><small class="soft">{length(route.length_m)}{route.climb_m === null ? '' : `, ${metres(route.climb_m)} bergauf`}</small></span>
+                      <span class="text"><b>{route.name}</b><small class="soft">{length(route.length_m)}{route.climb_m === null ? '' : `, ${metres(route.climb_m)} bergauf`}</small>{#if together(route)}<small class="soft">{together(route)}</small>{/if}{#if shelf.kept.includes(route.id)}<small class="soft">Auch ohne Netz</small>{/if}</span>
                     </button>
                   </li>
                 {/each}
