@@ -175,7 +175,7 @@ test('a leg can be held, turned, drawn straight and split', async ({ page, open 
 
 test('points can be joined by hand where the map knows no way', async ({ page, open }) => {
   await open({ view: VIEW });
-  await page.getByRole('button', { name: 'Von Hand zeichnen' }).click();
+  await page.getByRole('switch', { name: 'Von Hand zeichnen' }).click();
   await plan(page, RAILWAY, REDDEBER);
   await expect(page.getByText('Du zeichnest von Hand')).toBeVisible();
   expect(track((await download(page)).text)).toHaveLength(2);
@@ -397,4 +397,104 @@ test('no word on a button is broken on phones of any width', async ({ page, open
   await page.getByRole('button', { name: 'Herunterladen' }).click();
   found.push(...await broken());
   expect(found).toEqual([]);
+});
+
+test('closing the round, drawing and opening a file are in view with words, without opening the panel', async ({ page, open }) => {
+  await open({ view: VIEW });
+  const inView = async (role: 'button' | 'switch', name: string, words: string) => {
+    const control = page.getByRole(role, { name, exact: true });
+    await expect(control).toHaveCount(1);
+    await expect(control).toBeInViewport({ ratio: 1 });
+    await expect(control).toContainText(words);
+    return control;
+  };
+  await inView('button', 'GPX öffnen', 'GPX öffnen');
+  await inView('switch', 'Von Hand zeichnen', 'Von Hand zeichnen');
+  await plan(page, RAILWAY, REDDEBER, SILSTEDT);
+  await settled(page);
+  const oneWay = await total(page), back = await inView('switch', 'Zurück zum Start', 'Zurück zum Start');
+  await inView('switch', 'Von Hand zeichnen', 'eichnen');
+  await back.click();
+  await expect(back).toBeChecked();
+  await expect.poll(() => total(page)).not.toBe(oneWay);
+  await finished(page);
+  const places = track((await download(page)).text);
+  expect(places.at(-1)).toEqual(places[0]);
+});
+
+test('the handle of the panel says what it does', async ({ page, open, isMobile }) => {
+  test.skip(!isMobile, 'phones only');
+  await open({ view: VIEW });
+  await expect(page.getByRole('button', { name: 'Mehr anzeigen' })).toHaveText('Mehr anzeigen');
+  await page.getByRole('button', { name: 'Mehr anzeigen' }).click();
+  await expect(page.getByRole('button', { name: 'Weniger anzeigen' })).toHaveText('Weniger anzeigen');
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`a switch that is off stands out from the panel, ${colorScheme}`, async ({ page, open }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await open({ view: VIEW });
+    await openDetails(page);
+    const control = page.getByRole('switch', { name: /^Große Straßen meiden/ });
+    await control.uncheck();
+    await page.waitForTimeout(200); // the colour has changed by then
+    expect(await control.evaluate((e) => {
+      const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+      const brightness = (colour: string) => {
+        context.fillStyle = colour;
+        context.fillRect(0, 0, 1, 1);
+        const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map((part) => (part / 255 <= 0.04045 ? part / 255 / 12.92 : ((part / 255 + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const [dark, light] = [getComputedStyle(e).backgroundColor, getComputedStyle(e.closest('.sheet, aside')!).backgroundColor].map(brightness).sort((a, b) => a - b);
+      return (light + 0.05) / (dark + 0.05);
+    })).toBeGreaterThanOrEqual(3);
+  });
+}
+
+test('a round can be planned and downloaded by names alone, the way a screen reader does it', async ({ page, open }) => {
+  await open({ view: VIEW });
+  const button = (name: string | RegExp) => page.getByRole('button', { name });
+  const choose = async (what: string) => {
+    await page.getByRole('searchbox', { name: 'Ort oder Straße suchen' }).fill(what);
+    await page.getByRole('region', { name: 'Suchergebnisse' }).getByRole('button', { name: new RegExp(`^${what}`) }).first().press('Enter');
+    await expect(page.getByRole('heading', { name: what, level: 2 })).toBeFocused();
+  };
+  await choose('Wernigerode');
+  await button('Hier starten').press('Enter');
+  await choose('Reddeber');
+  await button('Als Punkt setzen').press('Enter');
+  // the result is read out by itself
+  await expect(page.locator('[aria-live=polite]').filter({ hasText: /\d km.*bergauf.*etwa \d+ Min/ })).toHaveCount(1, { timeout: 20_000 });
+  await page.getByRole('switch', { name: 'Zurück zum Start' }).press('Space');
+  await expect(page.getByRole('switch', { name: 'Zurück zum Start' })).toBeChecked();
+  await finished(page);
+  await button('Herunterladen').press('Enter');
+  await expect(page.getByRole('heading', { name: 'Herunterladen' })).toBeFocused();
+  const [file] = await Promise.all([page.waitForEvent('download'), button('Datei laden (GPX)').press('Enter')]);
+  const places = track(await readFile(await file.path(), 'utf8'));
+  expect(places.length).toBeGreaterThan(20);
+  expect(places.at(-1)).toEqual(places[0]);
+});
+
+test('a route from the own position is not named after it', async ({ page, open, context }) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ longitude: RAILWAY[0], latitude: RAILWAY[1] });
+  await open({ view: VIEW });
+  await page.getByRole('button', { name: 'Mein Standort' }).click();
+  await page.getByRole('button', { name: 'Hier starten' }).click();
+  await page.waitForTimeout(1000); // the map moves there
+  const start = (await point(page, 1).boundingBox())!;
+  await page.mouse.click(start.x + 20, start.y - 100);
+  await expect(point(page, 2)).toBeVisible();
+  await finished(page);
+  expect((await download(page)).name).not.toContain('Standort');
+});
+
+test('scale and sources do not overlap', async ({ page, open }) => {
+  await open({ view: VIEW });
+  await plan(page, RAILWAY, REDDEBER);
+  await settled(page);
+  const [scale, sources] = await Promise.all(['.maplibregl-ctrl-scale', '.maplibregl-ctrl-attrib'].map(async (what) => (await page.locator(what).boundingBox())!));
+  expect(scale.x + scale.width <= sources.x || scale.y + scale.height <= sources.y).toBe(true);
 });
