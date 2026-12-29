@@ -36,3 +36,23 @@ pub fn opened(file: &str) -> Value {
         "climb_m": null, "places": [],
     })
 }
+
+/// Metres per degree of longitude at this latitude.
+pub const METRES_PER_DEGREE_EAST: f64 = 68_700.0;
+
+/// A straight way of `km` kilometres east, ending at `end_lon`, with a point every 100 m.
+pub fn eastward(name: &str, end_lon: f64, km: u32) -> Value {
+    let n = km * 10;
+    let lon = |i: u32| end_lon - f64::from(n - i) * 100.0 / METRES_PER_DEGREE_EAST;
+    let coordinates: Vec<Value> = (0..=n).map(|i| json!([lon(i), 51.84, 240.0])).collect();
+    json!({
+        "plan": {
+            "name": name, "bike": "road", "avoidBigRoads": true, "closed": false,
+            "points": [{"id": "secret-home", "at": [lon(0), 51.84]}, {"id": "cafe", "at": [end_lon, 51.84]}],
+            "legs": [{"id": "l1", "kind": "routed", "held": false}],
+        },
+        "lines": [["l1", {"coordinates": coordinates,
+            "sections": [{"start": 0, "surface": "asphalt", "bigRoad": false, "oneWay": false, "steps": false}]}]],
+        "climb_m": 0, "places": ["Heimatdorf"],
+    })
+}
