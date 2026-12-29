@@ -304,9 +304,14 @@ test('an opened file is in view as a whole and ends drawing by hand', async ({ p
   await settled(page);
   await expect(page.getByRole('switch', { name: 'Von Hand zeichnen' })).not.toBeChecked();
   await expect.poll(async () => {
-    const ends = await Promise.all([track(FILE)[0], track(FILE).at(-1)!].map((place) => onScreen(page, place)));
-    return page.evaluate((ends) => ends.every(({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-map]')), ends);
-  }).toBe(true);
+    const line = await Promise.all(track(FILE).map((place) => onScreen(page, place)));
+    return page.evaluate((line) => {
+      const covers = [...document.querySelectorAll('.sheet, aside, .strip, .notice')].map((e) => e.getBoundingClientRect()).filter(({ height }) => height);
+      const points = [...document.querySelectorAll('.route-point')].map((e) => e.getBoundingClientRect());
+      const boxes = [...points, ...line.map(({ x, y }) => new DOMRect(x, y, 0, 0))];
+      return boxes.filter((p) => covers.some((q) => p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom)).length;
+    }, line);
+  }).toBe(0);
 });
 
 test('says so when a file holds no route', async ({ page, open }) => {
