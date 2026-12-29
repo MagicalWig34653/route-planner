@@ -203,7 +203,9 @@
   aside { position: absolute; left: 1rem; top: 1rem; bottom: 1rem; width: min(23rem, 44vw); background: var(--surface); border-radius: 1.6rem; box-shadow: 0 2px 18px light-dark(#0d3b4530, #000000a0); padding: 1rem 0 0; display: flex; flex-direction: column; --search-fill: var(--fill); --search-shadow: none; }
   aside > :global(.search) { flex: none; margin: 0 1.1rem 0.8rem; }
   .scroll { flex: 1; min-height: 0; overflow: auto; display: grid; grid: auto-flow max-content / minmax(0, 1fr); gap: 0.75rem; align-content: start; padding: 0 1.1rem 1.1rem; }
-  .keep { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: 0.6rem; }
+  /* Wide as their words need, then side by side if there is room. */
+  .keep { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+  .keep > :global(button) { flex: 1 1 auto; }
   .tools { position: absolute; right: 1rem; top: 1rem; display: grid; gap: 0.55rem; }
   .wide { left: calc(min(23rem, 44vw) + 2rem); right: 4.6rem; top: 1rem; display: grid; gap: 0.6rem; justify-items: center; }
   .wide > :global(*) { width: min(100%, 25rem); }

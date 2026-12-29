@@ -372,3 +372,29 @@ test('text twice as large stays readable and leaves the map usable', async ({ pa
   await page.getByRole('button', { name: 'Herunterladen' }).click();
   expect(await problems()).toEqual([]);
 });
+
+test('no word on a button is broken on phones of any width', async ({ page, open, isMobile }) => {
+  test.skip(!isMobile, 'phones only');
+  await open({ view: VIEW });
+  await plan(page, RAILWAY, REDDEBER);
+  /** Buttons with a word that goes over two lines. */
+  const broken = () => page.evaluate(() => [...(document.querySelector('dialog[open]') ?? document).querySelectorAll('button')].filter((button) => {
+    if (!button.checkVisibility()) return false;
+    const texts = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) for (const word of texts.currentNode.nodeValue!.matchAll(/\p{L}+/gu)) {
+      const range = document.createRange();
+      range.setStart(texts.currentNode, word.index);
+      range.setEnd(texts.currentNode, word.index + word[0].length);
+      if (new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size > 1) return true;
+    }
+    return false;
+  }).map((button) => `${button.textContent!.trim()} at ${innerWidth}`));
+  const found: string[] = [];
+  for (const width of [320, 360, 375, 390, 393, 402, 412, 430, 440]) {
+    await page.setViewportSize({ width, height: 844 });
+    found.push(...await broken());
+  }
+  await page.getByRole('button', { name: 'Herunterladen' }).click();
+  found.push(...await broken());
+  expect(found).toEqual([]);
+});
