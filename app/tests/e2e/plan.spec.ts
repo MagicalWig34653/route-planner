@@ -228,16 +228,21 @@ test('shows ways out at a place in the profile', async ({ page, open, hasTouch }
 test('the profile stays under the finger until it is lifted', async ({ page, open }) => {
   await open({ view: VIEW });
   await plan(page, RAILWAY, REDDEBER, SILSTEDT);
-  await settled(page.getByRole('figure', { name: 'Höhenprofil' })); // the panel rises
-  const profile = page.getByRole('figure', { name: 'Höhenprofil' }).getByRole('presentation'), before = (await profile.boundingBox())!;
-  await page.mouse.move(before.x + before.width / 3, before.y + 25);
-  await page.mouse.down();
-  await page.mouse.move(before.x + before.width / 2, before.y + 25);
-  await expect(page.locator('.route-marked')).toBeVisible();
-  await page.waitForTimeout(400); // the panel would have moved by now
-  expect((await profile.boundingBox())!.y).toBeCloseTo(before.y, 0);
+  const profile = page.getByRole('figure', { name: 'Höhenprofil' }).getByRole('presentation'), exits = page.getByRole('region', { name: 'Abkürzen' });
+  // Measured from the top of the content: the panel may still be rising.
+  const place = () => profile.evaluate((e) => e.getBoundingClientRect().top - (e.closest('.first') ?? e.closest('.strip'))!.getBoundingClientRect().top);
+  const before = await place(), { width } = (await profile.boundingBox())!;
+  await expect(async () => {
+    await page.mouse.up();
+    await profile.hover({ position: { x: width / 3, y: 25 } });
+    await page.mouse.down();
+    await expect(page.locator('.route-marked')).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await profile.hover({ position: { x: width / 2, y: 25 } });
+  expect(await place()).toBeCloseTo(before, 0);
+  await expect(exits).toBeEmpty();
   await page.mouse.up();
-  await expect(page.getByRole('region', { name: 'Abkürzen' })).toContainText(/zurück zum Start/);
+  await expect(exits).toContainText(/zurück zum Start/);
 });
 
 test('a panel opens with its heading focused, not with a ring around the close button', async ({ page, open }) => {
