@@ -1,0 +1,55 @@
+# The route planner on a swarm, with an external MariaDB. Values come from .env (deploy/swarm/setup.sh) and are handed
+# over by deploy/swarm/update.sh; roll out only with that script.
+services:
+  app:
+    image: ${ROUTE_PLANNER_IMAGE:-ghcr.io/magicalwig34653/route-planner}:${ROUTE_PLANNER_TAG:?set by update.sh}
+    environment:
+      DB_HOST: ${DB_HOST:?DB_HOST is missing}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_NAME: ${DB_NAME:-route_planner}
+      DB_USER: ${DB_USER:-route_planner}
+      DB_PASSWORD_FILE: /run/secrets/db_password
+      ROUTE_PLANNER_DATA_KEY_FILE: /run/secrets/data_key
+      ROUTE_PLANNER_PUBLIC_URL: ${ROUTE_PLANNER_PUBLIC_URL:?ROUTE_PLANNER_PUBLIC_URL is missing}
+      ROUTE_PLANNER_TRUSTED_PROXIES: ${ROUTE_PLANNER_TRUSTED_PROXIES:-}
+      ROUTE_PLANNER_CACHE_MB: ${ROUTE_PLANNER_CACHE_MB:-2048}
+      ROUTE_PLANNER_ACCOUNT_MB: ${ROUTE_PLANNER_ACCOUNT_MB:-1024}
+    secrets:
+      - { source: db_password, target: db_password }
+      - { source: data_key, target: data_key }
+    volumes:
+      - ${ROUTE_PLANNER_MAP_DIR:?ROUTE_PLANNER_MAP_DIR is missing}:/data:ro
+      - cache:/cache
+    # Published on the node itself, not through the routing mesh: only so the service sees the real address of a
+    # sender and cannot be told a made-up one. The port is open on every address of the node, keep a firewall on it.
+    ports:
+      - target: 8080
+        published: ${ROUTE_PLANNER_PORT:-8080}
+        protocol: tcp
+        mode: host
+    read_only: true
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/route-planner", "healthcheck"]
+      interval: 10s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    # A new value here makes every rollout replace the task, so update.sh can wait for it.
+    labels:
+      - route-planner.deployed=${DEPLOYED_AT:-0}
+    deploy:
+      replicas: 1
+      placement:
+        constraints: ["node.id == ${ROUTE_PLANNER_NODE:?ROUTE_PLANNER_NODE is missing}"]
+      # The old task stops before the new one starts, because both want the same port of the node.
+      update_config: { parallelism: 1, order: stop-first, failure_action: rollback, monitor: 20s }
+      rollback_config: { parallelism: 1, order: stop-first }
+      restart_policy: { condition: any, delay: 5s }
+
+volumes:
+  cache:
+
+secrets:
+  db_password: { external: true, name: "${DB_PASSWORD_SECRET:?DB_PASSWORD_SECRET is missing}" }
+  data_key: { external: true, name: "${DATA_KEY_SECRET:?DATA_KEY_SECRET is missing}" }

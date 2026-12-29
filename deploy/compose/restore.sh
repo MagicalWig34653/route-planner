@@ -35,8 +35,10 @@ fi
 sql() { compose exec -T db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot "$@"' sh "$@"; }
 step "Zurückspielen"
 compose stop app
-sql -e 'DROP DATABASE route_planner; CREATE DATABASE route_planner CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'
-gunzip -c "$file" | sql route_planner
+{ sql -e 'DROP DATABASE route_planner; CREATE DATABASE route_planner CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci' &&
+  gunzip -c "$file" | sql route_planner; } ||
+  fail "Das Zurückspielen ging nicht (Meldung oben). Die Datenbank ist jetzt unvollständig, deshalb bleibt der
+Routenplaner angehalten. Spiele eine heile Sicherung ein: deploy/compose/restore.sh DATEI --skip-backup"
 compose start app
 wait_ready || fail "Der Routenplaner wird nach dem Zurückspielen nicht bereit (Meldungen oben)."
 step "Zurückgespielt: $file"

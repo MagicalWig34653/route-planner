@@ -3,9 +3,8 @@ name: ${COMPOSE_PROJECT_NAME:-route-planner}
 
 services:
   app:
-    # Built on this server by update.sh, there is no published image yet.
-    image: route-planner:${ROUTE_PLANNER_TAG:?ROUTE_PLANNER_TAG is missing, run deploy/compose/update.sh}
-    pull_policy: never
+    # update.sh pulls it and writes the tag (the short commit of main) into .env.
+    image: ${ROUTE_PLANNER_IMAGE:-ghcr.io/magicalwig34653/route-planner}:${ROUTE_PLANNER_TAG:?ROUTE_PLANNER_TAG is missing, run deploy/compose/update.sh}
     restart: unless-stopped
     depends_on:
       db:
