@@ -32,7 +32,7 @@
   let { map, manifest, onmaps, children }: { map: MapLibre; manifest: Manifest; onmaps: () => void; /** more buttons on the map */ children: Snippet } = $props();
   const planner = untrack(() => new Planner(manifest, askService));
   const wide = new MediaQuery('min-width: 760px');
-  let covered = $state(0), high = $state(false), downloading = $state(false), message = $state<string | null>(null);
+  let covered = $state(0), noticeHeight = $state(0), high = $state(false), downloading = $state(false), message = $state<string | null>(null);
   let aside: HTMLElement | undefined = $state(), strip: HTMLElement | undefined = $state(), column: HTMLElement | undefined = $state();
   let saving: SaveSheet | undefined = $state();
   const saved = $derived(isSaved(planner.plan));
@@ -41,7 +41,7 @@
   /** px around the part of the map that nothing covers. */
   const edges = () => wide.current
     ? { left: (aside?.getBoundingClientRect().right ?? 0) + 8, top: 16, right: 80, bottom: strip?.offsetHeight ? strip.offsetHeight + 24 : 40 }
-    : { left: 12, top: 76, right: innerWidth - (column?.getBoundingClientRect().left ?? innerWidth) + 8, bottom: covered + 12 };
+    : { left: 12, top: 76, right: innerWidth - (column?.getBoundingClientRect().left ?? innerWidth) + 8, bottom: covered + noticeHeight + 12 };
 
   function visibleBounds(): Bounds {
     const { left, top, right, bottom } = edges(), { clientWidth, clientHeight } = map.getContainer();
@@ -55,16 +55,25 @@
     const least = (values: number[]) => values.reduce((a, b) => Math.min(a, b)), most = (values: number[]) => values.reduce((a, b) => Math.max(a, b));
     map.fitBounds([[least(lons), least(lats)], [most(lons), most(lats)]], { padding: { left: room.left + 24, top: room.top + 24, right: room.right + 24, bottom: room.bottom + 24 }, maxZoom: 15.5, duration: 600 });
   }
-  // Ways out that are found somewhere under the panels come into view.
-  $effect(() => {
-    const { exits } = planner;
-    if (!Array.isArray(exits) || !exits.length) return;
-    // The panel is measured while the next frame is drawn, so its new height is known in the one after.
+  /** Moves the map if a part of the lines is under the panels. They are measured while the next frame is drawn, so their new height is known in the one after. */
+  function bringIntoView(lines: Coordinate[]) {
     let frame = requestAnimationFrame(() => (frame = requestAnimationFrame(() => {
-      const [west, south, east, north] = visibleBounds(), lines = exits.flatMap(({ line }) => line.coordinates);
+      const [west, south, east, north] = visibleBounds();
       if (!lines.every(([lon, lat]) => lon > west && lon < east && lat > south && lat < north)) show(lines);
     })));
     return () => cancelAnimationFrame(frame);
+  }
+  $effect(() => {
+    const { exits } = planner;
+    if (Array.isArray(exits) && exits.length) return bringIntoView(exits.flatMap(({ line }) => line.coordinates));
+  });
+  // The panel rises for the figures and the profile of an opened route, which are there a moment later.
+  let justOpened = $state(false);
+  $effect(() => {
+    if (!justOpened || !planner.finished) return;
+    const { coordinates } = untrack(() => planner.route);
+    justOpened = false;
+    bringIntoView(coordinates);
   });
   function showStretch(from: number, to: number) {
     high = false;
@@ -77,6 +86,7 @@
     const gaps = planner.plan.legs.filter(({ kind }) => kind === 'drawn').length;
     message = gaps ? `Geöffnet. ${gaps === 1 ? 'Eine Lücke ist' : `${gaps} Lücken sind`} mit einer geraden Linie geschlossen.` : 'Geöffnet. Die Strecke bleibt genau so, wie sie ist.';
     show(planner.route.coordinates);
+    justOpened = true;
   }
   function pick({ name, lon, lat, kind }: Hit) {
     planner.selection = { what: 'place', name, at: [lon, lat] };
@@ -95,6 +105,7 @@
         planner.load(open.plan, open.lines);
         high = false;
         show(planner.route.coordinates);
+        justOpened = true;
       }
       handOver.open = handOver.renamed = null;
     });
@@ -187,7 +198,7 @@
     {#snippet more()}{@render details()}{/snippet}
   </BottomSheet>
   <div class="over bottom" style:bottom="{planner.selection ? 0 : covered}px">
-    <div class="notice"><Notice {planner} bind:message /></div>
+    <div class="notice" bind:offsetHeight={noticeHeight}><Notice {planner} bind:message /></div>
     <SelectionCard {planner} />
   </div>
 {/if}
