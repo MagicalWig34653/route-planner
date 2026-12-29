@@ -65,10 +65,16 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: |
           docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<<"$TOKEN"
-          # The same builder and arguments as above: this pushes what was just tested.
+          # The same builder and arguments as above, so this comes from its cache.
           docker buildx build --provenance=false --build-arg "REVISION=$GITHUB_SHA" --metadata-file "$RUNNER_TEMP/meta.json" \
             --output "type=image,name=$IMAGE,push-by-digest=true,name-canonical=true,push=true" .
-          echo "$ARCH=$(jq -r '."containerimage.digest"' "$RUNNER_TEMP/meta.json")" >>"$GITHUB_OUTPUT"
+          digest="$(jq -r '."containerimage.digest"' "$RUNNER_TEMP/meta.json")"
+          # A base image that moved meanwhile would make another image than the one the smokes ran.
+          tested="$(docker image inspect --format '{{json .RootFS.Layers}}' route-planner:ci | jq -c .)"
+          pushed="$(docker buildx imagetools inspect "$IMAGE@$digest" --format '{{json .Image.RootFS.DiffIDs}}' | jq -c .)"
+          [ "$tested" = "$pushed" ] ||
+            { echo "::error::The image to publish differs from the tested one. Run the workflow again."; exit 1; }
+          echo "$ARCH=$digest" >>"$GITHUB_OUTPUT"
 
   publish:
     needs: smoke
@@ -86,4 +92,8 @@ jobs:
           docker buildx imagetools create -t "$IMAGE:${GITHUB_SHA::7}" -t "$IMAGE:latest" "$IMAGE@$AMD64" "$IMAGE@$ARM64"
           docker logout ghcr.io
       - name: Anyone can read it
-        run: DOCKER_CONFIG="$(mktemp -d)" docker buildx imagetools inspect "$IMAGE:${GITHUB_SHA::7}"
+        run: |
+          DOCKER_CONFIG="$(mktemp -d)" docker buildx imagetools inspect "$IMAGE:${GITHUB_SHA::7}" || {
+            echo "::error::Not readable without a login. A new package on ghcr.io starts private: make it public once at https://github.com/users/MagicalWig34653/packages/container/route-planner/settings"
+            exit 1
+          }

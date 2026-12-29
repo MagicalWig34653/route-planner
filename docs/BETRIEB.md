@@ -44,6 +44,8 @@ dann `scripts/restore-db.sh DATEI`.
 - Der Dienst läuft auf dem Node, auf dem `setup.sh` lief (`ROUTE_PLANNER_NODE`). Dort liegen die Kartendaten.
 - Der Port ist direkt auf diesem Node offen. Sperre ihn nach außen mit der Firewall; nur der TLS-Proxy soll ihn
   erreichen.
+- Die Verbindung zur Datenbank ist verschlüsselt, wenn der Server das anbietet; sein Zertifikat wird nicht geprüft.
+  Die Datenbank gehört deshalb in ein eigenes, privates Netz.
 - Beim Update stoppt die alte Fassung, bevor die neue startet. Der Dienst ist dann einige Sekunden nicht erreichbar.
 - Es läuft genau eine Instanz.
 - Den Stack nie von Hand mit `docker stack deploy` ausrollen, sondern mit `update.sh --redeploy`.

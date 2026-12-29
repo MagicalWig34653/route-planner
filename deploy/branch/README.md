@@ -35,6 +35,8 @@ GRANT ALL PRIVILEGES ON route_planner.* TO 'route_planner'@'%';
 ```
 
 Set `max_allowed_packet=64M` on the database server: pictures of routes are up to 16 MB in one row.
+The connection is encrypted if the database server offers TLS, but its certificate is not checked: keep the database in
+a private network.
 
 ```sh
 deploy/swarm/setup.sh --public-url https://routes.example.org --db-host db.example.org

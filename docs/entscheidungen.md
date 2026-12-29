@@ -4,6 +4,7 @@ Neueste oben. Jede Zeile: was gilt, warum, wann.
 
 | Datum | Entscheidung | Grund |
 |---|---|---|
+| 29.12.2026 | Die Verbindung zur externen MariaDB (Dienst, Sicherung, Rückspielen) ist verschlüsselt, wenn der Server das anbietet; sein Zertifikat wird nicht geprüft. README sagt: Datenbank in ein privates Netz | Sicherung und Dienst verhalten sich gleich; eine Prüfpflicht ließe Datenbanken ohne Zertifikat nicht mehr zu. Ein Schalter dafür fehlt noch |
 | 29.12.2026 | Das Image erscheint öffentlich als `ghcr.io/magicalwig34653/route-planner` (amd64 und arm64, Kurz-Commit und `latest`), auch wenn der Name noch vorläufig ist. Erst nach grünen Tests und Deploy-Tests beider Architekturen | Lino hat es am 29.12. freigegeben, damit Server nichts mehr selbst bauen und der Swarm-Weg geht. Ersetzt „vorher erscheint kein Image“ vom 28.12. |
 | 29.12.2026 | Server holen den Branch `deploy` (nur Betriebsdateien, aus `main` gespiegelt). Pfade und Optionen wie beim Newsletter, gemeinsamer Teil `deploy/common` unverändert übernommen | Ein Aufbau für alle Projekte |
 | 29.12.2026 | Swarm nutzt eine vorhandene MariaDB; Passwort und Datenschlüssel sind Docker-Secrets | Wie beim Newsletter, die Datenbank läuft dort für mehrere Dienste |

@@ -31,9 +31,11 @@ if [ "$YES" = 0 ]; then
   read -r -p "Alle Konten und Routen werden durch die Sicherung ersetzt. Zum Bestätigen ERSETZEN eingeben: " answer
   [ "$answer" = ERSETZEN ] || fail "Abgebrochen, es wurde nichts geändert."
 fi
+before=""
 if [ "$BACKUP" = 1 ]; then
   step "Jetzigen Stand sichern"
-  "$ROOT/scripts/backup-db.sh" || fail "Das ging nicht, es wurde nichts geändert. Ist die Datenbank kaputt, hilft --skip-backup."
+  before="$("$ROOT/scripts/backup-db.sh")" || fail "Das ging nicht, es wurde nichts geändert. Ist die Datenbank kaputt, hilft --skip-backup."
+  echo "$before"
 fi
 step "Routenplaner anhalten"
 docker service scale --detach=false "$(stack_name)_app=0" >/dev/null || fail "Der Routenplaner ließ sich nicht anhalten."
@@ -47,15 +49,17 @@ db_client restore "$folder" \
 } >/tmp/drop.sql
 db </tmp/drop.sql
 gunzip -c /work/'"$name"' | db' || restored=$?
+if [ "$restored" != 0 ]; then
+  echo "$ONE_OFF_OUT" >&2
+  fail "Das Zurückspielen ging nicht (Meldung oben). Die Datenbank ist jetzt unvollständig, deshalb bleibt der
+Routenplaner angehalten. Spiele eine heile Sicherung ein: scripts/restore-db.sh DATEI --skip-backup${before:+
+Der Stand von eben: $before}"
+fi
 step "Routenplaner wieder starten"
 docker service scale --detach=true "$(stack_name)_app=1" >/dev/null
 for _ in $(seq 1 90); do
   ! app_running "$(image_name):$(env_value ROUTE_PLANNER_TAG)" || break
   sleep 2
 done
-if [ "$restored" != 0 ]; then
-  echo "$ONE_OFF_OUT" >&2
-  fail "Das Zurückspielen ging nicht (Meldung oben). Die Sicherung von eben liegt in backups/."
-fi
 app_running "$(image_name):$(env_value ROUTE_PLANNER_TAG)" || { show_service; fail "Der Routenplaner wird nach dem Zurückspielen nicht bereit."; }
 step "Zurückgespielt: $file"

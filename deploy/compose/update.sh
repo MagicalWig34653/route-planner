@@ -37,6 +37,8 @@ main() {
   fi
 
   if switching; then
+    # The way back needs the running version under the name of the published ones.
+    docker image inspect "$(image_name):$CURRENT" >/dev/null 2>&1 || name_local_build "$CURRENT" || true
     dc_confirm "Von $CURRENT auf $TAG umstellen?"
     if [ "$DC_SKIP_BACKUP" = 0 ]; then
       step "Datenbank sichern"
@@ -48,7 +50,9 @@ main() {
   if ! start "$TAG"; then
     if switching; then
       step "Die Fassung $TAG wird nicht bereit. Zurück zu $CURRENT"
-      start "$CURRENT" || true
+      start "$CURRENT" ||
+        fail "Auch die Fassung $CURRENT startet nicht (Meldungen oben). Der Routenplaner läuft gerade nicht.
+Prüfen: deploy/compose/healthcheck.sh, danach deploy/compose/update.sh --redeploy"
     fi
     fail "Die Fassung $TAG ist nicht gestartet (Meldungen oben)."
   fi

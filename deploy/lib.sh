@@ -62,14 +62,17 @@ newest_tag() {
   echo "${revision:0:7}"
 }
 
+# A version this server built itself, before there were published images, gets the name compose asks for.
+name_local_build() { # TAG
+  docker tag "route-planner:$1" "$(image_name):$1" 2>/dev/null
+}
 fetch_image() { # TAG
   local ref
   ref="$(image_name):$1"
   docker image inspect "$ref" >/dev/null 2>&1 && return 0
   step "Fassung $1 holen"
   docker pull -q "$ref" >/dev/null 2>&1 && return 0
-  # Built on this server, before there were published images.
-  docker tag "route-planner:$1" "$ref" 2>/dev/null && return 0
+  name_local_build "$1" && return 0
   fail "Die Fassung $1 gibt es nicht ($ref). Es wurde nichts geändert."
 }
 

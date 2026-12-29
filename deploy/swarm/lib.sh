@@ -36,9 +36,15 @@ one_off() { # NAME [options of docker service create...] IMAGE [ARGS...] -> ONE_
   docker service rm "$name" >/dev/null 2>&1 || true
   ONE_OFF_OUT="$(docker service create --detach --quiet --name "$name" --restart-condition none --no-healthcheck \
     --with-registry-auth "$@" 2>&1)" || return 1
-  for _ in $(seq 1 300); do
+  # What runs may take as long as it needs (a large import); what does not start is given up after five minutes.
+  local waited=0
+  while [ "$waited" -lt 300 ]; do
     state="$(docker service ps "$name" --no-trunc --format '{{.CurrentState}}: {{.Error}}' | head -1)"
-    case "$state" in Complete*|Failed*|Rejected*) break ;; esac
+    case "$state" in
+      Complete*|Failed*|Rejected*) break ;;
+      Running*) ;;
+      *) waited=$((waited + 1)) ;;
+    esac
     sleep 1
   done
   ONE_OFF_OUT="$(docker service logs --raw "$name" 2>&1)" || true
