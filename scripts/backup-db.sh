@@ -16,7 +16,7 @@ mkdir -p "$ROOT/backups"
 name="route-planner-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
 trap 'rm -f "$ROOT/backups/$name.part"' EXIT
 if ! db_client backup "$ROOT/backups" \
-  "mariadb-dump -h \"\$DB_HOST\" -P \"\$DB_PORT\" -u \"\$DB_USER\" --single-transaction --hex-blob \"\$DB_NAME\" | gzip >/work/$name.part
+  "mariadb-dump \"\${server[@]}\" --single-transaction --hex-blob \"\$DB_NAME\" | gzip >/work/$name.part
 mv /work/$name.part /work/$name"; then
   echo "$ONE_OFF_OUT" >&2
   fail "Die Sicherung ging nicht (Meldung oben)."

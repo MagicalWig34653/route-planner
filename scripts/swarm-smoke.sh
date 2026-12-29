@@ -55,7 +55,7 @@ docker run -d --name "$DB" --network "$NET" -e MARIADB_DATABASE=route_planner -e
 
 echo "==> a swarm of its own"
 docker run -d --privileged --name "$NODE" --network "$NET" -e DOCKER_TLS_CERTDIR= docker:29-dind \
-  --insecure-registry "$REPO" --insecure-registry "${REPO%/*}" >/dev/null
+  --insecure-registry "${REPO%/*}" >/dev/null
 for _ in $(seq 1 60); do docker exec "$NODE" docker info >/dev/null 2>&1 && break; sleep 1; done
 docker exec "$NODE" apk add --no-cache -q bash git curl
 docker exec "$NODE" docker swarm init --advertise-addr "$(address "$NODE")" >/dev/null
@@ -109,13 +109,14 @@ ok "the data is still there" kept "$first"
 
 case_ "3. Update to a newer version, with newer operating files"
 publish "$B" latest
-newer_operating_files
 ok "without a terminal it does not switch unasked" refused deploy/swarm/update.sh
 ok "and the old version stays" runs "$A"
 run deploy/swarm/update.sh --dry-run
 ok "a dry run changes nothing" runs "$A"
+newer_operating_files
 out="$(run deploy/swarm/update.sh --yes 2>&1)" || { echo "$out"; die "update.sh"; }
 echo "$out"
+ok "it fetched the newer operating files itself" grep -q "Skript startet neu" <<<"$out"
 ok "the new version runs" runs "$B"
 ok "the checkout is at the newest state" test "$(server git rev-parse HEAD)" = "$(git -C "$WORK/export" rev-parse HEAD)"
 ok "the data is still there" kept "$first"

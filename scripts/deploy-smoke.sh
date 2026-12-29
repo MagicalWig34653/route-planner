@@ -66,11 +66,11 @@ ok "the data is still there" kept "$first"
 
 case_ "3. Update to a newer version, with newer operating files"
 publish "$B" latest
-next_operating_files deploy/compose/update.sh
 ok "without a terminal it does not switch unasked" refused deploy/compose/update.sh </dev/null
 ok "and the old version stays" runs "$A"
 run deploy/compose/update.sh --dry-run
 ok "a dry run changes nothing" runs "$A"
+next_operating_files deploy/compose/update.sh
 out="$(run deploy/compose/update.sh --yes 2>&1)" || { echo "$out"; die "update.sh"; }
 echo "$out"
 ok "it fetched the newer operating files itself" grep -q "Skript startet neu" <<<"$out"

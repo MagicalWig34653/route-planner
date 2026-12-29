@@ -41,7 +41,7 @@ docker service scale --detach=false "$(stack_name)_app=0" >/dev/null || fail "De
 step "Zurückspielen"
 restored=0
 db_client restore "$folder" \
-  'db() { mariadb -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" "$@" "$DB_NAME"; }
+  'db() { mariadb "${server[@]}" "$@" "$DB_NAME"; }
 { echo "SET FOREIGN_KEY_CHECKS=0;"
   db -N -e "SELECT CONCAT(\"DROP TABLE \`\", table_name, \"\`;\") FROM information_schema.tables WHERE table_schema = DATABASE()"
 } >/tmp/drop.sql

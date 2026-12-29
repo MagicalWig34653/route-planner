@@ -63,13 +63,16 @@ planner_once() { # NAME TAG COMMAND...; needs load_env
     "$(image_name):$tag" "$@"
 }
 
-# A MariaDB client on this node, with a folder of this node mounted under /work.
+# A MariaDB client on this node, with a folder of this node mounted under /work. The script finds the connection
+# options in ${server[@]} and the database in $DB_NAME.
 db_client() { # NAME FOLDER BASH_SCRIPT; needs load_env
   one_off "$(stack_name)_$1" --constraint "node.id==$(this_node)" --user "$(id -u):$(id -g)" \
     --secret "source=$DB_PASSWORD_SECRET,target=db_password" --mount "type=bind,source=$2,target=/work" \
     --env "DB_HOST=$DB_HOST" --env "DB_PORT=${DB_PORT:-3306}" --env "DB_NAME=${DB_NAME:-route_planner}" \
     --env "DB_USER=${DB_USER:-route_planner}" --entrypoint bash "$DB_CLIENT_IMAGE" -c \
     'set -euo pipefail; umask 077; MYSQL_PWD="$(cat /run/secrets/db_password)"; export MYSQL_PWD
+# TLS if the server offers it; newer clients would otherwise refuse a server without a certificate they can check.
+server=(-h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" --skip-ssl-verify-server-cert)
 '"$3"
 }
 

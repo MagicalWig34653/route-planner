@@ -26,7 +26,7 @@ becomes the first admin, with a passkey.
 
 ## With Docker Swarm
 
-Run on a swarm manager. You bring a MariaDB (11.4 or newer) with an empty database and a user for it:
+Run on a swarm manager. You bring a MariaDB (tested with the current LTS) with an empty database and a user for it:
 
 ```sql
 CREATE DATABASE route_planner CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
