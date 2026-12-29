@@ -28,12 +28,16 @@ async function plan(page: Page, ...places: Place[]) {
   }
   if (places.length > 1) await finished(page);
 }
-const finished = (page: Page) => expect(page.getByRole('group', { name: 'Deine Strecke' })).toContainText('bergauf', { timeout: 20_000 });
+/** The figures of the route before stay visible while a new one is planned, only the button says that all of it is ready. */
+async function finished(page: Page) {
+  await expect(page.getByRole('group', { name: 'Deine Strecke' })).toContainText('bergauf', { timeout: 20_000 });
+  await expect(page.getByRole('button', { name: 'Herunterladen' })).toBeEnabled({ timeout: 20_000 });
+}
 /** Waits until the panel has risen to its new height: the route is finished, its buttons are in view and the profile no longer moves. */
 async function settled(page: Page) {
-  const load = page.getByRole('button', { name: 'Herunterladen' }), what = page.getByRole('figure', { name: 'Höhenprofil' });
-  await expect(load).toBeEnabled();
-  await expect(load).toBeInViewport({ ratio: 1 });
+  await finished(page);
+  await expect(page.getByRole('button', { name: 'Herunterladen' })).toBeInViewport({ ratio: 1 });
+  const what = page.getByRole('figure', { name: 'Höhenprofil' });
   let last = -1;
   await expect.poll(async () => { const { y } = (await what.boundingBox())!, still = y === last; last = y; return still; }, { intervals: [250] }).toBe(true);
 }
@@ -179,6 +183,7 @@ test('points can be joined by hand where the map knows no way', async ({ page, o
   await page.getByRole('button', { name: 'Fertig' }).click();
   await expect(page.getByText('Du zeichnest von Hand')).toHaveCount(0);
   await tap(page, SILSTEDT);
+  await expect(point(page, 3)).toBeVisible();
   await finished(page);
   expect(track((await download(page)).text).length).toBeGreaterThan(20);
 });
