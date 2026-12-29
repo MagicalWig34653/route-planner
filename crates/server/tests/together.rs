@@ -270,3 +270,48 @@ async fn an_assistant_opens_and_closes_planning_together_only_when_asked() {
     let (status, _) = tom.browser.get(&format!("/api/routes/{route}")).await;
     assert_eq!(status, 404);
 }
+
+#[tokio::test]
+async fn whoever_plans_along_cannot_hand_the_route_to_the_world_or_swap_the_opened_file() {
+    let s = Server::start().await;
+    let mara = first_admin(&s).await;
+    let tom = invited(&s, &mara, "Tom", "tom@example.org").await;
+    let file = r#"<?xml version="1.0"?><gpx version="1.1"><wpt lat="52.00" lon="9.0"><name>Zuhause</name></wpt></gpx>"#;
+    let route = save(&mara, common::drawings::opened(file)).await;
+    let token = share(&s, &mara, route).await;
+    tom.browser
+        .ok("/api/together/join", json!({"token": token}))
+        .await;
+
+    let (_, his) = tom.browser.get(&format!("/api/routes/{route}")).await;
+    assert!(his["plan"].get("original").is_none(), "{his}");
+    let mut forged = common::drawings::opened(r#"<gpx version="1.1">forged</gpx>"#);
+    forged["version"] = json!(1);
+    let (status, v) = tom
+        .browser
+        .send(Method::PUT, &format!("/api/routes/{route}"), forged)
+        .await;
+    assert_eq!(status, 200, "{v}");
+    let (_, hers) = mara.browser.get(&format!("/api/routes/{route}")).await;
+    assert_eq!(
+        hers["plan"]["original"]["bytes"],
+        common::drawings::opened(file)["plan"]["original"]["bytes"],
+        "her file is still hers"
+    );
+
+    // Longer than the opened file of the test, so that a ride along it would be possible.
+    let long = save(&mara, common::drawings::eastward("Lang", 10.9, 29)).await;
+    let token = share(&s, &mara, long).await;
+    tom.browser
+        .ok("/api/together/join", json!({"token": token}))
+        .await;
+    let wish = json!({"name": "Fremd", "starts_at": "2027-01-03T09:00", "route_id": long, "hide_ends": false});
+    let (status, v) = tom.browser.post("/api/rides", wish).await;
+    assert_eq!(status, 403, "{v}");
+    let ai = Assistant::connect(&s, &tom, "write").await;
+    let e = ai
+        .call("route_link", json!({"id": long}))
+        .await
+        .unwrap_err();
+    assert!(e.contains("gehört"), "{e}");
+}

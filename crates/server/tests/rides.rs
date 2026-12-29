@@ -425,7 +425,7 @@ async fn an_assistant_arranges_a_ride_and_learns_no_address_either() {
     let made = ai
         .call(
             "ride_create",
-            json!({"name": "Sonntag", "starts_at": "2027-01-03T09:00", "route_id": route}),
+            json!({"name": "Sonntag", "starts_at": "2027-01-03T09:00", "route_id": route, "confirm": true}),
         )
         .await
         .unwrap();
@@ -458,4 +458,50 @@ async fn an_assistant_arranges_a_ride_and_learns_no_address_either() {
         .await
         .unwrap_err();
     assert_eq!(e, "Das gibt es hier nicht (mehr).");
+}
+
+#[tokio::test]
+async fn the_circle_around_home_cannot_be_worked_out_from_the_course() {
+    let s = Server::start().await;
+    let mara = first_admin(&s).await;
+    let metres_per_degree = common::drawings::METRES_PER_DEGREE_EAST;
+    let home = END - 29_000.0 / metres_per_degree;
+    // One way leaves home to the east, the other arrives there from the west.
+    let east = save(&mara, eastward("Hin", END, 29)).await;
+    let west = save(&mara, eastward("Her", home, 29)).await;
+    let mut cuts = Vec::new();
+    for (route, i) in [(east, 0), (east, 0), (west, 1)] {
+        let wish = json!({"name": "Runde", "starts_at": "2027-01-03T09:00", "route_id": route});
+        let made = mara.browser.ok("/api/rides", wish).await;
+        let token = token_of(made["link"].as_str().unwrap());
+        let seen = open(&s.browser(), &token, None).await;
+        let course = seen["ride"]["long"]["course"].as_array().unwrap();
+        let place = &course[i * (course.len() - 1)];
+        cuts.push((place[0].as_f64().unwrap() - home).abs() * metres_per_degree);
+    }
+    assert!(cuts.iter().all(|m| (499.0..1300.0).contains(m)), "{cuts:?}");
+    // The same home is always hidden the same way, so that many rides average to nothing.
+    assert_eq!(cuts[0], cuts[1]);
+    // But not by a circle around it.
+    assert!((cuts[0] - cuts[2]).abs() > 20.0, "{cuts:?}");
+}
+
+#[tokio::test]
+async fn names_cannot_hide_or_turn_around_letters_and_a_reading_assistant_gets_no_link() {
+    let s = Server::start().await;
+    let mara = first_admin(&s).await;
+    let (id, token) = ride(&s, &mara, json!({})).await;
+    for name in ["Ma\u{202e}ra", "Ma\u{200b}ra", "\u{2067}x"] {
+        let wish = json!({"token": token, "name": name, "length": "long", "at_m": 100});
+        let (status, v) = s.browser().post("/api/ride/join", wish).await;
+        assert_eq!(status, 400, "{name:?}: {v}");
+    }
+    let reader = Assistant::connect(&s, &mara, "read").await;
+    let read = reader.call("ride_read", json!({"id": id})).await.unwrap();
+    assert!(!read.to_string().contains(&token), "{read}");
+    let writer = Assistant::connect(&s, &mara, "write").await;
+    let route = save(&mara, eastward("Neu", END, 29)).await;
+    let wish = json!({"name": "Sonntag", "starts_at": "2027-01-03T09:00", "route_id": route});
+    let e = writer.call("ride_create", wish).await.unwrap_err();
+    assert!(e.contains("confirm"), "{e}");
 }
