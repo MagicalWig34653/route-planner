@@ -296,6 +296,19 @@ test('an opened file comes out unchanged, also after closing the page', async ({
   expect((await download(page)).text).toBe(FILE);
 });
 
+test('an opened file is in view as a whole and ends drawing by hand', async ({ page, open }) => {
+  await open({ view: VIEW });
+  await page.getByRole('switch', { name: 'Von Hand zeichnen' }).click();
+  await openFile(page);
+  await expect(page.getByText('Die Strecke bleibt genau so, wie sie ist.')).toBeVisible();
+  await settled(page);
+  await expect(page.getByRole('switch', { name: 'Von Hand zeichnen' })).not.toBeChecked();
+  await expect.poll(async () => {
+    const ends = await Promise.all([track(FILE)[0], track(FILE).at(-1)!].map((place) => onScreen(page, place)));
+    return page.evaluate((ends) => ends.every(({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-map]')), ends);
+  }).toBe(true);
+});
+
 test('says so when a file holds no route', async ({ page, open }) => {
   await open({ view: VIEW });
   await openFile(page, 'hello');
