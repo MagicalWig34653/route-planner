@@ -85,7 +85,7 @@
 <Page title="Konto" need="account">
   {const me = $derived(session.me!)}
   <ul>
-    <Row icon="person" title={me.user.name} text="So sehen dich andere"><Button onclick={() => show('name', me.user.name)} label="Name ändern">Ändern</Button></Row>
+    <Row icon="person" title={me.user.name} text="So heißt du hier"><Button onclick={() => show('name', me.user.name)} label="Name ändern">Ändern</Button></Row>
     <Row icon="mail" title={me.user.email} text="Für Mails vom Server"><Button onclick={() => show('email')} label="E-Mail ändern">Ändern</Button></Row>
     {#if me.user.is_admin}<Row icon="server" title="Server verwalten" text="Konten, Mails, Speicher, Adresse" href="/server" />{/if}
   </ul>
