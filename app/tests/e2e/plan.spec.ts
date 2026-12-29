@@ -299,12 +299,14 @@ test('an opened file comes out unchanged, also after closing the page', async ({
 test('an opened file is in view as a whole and ends drawing by hand', async ({ page, open }) => {
   await open({ view: VIEW });
   await page.getByRole('switch', { name: 'Von Hand zeichnen' }).click();
-  await openFile(page);
+  // from north to south, so that it reaches from the message to the panel
+  const file = `<gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="me"><trk><trkseg>${Array.from({ length: 30 }, (_, i) => `<trkpt lat="${(51.85 + i / 1000).toFixed(4)}" lon="10.79"/>`).join('')}</trkseg></trk></gpx>`;
+  await openFile(page, file);
   await expect(page.getByText('Die Strecke bleibt genau so, wie sie ist.')).toBeVisible();
   await settled(page);
   await expect(page.getByRole('switch', { name: 'Von Hand zeichnen' })).not.toBeChecked();
   await expect.poll(async () => {
-    const line = await Promise.all(track(FILE).map((place) => onScreen(page, place)));
+    const line = await Promise.all(track(file).map((place) => onScreen(page, place)));
     return page.evaluate((line) => {
       const covers = [...document.querySelectorAll('.sheet, aside, .strip, .notice')].map((e) => e.getBoundingClientRect()).filter(({ height }) => height);
       const points = [...document.querySelectorAll('.route-point')].map((e) => e.getBoundingClientRect());
