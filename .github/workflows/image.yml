@@ -1,0 +1,89 @@
+name: image
+
+# Builds the image for linux/amd64 and linux/arm64, runs the Compose and the Swarm smoke on each, and with `publish`
+# pushes exactly these builds as one manifest, tagged with the short commit and `latest`.
+on:
+  workflow_call:
+    inputs:
+      publish:
+        type: boolean
+        default: false
+
+# Permissions come from the calling job; only publishing needs packages: write.
+
+env:
+  IMAGE: ghcr.io/magicalwig34653/route-planner
+
+jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: shellcheck -x --severity=warning deploy/*.sh deploy/compose/*.sh deploy/swarm/*.sh deploy/branch/export.sh scripts/*.sh
+      - run: shellcheck deploy/common/*.sh
+      - name: deploy/common is like its source
+        run: |
+          source=https://raw.githubusercontent.com/MagicalWig34653/newsletter-rs
+          ref=main
+          # Until the shared part is on main of newsletter-rs (its pull request 248).
+          curl -fsSI "$source/main/deploy/common/MANIFEST.sha256" >/dev/null || ref=483ad9335b3fdd013a51a6f7ccea4ece41565f14
+          DEPLOY_COMMON_SOURCE="$source/$ref/deploy/common" sh deploy/common/check-drift.sh
+
+  smoke:
+    needs: scripts
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    outputs:
+      amd64: ${{ steps.push.outputs.amd64 }}
+      arm64: ${{ steps.push.outputs.arm64 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        run: |
+          docker buildx create --use --driver docker-container >/dev/null
+          docker buildx build --load --provenance=false --build-arg "REVISION=$GITHUB_SHA" -t route-planner:ci .
+      - name: Smoke with Docker Compose
+        run: scripts/deploy-smoke.sh route-planner:ci
+      - name: Smoke with Docker Swarm
+        run: scripts/swarm-smoke.sh route-planner:ci
+      - name: Push by digest
+        id: push
+        if: inputs.publish
+        env:
+          TOKEN: ${{ github.token }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<<"$TOKEN"
+          # The same builder and arguments as above: this pushes what was just tested.
+          docker buildx build --provenance=false --build-arg "REVISION=$GITHUB_SHA" --metadata-file "$RUNNER_TEMP/meta.json" \
+            --output "type=image,name=$IMAGE,push-by-digest=true,name-canonical=true,push=true" .
+          echo "$ARCH=$(jq -r '."containerimage.digest"' "$RUNNER_TEMP/meta.json")" >>"$GITHUB_OUTPUT"
+
+  publish:
+    needs: smoke
+    if: inputs.publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: One manifest for both platforms
+        env:
+          TOKEN: ${{ github.token }}
+          AMD64: ${{ needs.smoke.outputs.amd64 }}
+          ARM64: ${{ needs.smoke.outputs.arm64 }}
+        run: |
+          docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<<"$TOKEN"
+          docker buildx imagetools create -t "$IMAGE:${GITHUB_SHA::7}" -t "$IMAGE:latest" "$IMAGE@$AMD64" "$IMAGE@$ARM64"
+          docker logout ghcr.io
+      - name: Anyone can read it
+        run: DOCKER_CONFIG="$(mktemp -d)" docker buildx imagetools inspect "$IMAGE:${GITHUB_SHA::7}"

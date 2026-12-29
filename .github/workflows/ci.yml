@@ -160,3 +160,14 @@ jobs:
             "docs: success skipped skipped skipped skipped" | "full: success success success success success") echo "all needed jobs passed" ;;
             *) echo "$SCOPE: $RESULTS"; exit 1 ;;
           esac
+
+  # Only after all tests: build for both platforms, run the deploy smokes on each, then publish.
+  image:
+    needs: [scope, result]
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.scope.outputs.scope == 'full' && needs.result.result == 'success' }}
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/image.yml
+    with:
+      publish: true

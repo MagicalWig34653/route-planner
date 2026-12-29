@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Richtet den Routenplaner auf diesem Server ein: legt .env mit erzeugten Schlüsseln an (nur für dich lesbar),
-# baut und startet ihn mit einer eigenen MariaDB und zeigt den Link für den ersten Admin.
+# holt und startet ihn mit einer eigenen MariaDB und zeigt den Link für den ersten Admin.
 # Eine vorhandene .env bleibt immer unverändert.
 #
 # Aufruf: deploy/compose/setup.sh [Optionen]
@@ -41,19 +41,20 @@ fi
 PUBLIC_URL="${PUBLIC_URL%/}"
 valid ROUTE_PLANNER_PUBLIC_URL "$PUBLIC_URL" || fail "Es wurde nichts geändert."
 valid ROUTE_PLANNER_PORT "$PORT" || fail "Es wurde nichts geändert."
-if (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null; then
+if port_taken "$PORT"; then
   fail "Port $PORT ist auf diesem Server schon belegt. Nimm mit --port einen anderen."
 fi
 
-random() { od -An -N"$1" -tx1 /dev/urandom | tr -d ' \n'; }
 step "$ENV_FILE anlegen"
 (umask 077; cp "$ROOT/.env.example" "$ENV_FILE")
 set_env ROUTE_PLANNER_PUBLIC_URL "$PUBLIC_URL"
 set_env ROUTE_PLANNER_PORT "$PORT"
 set_env ROUTE_PLANNER_MAP_DIR "$MAP_DIR"
-set_env ROUTE_PLANNER_DATA_KEY "$(random 32)"
-set_env MARIADB_PASSWORD "$(random 24)"
-set_env MARIADB_ROOT_PASSWORD "$(random 24)"
+set_env ROUTE_PLANNER_DATA_KEY "$(random_hex 32)"
+set_env MARIADB_PASSWORD "$(random_hex 24)"
+set_env MARIADB_ROOT_PASSWORD "$(random_hex 24)"
+# Another registry than ghcr.io, for a mirror or a test.
+[ -z "${ROUTE_PLANNER_IMAGE:-}" ] || set_env ROUTE_PLANNER_IMAGE "$ROUTE_PLANNER_IMAGE"
 [ "$MAP_DIR" != ../../data ] || mkdir -p "$ROOT/data"
 
 unfinished() {

@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Zeigt, ob Routenplaner und Datenbank laufen.
+#
+# Aufruf: deploy/compose/healthcheck.sh
 set -euo pipefail
 # shellcheck source=deploy/compose/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+case "${1:-}" in "") ;; -h|--help) usage ;; *) fail "Diese Option gibt es nicht: $1" ;; esac
 need_docker
 need_env
 compose ps

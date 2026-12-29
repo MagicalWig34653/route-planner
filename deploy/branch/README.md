@@ -1,0 +1,71 @@
+# route-planner: branch `deploy`
+
+What a server needs to run route-planner, generated from `main` (`.github/workflows/deploy-branch.yml`). Do not develop
+here. The source code, under AGPL-3.0 (`LICENSE`), is on
+[`main`](https://github.com/MagicalWig34653/route-planner/tree/main).
+
+The image `ghcr.io/magicalwig34653/route-planner` is built for linux/amd64 and linux/arm64. The scripts speak German.
+You need git, a domain and a reverse proxy with HTTPS on the server
+(example for nginx: `deploy/proxy/nginx.conf.example`), and one of the two ways below.
+
+```sh
+git clone --depth 1 --single-branch -b deploy https://github.com/MagicalWig34653/route-planner.git
+cd route-planner
+```
+
+## With Docker Compose
+
+One server, with its own MariaDB.
+
+```sh
+deploy/compose/setup.sh --public-url https://routes.example.org
+```
+
+It writes `.env` with generated secrets, starts the service on `127.0.0.1:8080` and shows a link. Whoever opens it
+becomes the first admin, with a passkey.
+
+## With Docker Swarm
+
+Run on a swarm manager. You bring a MariaDB (11.4 or newer) with an empty database and a user for it:
+
+```sql
+CREATE DATABASE route_planner CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'route_planner'@'%' IDENTIFIED BY 'a long password';
+GRANT ALL PRIVILEGES ON route_planner.* TO 'route_planner'@'%';
+```
+
+Set `max_allowed_packet=64M` on the database server: pictures of routes are up to 16 MB in one row.
+
+```sh
+deploy/swarm/setup.sh --public-url https://routes.example.org --db-host db.example.org
+```
+
+It asks for the database password, stores it and a generated data key as Docker secrets, rolls the service out on this
+node and shows the link for the first admin. The data key is also written to `data-key.txt`: keep it somewhere else and
+delete the file.
+
+The port (8080) is published on the node itself, so that the service sees the real address of each sender. **Close it
+to the outside with a firewall**; only your reverse proxy should reach it.
+
+## Map files
+
+The service needs map, road network, terrain and place names of the area. Put them into `data/` (made with
+`tools/data/assemble.py` of the source code), or enter an S3 storage in the app and copy them there.
+
+## Afterwards
+
+Replace `compose` by `swarm` for the Swarm way.
+
+| What | Command |
+|---|---|
+| Newest version | `deploy/compose/update.sh`. It fetches the new scripts itself, checks the new version, backs up the database and switches. No `git pull` |
+| Way back | `deploy/compose/update.sh --rollback` |
+| Only check | `deploy/compose/update.sh --dry-run` |
+| Settings | `deploy/compose/settings.sh`, change with `--set NAME=VALUE --apply` |
+| State | `deploy/compose/healthcheck.sh` |
+| New admin link | `deploy/compose/admin.sh`, or with `--email` for an admin who lost every passkey |
+| Backup | `deploy/compose/backup.sh`, Swarm: `scripts/backup-db.sh` |
+| Restore | `deploy/compose/restore.sh FILE`, Swarm: `scripts/restore-db.sh FILE` |
+
+Mails, S3 storage, registration and moving to another domain are settings in the app. More, in German:
+`docs/BETRIEB.md`.

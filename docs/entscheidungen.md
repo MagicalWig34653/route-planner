@@ -4,6 +4,10 @@ Neueste oben. Jede Zeile: was gilt, warum, wann.
 
 | Datum | Entscheidung | Grund |
 |---|---|---|
+| 29.12.2026 | Das Image erscheint öffentlich als `ghcr.io/magicalwig34653/route-planner` (amd64 und arm64, Kurz-Commit und `latest`), auch wenn der Name noch vorläufig ist. Erst nach grünen Tests und Deploy-Tests beider Architekturen | Lino hat es am 29.12. freigegeben, damit Server nichts mehr selbst bauen und der Swarm-Weg geht. Ersetzt „vorher erscheint kein Image“ vom 28.12. |
+| 29.12.2026 | Server holen den Branch `deploy` (nur Betriebsdateien, aus `main` gespiegelt). Pfade und Optionen wie beim Newsletter, gemeinsamer Teil `deploy/common` unverändert übernommen | Ein Aufbau für alle Projekte |
+| 29.12.2026 | Swarm nutzt eine vorhandene MariaDB; Passwort und Datenschlüssel sind Docker-Secrets | Wie beim Newsletter, die Datenbank läuft dort für mehrere Dienste |
+| 29.12.2026 | Im Swarm ist der Port direkt auf dem Node offen (nicht über das Routing-Netz), beim Update stoppt die alte Fassung vor der neuen | Nur so sieht der Server die echte Adresse eines Absenders. Über das Routing-Netz könnte jeder eine Adresse erfinden und die Anmeldebremse umgehen. Dafür einige Sekunden Pause je Update |
 | 29.12.2026 | Löschen und Abschalten ist nie der hervorgehobene Knopf und hat immer „Abbrechen“ daneben. Knöpfe sagen, was passiert, nicht „Weiter“ | Regeln von Apple und unsere Textregeln |
 | 29.12.2026 | Die Datenbank arbeitet mit „read committed“, geänderte Zeilen werden ausdrücklich gesperrt | Mit der Vorgabe von MariaDB brach Sichern ab, wenn ein Bild gerade nach S3 umzog |
 | 29.12.2026 | KI-Programme verbinden sich über OAuth mit PKCE und melden sich selbst an. Die Person wählt: nur ansehen, ansehen und ändern, oder als Admin auch den Server verwalten | So machen es Claude und ChatGPT. Niemand muss Schlüssel kopieren, und jede Verbindung lässt sich einzeln trennen |
@@ -23,7 +27,6 @@ Neueste oben. Jede Zeile: was gilt, warum, wann.
 | 28.12.2026 | Höhen-, Such- und Streckenrechner laufen je in einem eigenen Hintergrundprozess. Die Karte lädt erst, wenn sie gezeigt wird, nicht unter einer Kontoseite | Die Karte bleibt beim Rechnen bedienbar, und Kontoseiten öffnen auch auf schwachen Geräten schnell |
 | 28.12.2026 | Die App läuft nicht offline (kein Service Worker). Die geplante Strecke bleibt im Browser gespeichert | Ohne Kartendaten wäre die App unterwegs nutzlos, und die Karte der EU passt nicht auf ein Handy |
 | 28.12.2026 | Satellitenbilder kommen von EOX und laden erst nach einem Hinweis | Es ist der einzige Abruf bei einem fremden Anbieter, der dabei die Adresse des Geräts und die Gegend sieht |
-| 28.12.2026 | Bis der Name feststeht, baut der Server das Image selbst aus dem Quelltext. Deshalb gibt es zuerst nur Docker Compose, noch kein Swarm | Es darf kein Image unter einem vorläufigen Namen erscheinen, und Swarm braucht eines aus einer Registry |
 | 28.12.2026 | Vor jeder Umstellung prüft die neue Fassung selbst, ob sie mit den Einstellungen und dem Datenschlüssel startet | Bei einem Fehler läuft die alte Fassung weiter |
 | 28.12.2026 | Eine S3-Verbindung für Karten und Bilder, Adresse, Region, Bucket und Schlüssel sind reine Einstellungen. Der Server probiert sie aus, bevor er sie behält | Jeder S3-Anbieter passt, und ein Tippfehler fällt sofort auf statt erst bei der ersten Karte |
 | 28.12.2026 | Karten aus S3 laufen durch den Server und werden dort in Stücken von 1 MB zwischengespeichert (Standard höchstens 2 GB) | Der Bucket muss nicht öffentlich sein, und beliebte Gegenden belasten S3 nur einmal |
@@ -45,4 +48,4 @@ Neueste oben. Jede Zeile: was gilt, warum, wann.
 | 28.12.2026 | Suchdateien sind einfache Namenslisten, das Wichtigste zuerst: eine für alle Orte der EU, dazu je Kachel der Stufe 8 (rund 100 km) eine mit Straßen und Zielen. Geladen werden alle Kacheln, die der Ausschnitt berührt | Der Browser durchsucht den Text direkt in wenigen Millisekunden, ein eigener Suchindex ist nicht nötig. Größere Gebiete wären bis 10 MB groß, so sind es höchstens rund 1 MB |
 | 28.12.2026 | Streckenrechner ist brouter-rust als WebAssembly, auf einen Commit festgelegt | Gleiche Ergebnisse wie BRouter, läuft im Browser und auf dem Server |
 | 28.12.2026 | Ohne Konto rechnet und sucht der Server nie | Er liefert nur Dateien aus und bleibt damit klein und kostenlos zu betreiben |
-| 28.12.2026 | Lizenz AGPL-3.0, neutraler Arbeitsname `route-planner` | Der endgültige Name ist offen; vorher erscheint kein Image |
+| 28.12.2026 | Lizenz AGPL-3.0, neutraler Arbeitsname `route-planner` | Der endgültige Name ist offen |

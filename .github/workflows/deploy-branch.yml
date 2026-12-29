@@ -1,0 +1,54 @@
+# Keeps the source-free branch `deploy` (operating files only) in step with main: one commit per change, never a force
+# push. A server checks out `deploy`; its .env lives there and is ignored. Deploys nothing.
+name: deploy branch
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .env.example
+      - LICENSE
+      - "deploy/**"
+      - scripts/backup-db.sh
+      - scripts/restore-db.sh
+      - docs/BETRIEB.md
+      - .github/workflows/deploy-branch.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# A new run transfers the whole state of main, so an older run still in progress is obsolete.
+concurrency:
+  group: deploy-branch
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Transfer the operating files to deploy
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          url="https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git"
+          if git ls-remote --exit-code --heads "$url" deploy >/dev/null; then
+            git clone --quiet --branch deploy "$url" ../deploy
+          else
+            git init --quiet -b deploy ../deploy && git -C ../deploy remote add origin "$url"
+          fi
+          find ../deploy -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          deploy/branch/export.sh ../deploy
+          cd ../deploy
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "deploy is up to date"; exit 0; fi
+          git commit --quiet -m "deploy: state of main ${GITHUB_SHA::7}"
+          git push origin HEAD:deploy

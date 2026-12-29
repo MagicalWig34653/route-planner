@@ -41,24 +41,52 @@ Addresses the app asks for, all plain files with byte ranges: `/data/manifest.js
 
 ## Run your own server
 
-You need Docker with Compose, git, a domain and a reverse proxy with HTTPS ([example for nginx](deploy/proxy/nginx.conf.example)).
-The image is built on your server; none is published yet. The scripts speak German.
+A server checks out the branch [`deploy`](https://github.com/MagicalWig34653/route-planner/tree/deploy): operating
+files only, kept in step with `main` by CI. The image `ghcr.io/magicalwig34653/route-planner` is built for linux/amd64
+and linux/arm64, tagged with the short commit and `latest`. You need git, a domain and a reverse proxy with HTTPS
+([example for nginx](deploy/proxy/nginx.conf.example)). The scripts speak German.
 
 ```sh
-git clone https://github.com/MagicalWig34653/route-planner.git && cd route-planner
+git clone --depth 1 --single-branch -b deploy https://github.com/MagicalWig34653/route-planner.git
+cd route-planner
+```
+
+### With Docker Compose
+
+One server, with its own MariaDB.
+
+```sh
 deploy/compose/setup.sh --public-url https://routes.example.org
 ```
 
-At the end it shows a link. Whoever opens it becomes the first admin, with a passkey. Mails, S3 storage, registration and
-moving to another domain are settings in the app. Map files belong into `data/` (see `tools/data/assemble.py`), or into S3.
+At the end it shows a link. Whoever opens it becomes the first admin, with a passkey.
 
-| Command | Purpose |
+### With Docker Swarm
+
+On a swarm manager, with a MariaDB you already run (an empty database and a user for it). The database password and the
+data key become Docker secrets.
+
+```sh
+deploy/swarm/setup.sh --public-url https://routes.example.org --db-host db.example.org
+```
+
+The port is published on the node itself; close it to the outside with a firewall. Details, the SQL for the database and
+the data key: [README of the branch `deploy`](deploy/branch/README.md).
+
+### Afterwards
+
+Mails, S3 storage, registration and moving to another domain are settings in the app. Map files belong into `data/`
+(see `tools/data/assemble.py`), or into S3.
+
+| Command (`swarm` instead of `compose` for Swarm) | Purpose |
 |---|---|
-| `deploy/compose/update.sh` | Newest version; checks it and backs up the database first. `--rollback` goes back, `--dry-run` only checks |
-| `deploy/compose/settings.sh` | Address, port, map folder, cache, room per account, trusted proxies |
+| `deploy/compose/update.sh` | Newest scripts and version; checks it and backs up the database first. `--rollback` goes back, `--dry-run` only checks, `--tag` takes a version, `--redeploy` restarts with `.env`, `--yes` does not ask |
+| `deploy/compose/settings.sh` | Address, port, map folder, cache, room per account, trusted proxies; for Swarm also the database |
 | `deploy/compose/admin.sh` | New link for the first admin, or with `--email` for an admin who lost every passkey |
-| `deploy/compose/backup.sh`, `restore.sh` | Database. Keep a copy of `.env` elsewhere: without its data key the secrets in a backup cannot be read |
 | `deploy/compose/healthcheck.sh` | Whether everything runs |
+| `deploy/compose/backup.sh`, `restore.sh` | Database. Swarm: `scripts/backup-db.sh`, `scripts/restore-db.sh`. Keep the data key apart from the backups |
+
+Operating notes (in German): [docs/BETRIEB.md](docs/BETRIEB.md).
 
 ### Connect an assistant
 
@@ -66,7 +94,8 @@ Claude, ChatGPT and other programs that speak MCP over HTTP can look at your rou
 address `https://routes.example.org/mcp`. They open a page of your server where you choose what they may do; under "Konto" you
 end it again. Assistants never see passwords, passkeys or keys, and nobody's routes but yours.
 
-`scripts/deploy-smoke.sh` goes through all of this in a temporary folder.
+`scripts/deploy-smoke.sh` (Compose) and `scripts/swarm-smoke.sh` (a throwaway swarm) go through installation, settings,
+update, way back and restore in a temporary folder.
 
 ## Run the tests
 
