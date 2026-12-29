@@ -4,6 +4,8 @@ Neueste oben. Jede Zeile: was gilt, warum, wann.
 
 | Datum | Entscheidung | Grund |
 |---|---|---|
+| 29.12.2026 | Der Admin sieht je Monat den belegten Speicher, getrennt nach Server und S3. Gemessen wird stündlich und beim Öffnen der Übersicht, der letzte Wert eines Monats bleibt stehen | So fällt früh auf, wo es eng oder teuer wird. Antwortet S3 nicht, gilt der letzte bekannte Wert |
+| 29.12.2026 | Beim Umzug auf eine neue Adresse zieht der Admin zuerst selbst um. Erinnern und Abschalten geht danach nur an der neuen Adresse | Immer nur ein nächster Schritt; ohne eigenen neuen Passkey würde der Admin sich aussperren |
 | 29.12.2026 | Löschen und Abschalten ist nie der hervorgehobene Knopf und hat immer „Abbrechen“ daneben. Knöpfe sagen, was passiert, nicht „Weiter“ | Regeln von Apple und unsere Textregeln |
 | 29.12.2026 | Die Datenbank arbeitet mit „read committed“, geänderte Zeilen werden ausdrücklich gesperrt | Mit der Vorgabe von MariaDB brach Sichern ab, wenn ein Bild gerade nach S3 umzog |
 | 29.12.2026 | KI-Programme verbinden sich über OAuth mit PKCE und melden sich selbst an. Die Person wählt: nur ansehen, ansehen und ändern, oder als Admin auch den Server verwalten | So machen es Claude und ChatGPT. Niemand muss Schlüssel kopieren, und jede Verbindung lässt sich einzeln trennen |

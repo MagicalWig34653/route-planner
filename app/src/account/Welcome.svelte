@@ -26,7 +26,7 @@
   <Loaded load={arrive}>
     {#snippet children()}
       {#if session.me}
-        <p>Du bist schon als {session.me.user.name} angemeldet, deine Routen und Gruppen sind alle da.</p>
+        <p>Du bist schon als {session.me.user.name} angemeldet, deine Routen sind alle da.</p>
         <Note icon="key" title="Einmal neuer Passkey">Dein bisheriger gehört zur alten Adresse. Der neue ist mit einem Tipp angelegt.</Note>
         <Form {task} submit={async () => { await addPasskey(); await signedIn('/'); }} action="Neuen Passkey anlegen" icon="key">
           {#snippet after()}<Button onclick={() => signedIn('/')}>Später</Button>{/snippet}

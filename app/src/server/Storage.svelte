@@ -94,7 +94,7 @@
           {#if data.map.copy?.state === 'done'}<Note icon="check">Alles kopiert: {count(data.map.copy.files, 'Datei', 'Dateien')}, {size(data.map.copy.total_bytes)}.</Note>{/if}
           <Choice label="Woher kommen die Karten?" disabled={maps.busy} bind:value={() => source, (value) => chooseSource(value, data, reload)} options={[
             { value: 'folder', text: 'Vom Server', hint: 'Aus dem Ordner mit den Kartendaten' },
-            { value: 's3', text: 'Aus dem S3-Speicher', hint: 'Kopiere sie zuerst dorthin' },
+            { value: 's3', text: 'Aus dem S3-Speicher', hint: data.map.source === 's3' || data.map.copy?.state === 'done' ? 'Die Kopie dort' : 'Kopiere sie zuerst dorthin' },
           ]} />
           <Button disabled={maps.busy || data.map.copy?.state === 'running'} onclick={() => change(maps, reload, 'map/copy', {})}>In den S3-Speicher kopieren</Button>
         {:else}

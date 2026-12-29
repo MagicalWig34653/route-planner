@@ -528,3 +528,49 @@ async fn storage_is_for_confirmed_admins() {
         }
     }
 }
+
+#[tokio::test]
+async fn admins_see_month_by_month_how_much_is_stored_and_where() {
+    let (mut s, mara, bucket) = setup(&[]).await;
+    let admin = &mara.browser;
+    let overview = async || admin.get("/api/admin/overview").await.1["storage"].clone();
+    std::fs::write(s.dir.join("data/map/overview.pmtiles"), content(1, 700_000)).unwrap();
+    std::fs::write(s.dir.join("data/manifest.json"), "{}").unwrap();
+    let v = overview().await;
+    let maps = v["map_bytes"].as_u64().unwrap();
+    let database = v["database_bytes"].as_u64().unwrap();
+    assert!(maps >= 700_000 && database > 0, "{v}");
+    assert_eq!(v["months"].as_array().unwrap().len(), 1, "{v}");
+    assert_eq!(v["months"][0]["server_bytes"], json!(maps + database));
+    assert_eq!(v["months"][0]["s3_bytes"], json!(0));
+
+    // What is in S3 counts there: maps and pictures.
+    connect(admin, &bucket).await;
+    admin.ok("/api/admin/storage/map/copy", Value::Null).await;
+    until(admin, "copied", |v| v["map"]["copy"]["state"] == "done").await;
+    sqlx::query(
+        "INSERT INTO pictures (user_id, content_type, size, sha256, store, object_key, created_at) \
+         SELECT id, 'image/jpeg', 1234, '', 's3', 'pictures/x', UTC_TIMESTAMP() FROM users",
+    )
+    .execute(&s.db)
+    .await
+    .unwrap();
+    let v = overview().await;
+    assert_eq!(v["months"][0]["s3_bytes"], json!(maps + 1234), "{v}");
+    assert_eq!(v["map_bytes"], json!(maps), "the same maps, only once");
+
+    // An S3 service that does not answer changes nothing about what was measured; a month that is over stays.
+    for sql in [
+        "UPDATE server_settings SET value = REGEXP_REPLACE(value, ':[0-9]+\"', ':1\"') WHERE name = 's3'",
+        "INSERT INTO storage_use SELECT '2026-01', kind, 5 FROM storage_use",
+    ] {
+        sqlx::query(sql).execute(&s.db).await.unwrap();
+    }
+    s.restart(&[]).await;
+    let v = overview().await;
+    assert_eq!(v["months"][0]["s3_bytes"], json!(maps + 1234), "{v}");
+    assert_eq!(
+        v["months"][1],
+        json!({"month": "2026-01", "server_bytes": 10, "s3_bytes": 10})
+    );
+}

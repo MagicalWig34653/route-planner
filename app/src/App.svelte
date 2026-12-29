@@ -9,11 +9,14 @@
   import MapSheet from './map/MapSheet.svelte';
   import { settings } from './settings.svelte';
   import type { Map as MapLibre } from 'maplibre-gl';
+  import { MediaQuery } from 'svelte/reactivity';
   import Button from './ui/Button.svelte';
   import { location, navigate, viewFor } from './ui/views.svelte';
 
   let loading: ReturnType<typeof loadManifest> | undefined = $state.raw();
   let choosingMap = $state(false);
+  /** Beside the panel is room for words on the button to the account. */
+  const roomy = new MediaQuery('min-width: 1100px');
   let map: MapLibre | undefined = $state.raw();
   const view = $derived(viewFor(location.path));
   // The map loads when it is first shown and stays from then on: whoever opens an account page does not wait for it.
@@ -22,6 +25,9 @@
   // Without a connection the map still works; pages that need the account say so themselves.
   if (session.me === undefined) loadSession().catch(() => {});
 </script>
+
+{#snippet routesText()}Deine Routen{/snippet}
+{#snippet signInText()}Anmelden{/snippet}
 
 <main class={{ covered: view }}>
   <h1 class="visually-hidden">Routenplaner</h1>
@@ -35,8 +41,8 @@
     <BikeMap {manifest} kind={settings.map} onready={(ready) => (map = ready)} />
     {#if map}
       <Planner {map} {manifest} onmaps={() => (choosingMap = true)}>
-        {#if session.me === null}<Button look="floating" icon="person" label="Anmelden" onclick={() => navigate('/login')} />
-        {:else}<Button look="floating" icon="folder" label="Deine Routen" onclick={() => navigate('/routes')} />{/if}
+        {#if session.me === null}<Button look="floating" icon="person" label="Anmelden" onclick={() => navigate('/login')} children={roomy.current ? signInText : undefined} />
+        {:else}<Button look="floating" icon="folder" label="Deine Routen" onclick={() => navigate('/routes')} children={roomy.current ? routesText : undefined} />{/if}
       </Planner>
     {/if}
     <MapSheet bind:open={choosingMap} />
@@ -52,7 +58,8 @@
 {#if view}
   {#await view.load() then { default: Page }}<Page />{/await}
 {/if}
-{#if session.me?.moved_to}<Moved to={session.me.moved_to} />{/if}
+<!-- The page about moving leads over by itself. -->
+{#if session.me?.moved_to && location.path !== '/server/address'}<Moved to={session.me.moved_to} />{/if}
 {#if confirmation.answer}<Confirm answer={confirmation.answer} />{/if}
 
 <style>

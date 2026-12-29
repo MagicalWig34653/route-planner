@@ -166,6 +166,31 @@ export async function joinWithPasskey(page: Page, link: string, name: string, em
   await page.getByRole('button', { name: /^(Passkey|Konto) anlegen$/ }).click();
 }
 
+/** Through a link handed over, with a password; the address is proven by mail. Returns the secret of the authenticator app. */
+export async function joinWithPassword(page: Page, link: string, mailbox: Fixtures['mailbox'], name: string, email: string, password: string) {
+  await page.goto(link);
+  await page.getByLabel('Name').fill(name);
+  await page.getByRole('textbox', { name: 'E-Mail' }).fill(email);
+  await page.getByRole('radio', { name: /Mit Passwort/ }).check();
+  await page.getByLabel('Passwort', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Konto anlegen' }).click();
+  await expect(page.getByText(email)).toBeVisible();
+  await page.getByLabel(/^Code/).fill((await mailbox.wait(email, 'bestätigst du deine Adresse')).code);
+  await page.getByRole('button', { name: 'Code bestätigen' }).click();
+  const secret = (await page.locator('code').textContent())!;
+  await page.getByLabel(/^Code/).fill(appCode(secret));
+  await page.getByRole('button', { name: 'Code bestätigen' }).click();
+  await page.getByRole('button', { name: 'Ich habe sie gesichert' }).click();
+  return secret;
+}
+
+export async function signInWithPassword(page: Page, url: string, email: string, password: string) {
+  await page.goto(`${url}/login`);
+  await page.getByRole('textbox', { name: 'E-Mail' }).fill(email);
+  await page.getByLabel('Passwort', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Mit Passwort anmelden' }).click();
+}
+
 /** Somebody Mara invited, signed in and on the map. */
 export async function invite(mara: Person, guest: Person, name: string, email: string) {
   const { link } = await call(mara.page, 'POST', '/api/admin/invitations', {});
