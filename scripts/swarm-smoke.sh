@@ -146,6 +146,14 @@ ok "the state of the backup is back" kept "$first"
 ok "later things are gone" gone "$second"
 run deploy/swarm/healthcheck.sh
 
+case_ "6b. A restore that fails leaves the route planner stopped"
+replicas() { server docker service inspect route-planner_app --format '{{.Spec.Mode.Replicated.Replicas}}'; }
+server sh -c 'echo "THIS IS NOT SQL;" | gzip >backups/broken.sql.gz'
+ok "a broken backup is reported" refused scripts/restore-db.sh backups/broken.sql.gz --yes
+ok "nothing runs on the half restored database" test "$(replicas)" = 0
+run scripts/restore-db.sh "$backup" --yes --skip-backup
+ok "a good backup brings it back" kept "$first"
+
 case_ "7. A new link for the first admin"
 out="$(run deploy/swarm/admin.sh)" || { echo "$out"; die "admin.sh"; }
 ok "admin.sh shows a link" grep -qE "^$URL/setup#" <<<"$out"

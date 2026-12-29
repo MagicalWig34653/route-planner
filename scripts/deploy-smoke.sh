@@ -20,7 +20,8 @@ cleanup() {
     ROUTE_PLANNER_TAG=x docker compose --env-file "$HERE/.env" -f "$HERE/deploy/compose/compose.yaml" down -v >/dev/null 2>&1 || true
   fi
   docker rm -fv "$REGISTRY_NAME" >/dev/null 2>&1 || true
-  [ -z "${PUSH:-}" ] || for tag in "${A:0:7}" "${B:0:7}" "${C:0:7}" "${D:0:7}" latest; do docker image rm "$PUSH:$tag" >/dev/null 2>&1 || true; done
+  docker image rm "route-planner:${E:0:7}" >/dev/null 2>&1 || true
+  [ -z "${PUSH:-}" ] || for tag in "${A:0:7}" "${B:0:7}" "${C:0:7}" "${D:0:7}" "${E:0:7}" latest; do docker image rm "$PUSH:$tag" >/dev/null 2>&1 || true; done
   rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -89,6 +90,16 @@ publish "$D" quiet "ENV ROUTE_PLANNER_LISTEN=192.0.2.1:8080"
 ok "a version that never gets ready is taken back" refused deploy/compose/update.sh --tag "${D:0:7}" --yes
 ok "the version before runs again" runs "$B"
 ok ".env still names it" grep -qx "ROUTE_PLANNER_TAG=${B:0:7}" "$HERE/.env"
+ok "the data is still there" kept "$second"
+
+case_ "4b. An installation that built its image itself, from a clone of main"
+# Its running version exists on this server only, as route-planner:STAND, in no registry.
+container="$(docker create "$IMAGE")"
+docker commit --change "LABEL org.opencontainers.image.revision=$E" "$container" "route-planner:${E:0:7}" >/dev/null
+docker rm "$container" >/dev/null
+sed "s/^ROUTE_PLANNER_TAG=.*/ROUTE_PLANNER_TAG=${E:0:7}/" "$HERE/.env" >"$HERE/.env.next" && cat "$HERE/.env.next" >"$HERE/.env" && rm "$HERE/.env.next"
+ok "a version that never gets ready is taken back" refused deploy/compose/update.sh --tag "${D:0:7}" --yes
+ok "back to the self-built version" runs "$E"
 ok "the data is still there" kept "$second"
 
 case_ "5. Way back"

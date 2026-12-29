@@ -1,5 +1,6 @@
 """The branch `deploy` is what a server checks out: operating files only, and they work on their own."""
 
+import os
 import subprocess
 import tempfile
 import unittest
@@ -79,6 +80,27 @@ class DeployBranch(unittest.TestCase):
         self.assertIn("deploy/branch/export.sh", workflow)
         self.assertIn("git push origin HEAD:deploy", workflow)
         self.assertNotIn("--force", workflow)
+
+
+class SwarmOneOff(unittest.TestCase):
+    def test_a_long_running_job_is_not_cut_off(self):
+        """A database import runs as long as it needs; only a job that never starts is given up."""
+        with tempfile.TemporaryDirectory() as folder:
+            tools = Path(folder)
+            (tools / "docker").write_text("""#!/usr/bin/env bash
+case "$1 $2" in
+  "service ps") n=$(($(cat "$COUNT" 2>/dev/null || echo 0) + 1)); echo "$n" >"$COUNT"
+    if [ "$n" -lt 400 ]; then echo "Running 1 second ago: "; else echo "Complete 1 second ago: "; fi ;;
+esac
+""")
+            (tools / "sleep").write_text("#!/usr/bin/env bash\n")
+            for tool in ("docker", "sleep"):
+                (tools / tool).chmod(0o755)
+            run = subprocess.run(
+                ["bash", "-c", 'set -euo pipefail; source deploy/swarm/lib.sh; one_off job image'],
+                cwd=ROOT, env={**os.environ, "PATH": f"{tools}:{os.environ['PATH']}", "COUNT": str(tools / "count")},
+                capture_output=True, text=True, timeout=120)
+            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
 
 
 if __name__ == "__main__":
