@@ -212,7 +212,7 @@
   /* Wide as their words need, then side by side if there is room. */
   .keep { display: flex; flex-wrap: wrap; gap: 0.6rem; }
   .keep > :global(button) { flex: 1 1 auto; }
-  .tools { position: absolute; right: 1rem; top: 1rem; display: grid; gap: 0.55rem; }
+  .tools { position: absolute; right: 1rem; top: 1rem; display: grid; justify-items: end; gap: 0.55rem; }
   .wide { left: calc(min(23rem, 44vw) + 2rem); right: 4.6rem; top: 1rem; display: grid; gap: 0.6rem; justify-items: center; }
   .wide > :global(*) { width: min(100%, 25rem); }
   .strip { position: absolute; left: calc(min(23rem, 44vw) + 2rem); right: 1rem; bottom: 2.2rem; background: var(--surface); border-radius: 1.4rem; box-shadow: 0 2px 18px light-dark(#0d3b4530, #000000a0); padding: 0.8rem 1.1rem; display: grid; gap: 0.6rem 1.4rem; }

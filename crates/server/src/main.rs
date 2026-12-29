@@ -5,7 +5,9 @@ use route_planner::mapfiles::MapFiles;
 use route_planner::storage::Storage;
 use route_planner::traffic::{self, Traffic};
 use route_planner::web::{self, App};
-use route_planner::{accounts, brake, cleanup, mail, pictures, settings, sites, storage_admin};
+use route_planner::{
+    accounts, brake, cleanup, mail, pictures, settings, sites, storage_admin, storage_use,
+};
 use sqlx::mysql::{MySqlConnectOptions, MySqlPoolOptions};
 use sqlx::{Connection, MySqlConnection, MySqlPool};
 use std::net::SocketAddr;
@@ -150,6 +152,7 @@ async fn serve() -> Result<(), Failure> {
     tokio::spawn(traffic::save_regularly(db.clone(), traffic.clone()));
     tokio::spawn(cleanup::regularly(db.clone()));
     tokio::spawn(pictures::work(app.clone()));
+    tokio::spawn(storage_use::regularly(app.clone()));
     let listener = tokio::net::TcpListener::bind(app.config.listen).await?;
     tracing::info!(
         "listening on {}, public address {}",

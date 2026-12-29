@@ -46,6 +46,12 @@ export async function signOut() {
   navigate('/');
 }
 
+/** From the old address of the service to the new one, still signed in. */
+export async function goOver() {
+  const { url } = await api<{ url: string }>('POST', '/api/move', {});
+  window.location.assign(url);
+}
+
 let next = '/';
 
 /** To the sign-in and afterwards back to this page. */
