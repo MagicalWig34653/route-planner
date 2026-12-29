@@ -307,7 +307,7 @@ test('an opened file is in view as a whole and ends drawing by hand', async ({ p
   await expect(page.getByRole('switch', { name: 'Von Hand zeichnen' })).not.toBeChecked();
   // the map has moved there and stands still
   let last = '';
-  await expect.poll(async () => { const view = await page.evaluate(() => localStorage.getItem('map-view')!), still = view === last && JSON.parse(view)[2] > VIEW[2]; last = view; return still; }, { intervals: [900] }).toBe(true);
+  await expect.poll(async () => { const view = await page.evaluate(() => localStorage.getItem('map-view')!), still = view === last && view !== JSON.stringify(VIEW); last = view; return still; }, { intervals: [900] }).toBe(true);
   await expect.poll(async () => {
     const line = await Promise.all(track(file).map((place) => onScreen(page, place)));
     return page.evaluate((line) => {

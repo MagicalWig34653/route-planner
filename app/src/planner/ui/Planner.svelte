@@ -40,7 +40,7 @@
 
   /** px around the part of the map that nothing covers. */
   const edges = () => wide.current
-    ? { left: (aside?.getBoundingClientRect().right ?? 0) + 8, top: noticeHeight + 16, right: 80, bottom: strip?.offsetHeight ? innerHeight - strip.getBoundingClientRect().top + 8 : 40 }
+    ? { left: (aside?.getBoundingClientRect().right ?? 0) + 8, top: noticeHeight + 24, right: 80, bottom: strip?.offsetHeight ? innerHeight - strip.getBoundingClientRect().top + 8 : 40 }
     : { left: 12, top: 76, right: innerWidth - (column?.getBoundingClientRect().left ?? innerWidth) + 8, bottom: covered + noticeHeight + 12 };
 
   function visibleBounds(): Bounds {
