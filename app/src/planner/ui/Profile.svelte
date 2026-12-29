@@ -21,11 +21,15 @@
   const y = (height: number) => HEIGHT - 6 - ((height - scale.bottom) / scale.span) * (HEIGHT - 12);
   const line = $derived(Array.from({ length: COLUMNS + 1 }, (_, i) => `${((i / COLUMNS) * WIDTH).toFixed(1)},${y(heightAt((i / COLUMNS) * total)).toFixed(1)}`).join(' '));
   const marked = $derived(planner.marked);
-  const surface = $derived(marked === null ? null : SURFACES.find((s) => s.surface === stretches(profile.route).find((part) => marked <= part.to)?.surface)?.text);
+  const surface = $derived.by(() => {
+    if (marked === null) return null;
+    const { surface, text } = SURFACES.find((s) => s.surface === stretches(profile.route).find((part) => marked <= part.to)?.surface) ?? { surface: 'unknown', text: 'unbekannt' };
+    return surface === 'unknown' ? `Belag ${text}` : text;
+  });
 
   function point(event: PointerEvent) {
     const { left, width } = box.getBoundingClientRect();
-    planner.marked = Math.min(1, Math.max(0, (event.clientX - left) / width)) * total;
+    planner.mark(Math.min(1, Math.max(0, (event.clientX - left) / width)) * total);
   }
   function down(event: PointerEvent) {
     box.setPointerCapture(event.pointerId);
@@ -43,7 +47,7 @@
     </svg>
     <input type="range" min="0" max={total} step="100" value={marked ?? 0} aria-label="Stelle auf der Strecke"
       aria-valuetext={marked === null ? 'keine Stelle gewählt' : `Kilometer ${kilometres(marked)}, ${metres(heightAt(marked))} hoch, ${surface}`}
-      oninput={(event) => (planner.marked = Number(event.currentTarget.value))} onchange={done} />
+      oninput={(event) => planner.mark(Number(event.currentTarget.value))} onchange={done} />
   </div>
   <figcaption class="soft">
     {#if marked === null}<span>{metres(scale.low)} bis {metres(scale.high)} hoch</span><span>Tippe eine Stelle an</span>

@@ -2,7 +2,7 @@
   import type { Surface } from '../types';
   import { kilometres, SURFACES } from '../words';
 
-  let { shares }: { shares: Record<Surface, number> } = $props();
+  let { shares, legend = true }: { shares: Record<Surface, number>; legend?: boolean } = $props();
 </script>
 
 <div class="bar" aria-hidden="true">
@@ -10,7 +10,7 @@
     {#if shares[surface] > 0}<i class={surface} style:flex-grow={shares[surface]}></i>{/if}
   {/each}
 </div>
-<dl aria-label="Belag in Kilometern">
+<dl aria-label="Belag in Kilometern" class={{ 'visually-hidden': !legend }}>
   {#each SURFACES as { surface, text } (surface)}
     <div><i class={surface} aria-hidden="true"></i><dt>{text}</dt><dd>{kilometres(shares[surface])}<span class="visually-hidden"> Kilometer</span></dd></div>
   {/each}
@@ -19,7 +19,7 @@
 <style>
   .bar { display: flex; gap: 2px; height: 0.85rem; border-radius: 0.5rem; overflow: hidden; }
   .bar i { flex-basis: 0; min-width: 3px; }
-  dl { display: grid; grid-template-columns: 1fr 1fr; gap: 0.15rem 1rem; font-size: 0.88rem; }
+  dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.6rem), 1fr)); gap: 0.15rem 1rem; font-size: 0.88rem; }
   dl div { display: flex; align-items: center; gap: 0.45rem; }
   dl i { width: 1.25rem; height: 0.5rem; border-radius: 0.2rem; flex: none; }
   dd { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }

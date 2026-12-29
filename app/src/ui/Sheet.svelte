@@ -4,12 +4,12 @@
   import Button from './Button.svelte';
 
   let { title, open = $bindable(false), children }: { title: string; open?: boolean; children: Snippet } = $props();
-  let dialog: HTMLDialogElement;
+  let dialog: HTMLDialogElement, heading: HTMLElement | undefined = $state();
   const id = $props.id();
   setContext('close-sheet', () => dialog.close());
 
   $effect(() => {
-    if (open && !dialog.open) dialog.showModal();
+    if (open && !dialog.open) { dialog.showModal(); heading?.focus(); }
     if (!open && dialog.open) dialog.close();
   });
 </script>
@@ -21,7 +21,7 @@
   {#if open}
     <div class="panel">
       <header>
-        <h2 {id}>{title}</h2>
+        <h2 {id} bind:this={heading} tabindex="-1">{title}</h2>
         <Button look="quiet" icon="close" label="Schließen" onclick={() => dialog.close()} />
       </header>
       {@render children()}

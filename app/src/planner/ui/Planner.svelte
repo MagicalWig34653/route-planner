@@ -38,7 +38,7 @@
   /** px around the part of the map that nothing covers. */
   const edges = () => wide.current
     ? { left: (aside?.getBoundingClientRect().right ?? 0) + 8, top: 16, right: 80, bottom: strip?.offsetHeight ? strip.offsetHeight + 24 : 40 }
-    : { left: 12, top: 76, right: 12, bottom: covered + 12 };
+    : { left: 12, top: 76, right: 68, bottom: covered + 12 };
 
   function visibleBounds(): Bounds {
     const { left, top, right, bottom } = edges(), { clientWidth, clientHeight } = map.getContainer();
@@ -52,6 +52,17 @@
     const least = (values: number[]) => values.reduce((a, b) => Math.min(a, b)), most = (values: number[]) => values.reduce((a, b) => Math.max(a, b));
     map.fitBounds([[least(lons), least(lats)], [most(lons), most(lats)]], { padding: { left: room.left + 24, top: room.top + 24, right: room.right + 24, bottom: room.bottom + 24 }, maxZoom: 15.5, duration: 600 });
   }
+  // Ways out that are found somewhere under the panels come into view.
+  $effect(() => {
+    const { exits } = planner;
+    if (!Array.isArray(exits) || !exits.length) return;
+    // The panel is measured while the next frame is drawn, so its new height is known in the one after.
+    let frame = requestAnimationFrame(() => (frame = requestAnimationFrame(() => {
+      const [west, south, east, north] = visibleBounds(), lines = exits.flatMap(({ line }) => line.coordinates);
+      if (!lines.every(([lon, lat]) => lon > west && lon < east && lat > south && lat < north)) show(lines);
+    })));
+    return () => cancelAnimationFrame(frame);
+  });
   function showStretch(from: number, to: number) {
     high = false;
     const { route } = planner;
@@ -181,17 +192,18 @@
   .top { position: absolute; z-index: 2; top: calc(0.8rem + env(safe-area-inset-top)); left: 0.8rem; right: 0.8rem; display: flex; gap: 0.6rem; align-items: start; pointer-events: none; }
   .top > :global(*) { pointer-events: auto; }
   .column { display: grid; gap: 0.55rem; }
-  @media (max-height: 760px) { .column { grid-auto-flow: column; grid-template-rows: repeat(3, auto); direction: rtl; } }
+  @container (max-height: 44.7rem) { .column { grid-auto-flow: column; grid-template-rows: repeat(3, auto); direction: rtl; } }
   .column, .tools { pointer-events: none; }
   .column > :global(*), .tools > :global(*) { pointer-events: auto; }
   .over { position: absolute; left: 0; right: 0; pointer-events: none; }
+  @container (max-height: 30rem) { .bottom { z-index: 3; } } /* very large text: the message matters more than the buttons */
   .notice { padding: 0 0.8rem 0.7rem; }
   .over > :global(*) { pointer-events: auto; }
   .bottom > :global(.card) { border-radius: 1.8rem 1.8rem 0 0; padding-bottom: calc(1.2rem + env(safe-area-inset-bottom)); }
   aside { position: absolute; left: 1rem; top: 1rem; bottom: 1rem; width: min(23rem, 44vw); background: var(--surface); border-radius: 1.6rem; box-shadow: 0 2px 18px light-dark(#0d3b4530, #000000a0); padding: 1rem 0 0; display: flex; flex-direction: column; --search-fill: var(--fill); --search-shadow: none; }
   aside > :global(.search) { flex: none; margin: 0 1.1rem 0.8rem; }
-  .scroll { flex: 1; min-height: 0; overflow: auto; display: grid; gap: 0.75rem; align-content: start; padding: 0 1.1rem 1.1rem; }
-  .keep { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.6rem; }
+  .scroll { flex: 1; min-height: 0; overflow: auto; display: grid; grid: auto-flow max-content / minmax(0, 1fr); gap: 0.75rem; align-content: start; padding: 0 1.1rem 1.1rem; }
+  .keep { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: 0.6rem; }
   .tools { position: absolute; right: 1rem; top: 1rem; display: grid; gap: 0.55rem; }
   .wide { left: calc(min(23rem, 44vw) + 2rem); right: 4.6rem; top: 1rem; display: grid; gap: 0.6rem; justify-items: center; }
   .wide > :global(*) { width: min(100%, 25rem); }

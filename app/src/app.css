@@ -54,11 +54,14 @@ button { touch-action: manipulation; }
 a { color: inherit; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .soft { color: var(--ink-soft); font-size: 0.9rem; }
+/* Stands where content is about to appear. */
+.waiting { display: block; border-radius: 0.6rem; background: var(--fill); animation: waiting 1.2s ease-in-out infinite alternate; }
+@keyframes waiting { to { opacity: 0.45; } }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 @media (prefers-contrast: more) {
   :root { --ink-soft: var(--ink); --line: var(--ink-soft); }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }

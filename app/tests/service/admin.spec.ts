@@ -38,6 +38,7 @@ test('invites with a link, looks after accounts', async ({ mara, person, service
   await expect(tom.page.getByRole('button', { name: 'Anmelden', exact: true })).toBeVisible();
   await open();
   await sheet.getByRole('button', { name: 'Entsperren' }).click();
+  await expect(people.getByRole('listitem').filter({ hasText: 'Tom' })).not.toContainText('Gesperrt');
   await open();
   await sheet.getByRole('button', { name: 'Neuen Zugang geben' }).click();
   const again = await person();

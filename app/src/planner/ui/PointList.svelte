@@ -39,14 +39,14 @@
 </ol>
 
 <style>
-  li { display: flex; align-items: center; border-top: 1px solid var(--line); }
+  li { display: flex; flex-wrap: wrap; align-items: center; border-top: 1px solid var(--line); }
   li:first-child { border-top: 0; }
   button { border: 0; background: none; text-align: left; min-height: 3.1rem; cursor: pointer; border-radius: 0.6rem; }
-  .point { flex: 1; display: flex; align-items: center; gap: 0.7rem; padding: 0.3rem 0; font-weight: 700; }
-  .point > :last-child { overflow-wrap: anywhere; }
+  .point { flex: 1 1 11rem; display: flex; align-items: center; gap: 0.7rem; padding: 0.3rem 0; font-weight: 700; }
+  .point > :last-child { overflow-wrap: anywhere; hyphens: auto; }
   small { display: block; font-weight: 400; }
   .number { width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--action); color: var(--on-action); display: grid; place-items: center; font-weight: 800; font-size: 0.85rem; flex: none; }
-  .leg { display: flex; align-items: center; gap: 0.3rem; padding: 0 0 0 0.6rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .leg { margin-left: auto; display: flex; align-items: center; gap: 0.3rem; padding: 0 0 0 0.6rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .leg :global(svg) { width: 1.05em; height: 1.05em; }
   @media (hover: hover) { button:hover { background: var(--fill); } }
 </style>

@@ -29,6 +29,14 @@ async function plan(page: Page, ...places: Place[]) {
   if (places.length > 1) await finished(page);
 }
 const finished = (page: Page) => expect(page.getByRole('group', { name: 'Deine Strecke' })).toContainText('bergauf', { timeout: 20_000 });
+/** Waits until the panel has risen to its new height: the route is finished, its buttons are in view and the profile no longer moves. */
+async function settled(page: Page) {
+  const load = page.getByRole('button', { name: 'Herunterladen' }), what = page.getByRole('figure', { name: 'Höhenprofil' });
+  await expect(load).toBeEnabled();
+  await expect(load).toBeInViewport({ ratio: 1 });
+  let last = -1;
+  await expect.poll(async () => { const { y } = (await what.boundingBox())!, still = y === last; last = y; return still; }, { intervals: [250] }).toBe(true);
+}
 const total = async (page: Page) => (await page.getByRole('group', { name: 'Deine Strecke' }).locator('strong').innerText()).trim();
 async function openDetails(page: Page) {
   const more = page.getByRole('button', { name: 'Mehr anzeigen' });
@@ -165,7 +173,14 @@ test('points can be joined by hand where the map knows no way', async ({ page, o
   await open({ view: VIEW });
   await page.getByRole('button', { name: 'Von Hand zeichnen' }).click();
   await plan(page, RAILWAY, REDDEBER);
+  await expect(page.getByText('Du zeichnest von Hand')).toBeVisible();
   expect(track((await download(page)).text)).toHaveLength(2);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Fertig' }).click();
+  await expect(page.getByText('Du zeichnest von Hand')).toHaveCount(0);
+  await tap(page, SILSTEDT);
+  await finished(page);
+  expect(track((await download(page)).text).length).toBeGreaterThan(20);
 });
 
 test('goes back to the start and turns around', async ({ page, open }) => {
@@ -191,15 +206,50 @@ test('big roads are avoided, and marked and listed when somebody allows them', a
   await expect(list.getByRole('button').first()).toContainText(/km \d+,\d bis \d+,\d/);
 });
 
-test('shows ways out at a place in the profile', async ({ page, open }) => {
+test('shows ways out at a place in the profile', async ({ page, open, hasTouch }) => {
   await open({ view: VIEW });
   await plan(page, RAILWAY, REDDEBER, SILSTEDT);
+  await settled(page);
   const profile = page.getByRole('figure', { name: 'Höhenprofil' }).getByRole('presentation'), { width } = (await profile.boundingBox())!;
-  await profile.click({ position: { x: width / 2, y: 25 } });
+  const place = { position: { x: width / 2, y: 25 } };
+  await (hasTouch ? profile.tap(place) : profile.click(place));
   const exits = page.getByRole('region', { name: 'Abkürzen' });
   await expect(exits).toContainText(/Abkürzen bei \d+,\d km/);
   await expect(exits).toContainText(/zurück zum Start\s*\d/, { timeout: 15_000 });
   await expect(exits).toContainText(/Bahnhof \S+.*\d/);
+  // the start and the chosen place stay on the part of the map that is not covered
+  const covering = page.viewportSize()!.width < 760 ? page.locator('.sheet') : page.locator('.strip');
+  await expect.poll(async () => {
+    const top = (await covering.boundingBox())!.y;
+    return Promise.all([point(page, 1), page.locator('.route-marked')].map(async (dot) => { const box = (await dot.boundingBox())!; return box.y + box.height < top; }));
+  }).toEqual([true, true]);
+  await exits.getByRole('button', { name: 'Abkürzen schließen' }).click();
+  await expect(exits).toBeEmpty();
+  await expect(page.locator('.route-marked')).toHaveCount(0);
+});
+
+test('the profile stays under the finger until it is lifted', async ({ page, open }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // on a slow machine a rising panel would put a button under the press
+  await open({ view: VIEW });
+  await plan(page, RAILWAY, REDDEBER, SILSTEDT);
+  await settled(page);
+  const profile = page.getByRole('figure', { name: 'Höhenprofil' }).getByRole('presentation'), exits = page.getByRole('region', { name: 'Abkürzen' });
+  const { y, width } = (await profile.boundingBox())!;
+  await profile.hover({ position: { x: width / 3, y: 25 } });
+  await page.mouse.down();
+  await expect(page.locator('.route-marked')).toBeVisible();
+  await profile.hover({ position: { x: width / 2, y: 25 } });
+  await expect(exits).toBeEmpty();
+  expect((await profile.boundingBox())!.y).toBeCloseTo(y, 0);
+  await page.mouse.up();
+  await expect(exits).toContainText(/zurück zum Start/);
+});
+
+test('a panel opens with its heading focused, not with a ring around the close button', async ({ page, open }) => {
+  await open({ view: VIEW });
+  await plan(page, RAILWAY, REDDEBER);
+  await page.getByRole('button', { name: 'Herunterladen' }).click();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Herunterladen' })).toBeFocused();
 });
 
 test('search looks at the visible map first and sets the hit as a point', async ({ page, open }) => {
@@ -289,4 +339,31 @@ test('keeps the plan and helps when the network is gone', async ({ page, server 
   broken = false;
   await page.getByRole('button', { name: 'Erneut versuchen' }).click();
   await finished(page);
+});
+
+test('text twice as large stays readable and leaves the map usable', async ({ page, open }) => {
+  await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => document.head.insertAdjacentHTML('beforeend', '<style>html { font-size: 200% !important }</style>')));
+  await open({ view: VIEW });
+  await plan(page, RAILWAY, REDDEBER);
+  const problems = () => page.evaluate(() => {
+    const box = (e: Element) => e.getBoundingClientRect(), name = (e: Element) => e.getAttribute('aria-label') ?? e.textContent!.trim();
+    const hit = (a: Element, b: Element) => { const p = box(a), q = box(b); return p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1; };
+    const all = (what: string) => [...(document.querySelector('dialog[open]') ?? document).querySelectorAll(what)], found: string[] = [];
+    /** The width a text really needs, not the box it was given. */
+    const text = (e: Element) => { const range = document.createRange(); e.matches('dd') ? range.selectNode(e.firstChild!) : range.selectNodeContents(e); return { getBoundingClientRect: () => range.getBoundingClientRect(), getAttribute: () => null, textContent: e.textContent } as unknown as Element; };
+    const parts = all('h2, header button, .figures > *, dt, dd, .scroll h3, .scroll .main, .notice p, .notice button').filter((e) => e.checkVisibility() && !e.closest('.visually-hidden')).map(text);
+    parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => hit(a, b) && found.push(`${name(a)} over ${name(b)}`)));
+    const tools = all('button.floating');
+    for (const panel of all('.sheet:not(.high), aside')) for (const tool of tools) if (hit(tool, panel)) found.push(`${name(tool)} over the panel`);
+    for (const e of all('section[aria-label=Abkürzen] b').map(text)) if (box(e).right > box(document.querySelector('section[aria-label=Abkürzen]')!).right + 1) found.push(`${name(e)} sticks out`);
+    for (const e of all('.sheet button, aside button, .figures > *, dd, button.floating')) if (box(e).right > innerWidth + 1) found.push(`${name(e)} sticks out`);
+    return found;
+  });
+  expect(await problems()).toEqual([]);
+  await page.getByRole('slider', { name: 'Stelle auf der Strecke' }).press('ArrowRight');
+  await expect(page.getByRole('region', { name: 'Abkürzen' })).toContainText(/zurück zum Start/);
+  expect(await problems()).toEqual([]);
+  await openDetails(page);
+  await page.getByRole('button', { name: 'Herunterladen' }).click();
+  expect(await problems()).toEqual([]);
 });

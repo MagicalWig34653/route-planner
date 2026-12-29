@@ -19,6 +19,10 @@ pieces of map, road network and place names it needs and does the rest on its ow
 | `tools/data` | Lays out the built files for the app and cuts the small test area |
 | `tools/elevation` | Compares ascent from several height sources with published values |
 
+Without an account the planner sets, moves and deletes points, keeps or reverses single legs, draws by hand, opens and
+downloads GPX, shows surface, heights, big roads and ways out, and searches places. Nothing of that reaches the server;
+only a link for a bike computer stores the route there, for 30 days.
+
 Results: [docs/measurements/stage-0.md](docs/measurements/stage-0.md). Decisions (in German):
 [docs/entscheidungen.md](docs/entscheidungen.md). Security review of sign-in and rights (in German):
 [docs/sicherheitspruefung.md](docs/sicherheitspruefung.md).
