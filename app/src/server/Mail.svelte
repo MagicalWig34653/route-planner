@@ -66,7 +66,7 @@
         <Button look="plain" onclick={() => { removal.clear(); removing = true; }}>Mailserver entfernen</Button>
         <Sheet title="Mailserver entfernen" bind:open={removing}>
           <p>Danach kommen keine Mails mehr. Einladungen gibst du dann als Link weiter.</p>
-          <Form task={removal} action="Entfernen" submit={async () => { await api('DELETE', '/api/admin/mail'); saved = false; await reload(); removing = false; }} />
+          <Form task={removal} danger action="Mailserver entfernen" submit={async () => { await api('DELETE', '/api/admin/mail'); saved = false; await reload(); removing = false; }} />
         </Sheet>
       {/if}
     {/snippet}

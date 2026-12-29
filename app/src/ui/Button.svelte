@@ -4,8 +4,8 @@
   import Icon, { type IconName } from './Icon.svelte';
 
   interface Props extends HTMLButtonAttributes {
-    /** main: the one most likely action of a view. floating: round button on the map. */
-    look?: 'main' | 'quiet' | 'plain' | 'floating';
+    /** main: the one most likely action of a view. danger: removes something, never the highlighted one. floating: round button on the map. */
+    look?: 'main' | 'quiet' | 'danger' | 'plain' | 'floating';
     icon?: IconName;
     /** Name for screen readers and tooltip, needed when there is no text. */
     label?: string;
@@ -29,6 +29,7 @@
   .round { width: var(--tap); padding: 0; flex: none; }
   .main { background: var(--action); color: var(--on-action); }
   .main:active { background: var(--action-pressed); }
+  .danger { color: var(--accent-text); }
   .plain { background: none; }
   .floating { background: var(--surface); box-shadow: var(--shadow), inset 0 0 0 1px var(--floating-edge); }
   button[aria-pressed='true'].floating { background: var(--selected); color: var(--on-selected); }

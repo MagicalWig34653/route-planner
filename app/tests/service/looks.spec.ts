@@ -73,7 +73,7 @@ test('pages at the sign-in and behind links', async ({ service, person, mailbox 
   await expect(tom.getByLabel(/^Code/)).toBeVisible();
   await look(guest, '09-mail-code');
   await tom.getByLabel(/^Code/).fill((await mailbox.wait('tom@example.org', 'bestätigst')).code);
-  await tom.getByRole('button', { name: 'Weiter' }).click();
+  await tom.getByRole('button', { name: 'Code bestätigen' }).click();
   await expect(tom.getByRole('img', { name: /QR/ })).toBeVisible();
   await look(guest, '10-app');
 });

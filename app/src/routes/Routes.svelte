@@ -137,7 +137,7 @@
           </Form>
         {:else if sheet === 'removeFolder' && current}
           <p>Der Ordner „{current.name}“ verschwindet. Die Routen darin bleiben unter „Alle Routen“.</p>
-          <Form {task} action="Ordner löschen" submit={async () => { await api('DELETE', `/api/folders/${current.id}`); await finish(reload); folder = null; }} />
+          <Form {task} danger action="Ordner löschen" submit={async () => { await api('DELETE', `/api/folders/${current.id}`); await finish(reload); folder = null; }} />
         {:else if sheet === 'file'}
           {#if shelf.folders.length}
             <Form {task} action="Hineinlegen" submit={async () => { await api('PATCH', '/api/routes', { ids: selected, folder_id: target }); await finish(reload); }}>
@@ -157,7 +157,7 @@
           </Form>
         {:else if sheet === 'remove'}
           <p>{chosen.length === 1 ? `„${chosen[0].name}“ wird` : `${count(chosen.length, 'Route', 'Routen')} werden`} auf allen deinen Geräten gelöscht. Das lässt sich nicht rückgängig machen.</p>
-          <Form {task} action="Endgültig löschen" submit={async () => { await api('DELETE', '/api/routes', { ids: selected }); await finish(reload); }} />
+          <Form {task} danger action="Endgültig löschen" submit={async () => { await api('DELETE', '/api/routes', { ids: selected }); await finish(reload); }} />
         {/if}
       </Sheet>
     {/snippet}

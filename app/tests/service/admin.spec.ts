@@ -89,7 +89,7 @@ test('enters a mail server and tries it', async ({ mara, service, mailbox }) => 
   await expect(page.getByText('Testmail ist unterwegs an mara@example.org')).toBeVisible();
   await mailbox.wait('mara@example.org', 'Testmail');
   await page.getByRole('button', { name: 'Mailserver entfernen' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Entfernen' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Mailserver entfernen' }).click();
   await expect(page.getByRole('textbox', { name: 'Mailserver' })).toHaveValue('');
 });
 
@@ -163,7 +163,7 @@ test('moves to another address: everybody is led over, then the old one goes', a
   await page.goto(`${address}/server/address`);
   await expect(page.getByText('2 von 2 Konten')).toBeVisible();
   await page.getByRole('button', { name: 'Alte Adresse abschalten' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Abschalten' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Alte Adresse abschalten' }).click();
   await expect(page.getByLabel('Neue Adresse')).toBeVisible();
   expect((await fetch(`${service.url}/api/server`)).status).toBe(421);
   // The new passkey opens the account at the new address.

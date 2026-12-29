@@ -171,12 +171,12 @@
           </Form>
         {:else if sheet === 'email'}
           <p>Bisher: {me.user.email}</p>
-          <Form {task} action="Weiter" submit={changeEmail}>
+          <Form {task} action="Code schicken" icon="mail" submit={changeEmail}>
             <Field label="Neue E-Mail" type="email" autocomplete="email" bind:value={text} error={task.field('email')} />
           </Form>
         {:else if sheet === 'code'}
           <Note icon="mail" title={text}>Dorthin haben wir gerade einen Code geschickt.</Note>
-          <Form {task} action="Bestätigen" submit={async () => { await api('POST', '/api/account/email/confirm', { flow, code }); await finish(reload); }}>
+          <Form {task} action="Code bestätigen" submit={async () => { await api('POST', '/api/account/email/confirm', { flow, code }); await finish(reload); }}>
             <CodeField label="Code aus der Mail" bind:value={code} error={task.field('code')} />
           </Form>
         {:else if sheet === 'passkey' && passkey}
@@ -189,7 +189,7 @@
           </Form>
           <p class="soft">Angelegt am {day(passkey.created_at)}. Nach dem Entfernen kannst du ihn auch auf deinem Gerät löschen.</p>
         {:else if sheet === 'password'}
-          <Form {task} action={security.has_password ? 'Sichern' : 'Weiter'} submit={() => setPassword(reload, false)}>
+          <Form {task} action={security.has_password ? 'Sichern' : 'Passwort festlegen'} submit={() => setPassword(reload, false)}>
             <Field label="Neues Passwort" type="password" autocomplete="new-password" hint="Mindestens 12 Zeichen. Ein kurzer Satz lässt sich gut merken." bind:value={text} error={task.field('password')} />
             {#snippet after()}
               {#if security.has_password}<Button disabled={task.busy} onclick={() => task.run(() => setPassword(reload, true))}>Sichern und App neu einrichten</Button>{/if}
@@ -200,7 +200,7 @@
           <PasswordSetup {totp} confirm={async (code) => { showCodes(await api('POST', '/api/account/password/confirm', { flow, code })); await reload(); }} />
         {:else if sheet === 'noPassword'}
           <p>Danach meldest du dich nur noch mit Passkey an.</p>
-          <Form {task} action="Entfernen" submit={async () => { await api('DELETE', '/api/account/password'); await finish(reload); }} />
+          <Form {task} danger action="Passwort entfernen" submit={async () => { await api('DELETE', '/api/account/password'); await finish(reload); }} />
         {:else if sheet === 'newCodes'}
           <p>Die bisherigen Codes gelten danach nicht mehr.</p>
           <Form {task} action="Neue erstellen" submit={async () => showCodes(await api('POST', '/api/account/recovery-codes', {}))} />
@@ -211,7 +211,7 @@
           <CopyLink link="{window.location.origin}/mcp" hint="Er enthält nichts Geheimes. Ohne deine Zustimmung kommt niemand hinein." />
         {:else if sheet === 'remove'}
           <p>Dein Konto und alles darin wird sofort gelöscht, auch deine gesicherten Routen. Das lässt sich nicht rückgängig machen.</p>
-          <Form {task} action="Endgültig löschen" submit={remove} />
+          <Form {task} danger action="Endgültig löschen" submit={remove} />
         {/if}
       </Sheet>
     {/snippet}

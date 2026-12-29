@@ -1,11 +1,12 @@
 <script lang="ts">
   // A panel for one task: rises from the bottom on phones, sits in the middle on wide screens.
-  import type { Snippet } from 'svelte';
+  import { setContext, type Snippet } from 'svelte';
   import Button from './Button.svelte';
 
   let { title, open = $bindable(false), children }: { title: string; open?: boolean; children: Snippet } = $props();
   let dialog: HTMLDialogElement;
   const id = $props.id();
+  setContext('close-sheet', () => dialog.close());
 
   $effect(() => {
     if (open && !dialog.open) dialog.showModal();
