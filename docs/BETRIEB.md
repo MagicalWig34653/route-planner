@@ -2,6 +2,10 @@
 
 Für den Server genügt der Branch `deploy`. Einrichten: siehe README dort.
 
+Eine ältere Einrichtung aus einem Klon von `main` einmal umstellen: erst `deploy/compose/update.sh` wie bisher, dann in
+dem Ordner die drei git-Befehle aus der [README](../README.md#run-your-own-server). Ohne das holt `update.sh` zwar neue
+Fassungen, aber keine neuen Skripte mehr.
+
 ## Fassungen und Update
 
 - Eine Fassung ist der kurze Commit von `main`, aus dem das Image gebaut wurde, zum Beispiel `1a2b3c4`. `latest` ist die

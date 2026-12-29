@@ -51,6 +51,15 @@ git clone --depth 1 --single-branch -b deploy https://github.com/MagicalWig34653
 cd route-planner
 ```
 
+**Installed from a clone of `main` before?** That server built the image itself. Run `deploy/compose/update.sh` as
+usual, then switch the folder to `deploy` once, so the scripts keep updating (`.env`, `data/` and `backups/` stay):
+
+```sh
+git remote set-branches origin deploy
+git fetch --depth 1 origin deploy
+git checkout -B deploy origin/deploy
+```
+
 ### With Docker Compose
 
 One server, with its own MariaDB.
