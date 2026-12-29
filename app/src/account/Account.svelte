@@ -24,7 +24,7 @@
   interface Device { id: number; device: string; country: string; last_seen_at: string; is_this_one: boolean }
   interface Security { passkeys: Passkey[]; sessions: Device[]; has_password: boolean; password_allowed: boolean }
 
-  const TITLES = { name: 'Name ändern', email: 'E-Mail ändern', code: 'E-Mail bestätigen', passkey: 'Passkey', password: 'Passwort', app: 'Code aus deiner App', codes: 'Deine Ersatzcodes', newCodes: 'Neue Ersatzcodes', noPassword: 'Passwort entfernen', connect: 'KI verbinden', remove: 'Konto löschen' };
+  const TITLES = { name: 'Name ändern', email: 'E-Mail ändern', code: 'E-Mail bestätigen', passkey: 'Passkey', noPasskey: 'Passkey entfernen?', password: 'Passwort', app: 'Code aus deiner App', codes: 'Deine Ersatzcodes', newCodes: 'Neue Ersatzcodes', noPassword: 'Passwort entfernen', connect: 'KI verbinden', remove: 'Konto löschen' };
 
   const load = async () => {
     const [security, { connections }] = await Promise.all([
@@ -85,7 +85,7 @@
 <Page title="Konto" need="account">
   {const me = $derived(session.me!)}
   <ul>
-    <Row icon="person" title={me.user.name} text="So sehen dich andere"><Button onclick={() => show('name', me.user.name)} label="Name ändern">Ändern</Button></Row>
+    <Row icon="person" title={me.user.name} text="So heißt du hier"><Button onclick={() => show('name', me.user.name)} label="Name ändern">Ändern</Button></Row>
     <Row icon="mail" title={me.user.email} text="Für Mails vom Server"><Button onclick={() => show('email')} label="E-Mail ändern">Ändern</Button></Row>
     {#if me.user.is_admin}<Row icon="server" title="Server verwalten" text="Konten, Mails, Speicher, Adresse" href="/server" />{/if}
   </ul>
@@ -184,10 +184,14 @@
           <Form {task} action="Sichern" submit={async () => { await api('PATCH', at, { name: text }); await finish(reload); }}>
             <Field label="Name" hint="Woran du ihn erkennst, zum Beispiel „Handy“" bind:value={text} error={task.field('name')} />
             {#snippet after()}
-              <Button icon="trash" disabled={task.busy} onclick={() => task.run(async () => { await api('DELETE', at); await finish(reload); })}>Passkey entfernen</Button>
+              <Button icon="trash" disabled={task.busy} onclick={() => show('noPasskey')}>Passkey entfernen</Button>
             {/snippet}
           </Form>
-          <p class="soft">Angelegt am {day(passkey.created_at)}. Nach dem Entfernen kannst du ihn auch auf deinem Gerät löschen.</p>
+          <p class="soft">Angelegt am {day(passkey.created_at)}.</p>
+        {:else if sheet === 'noPasskey' && passkey}
+          {const at = $derived(`/api/account/passkeys/${passkey.id}`)}
+          <p>Mit „{passkey.name}“ kannst du dich danach nicht mehr anmelden. Auf deinem Gerät löschst du ihn selbst.</p>
+          <Form {task} danger action="Passkey entfernen" submit={async () => { await api('DELETE', at); await finish(reload); }} />
         {:else if sheet === 'password'}
           <Form {task} action={security.has_password ? 'Sichern' : 'Passwort festlegen'} submit={() => setPassword(reload, false)}>
             <Field label="Neues Passwort" type="password" autocomplete="new-password" hint="Mindestens 12 Zeichen. Ein kurzer Satz lässt sich gut merken." bind:value={text} error={task.field('password')} />

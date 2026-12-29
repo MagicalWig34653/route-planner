@@ -193,7 +193,7 @@ const TOOLS: &[Tool] = &[
         needs: Access::Admin,
         does: Does::Ask(Method::GET, "/admin/overview"),
         is_grave: false,
-        description: "Numbers of the server: accounts, saved routes, traffic by month, size of the database, version.",
+        description: "Numbers of the server: accounts, saved routes, traffic and storage by month, size of maps and database, version.",
         arguments: nothing,
     },
     Tool {

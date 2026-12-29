@@ -35,5 +35,6 @@ pub mod signin;
 pub mod sites;
 pub mod storage;
 pub mod storage_admin;
+pub mod storage_use;
 pub mod traffic;
 pub mod web;

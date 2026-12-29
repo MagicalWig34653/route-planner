@@ -87,7 +87,7 @@
       {#snippet children(link)}
         <Form {task} submit={start} icon={how === 'passkey' ? 'key' : undefined} action={link.kind === 'first_admin' ? 'Passkey anlegen' : link.kind === 'setup' ? how === 'passkey' ? 'Passkey anlegen' : 'Passwort festlegen' : 'Konto anlegen'}>
           {#if link.kind !== 'setup'}
-            <Field label="Name" autocomplete="name" hint="So sehen dich andere in Gruppen." bind:value={name} error={task.field('name')} />
+            <Field label="Name" autocomplete="name" hint="Du kannst ihn später ändern." bind:value={name} error={task.field('name')} />
             <Field label="E-Mail" type="email" autocomplete="email" bind:value={email} error={task.field('email')} readonly={link.kind === 'registration'} />
           {/if}
           {#if link.password_allowed}

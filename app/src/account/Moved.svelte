@@ -2,16 +2,11 @@
   // Somebody signed in opens the old address.
   import Button from '../ui/Button.svelte';
   import Note from '../ui/Note.svelte';
-  import { api } from './api';
+  import { goOver } from './session.svelte';
   import { Task } from './task.svelte';
 
   let { to }: { to: string } = $props();
   const task = new Task();
-
-  async function goOver() {
-    const { url } = await api<{ url: string }>('POST', '/api/move', {});
-    window.location.assign(url);
-  }
 </script>
 
 <aside aria-label="Umzug">

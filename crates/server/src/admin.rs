@@ -7,7 +7,7 @@ use crate::error::{Error, Result, invalid};
 use crate::invitations::{self, Kind, New};
 use crate::sessions::{self, Confirmed, SignedIn};
 use crate::web::{App, Caller, Input};
-use crate::{mail, moving, passkeys, settings, signin, storage_admin, traffic};
+use crate::{mail, moving, passkeys, settings, signin, storage_admin, storage_use, traffic};
 use axum::extract::{Path, State};
 use axum::routing::{any, delete, get, patch, post};
 use axum::{Json, Router};
@@ -38,6 +38,7 @@ fn done() -> Json<Value> {
 async fn overview(State(app): State<App>, caller: Caller) -> Result<Json<Value>> {
     // What was counted in the last minute belongs in it as well.
     traffic::save(&app.db, &app.traffic).await;
+    storage_use::refresh(&app).await;
     let (total, admins, active): (i64, i64, i64) = sqlx::query_as(
         "SELECT COUNT(*), CAST(COALESCE(SUM(is_admin), 0) AS SIGNED), \
          CAST(COALESCE(SUM(last_seen_on > UTC_DATE() - INTERVAL 30 DAY), 0) AS SIGNED) FROM users",
@@ -64,17 +65,11 @@ async fn overview(State(app): State<App>, caller: Caller) -> Result<Json<Value>>
         }))
     })
     .collect::<Result<Vec<_>>>()?;
-    let database: u64 = sqlx::query_scalar(
-        "SELECT CAST(COALESCE(SUM(data_length + index_length), 0) AS UNSIGNED) \
-         FROM information_schema.tables WHERE table_schema = DATABASE()",
-    )
-    .fetch_one(&app.db)
-    .await?;
     Ok(Json(json!({
         "accounts": {"total": total, "admins": admins, "active_30_days": active},
         "routes": routes,
         "traffic": months,
-        "storage": {"database_bytes": database},
+        "storage": storage_use::show(&app).await?,
         "version": env!("CARGO_PKG_VERSION"),
         // Shows whether the reverse proxy passes on who asks; a wrong one makes everybody the same sender.
         "your_address": caller.ip.to_string(),

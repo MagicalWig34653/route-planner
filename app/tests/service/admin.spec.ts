@@ -118,6 +118,10 @@ test('maps come from S3, pictures move there and back', async ({ mara, service, 
   await expect(maps).toContainText('Alles kopiert');
   await maps.getByRole('radio', { name: /S3-Speicher/ }).check();
   await expect(maps.getByRole('radio', { name: /S3-Speicher/ })).toBeChecked();
+  // The overview says how much is stored, and where.
+  await page.goto(`${service.url}/server`);
+  await expect(page.getByRole('region', { name: 'Belegter Speicher' }).getByRole('row').nth(1)).toHaveText(/\d (MB|GB).*\d (MB|GB)/);
+  await page.getByRole('link', { name: /Speicher Karten [\d,]+ [MG]B, Datenbank/ }).click();
   const visitor = await person();
   await visitor.page.goto(service.url);
   await expect(visitor.page.locator('[data-map=ready]')).toBeAttached({ timeout: 30_000 });
@@ -146,6 +150,18 @@ test('moves to another address: everybody is led over, then the old one goes', a
   await page.getByRole('button', { name: 'Umzug beginnen' }).click();
   await expect(page.getByText('0 von 2 Konten')).toBeVisible();
 
+  // One thing to do, and nothing that says it is already over.
+  await expect(page.locator('button.main')).toHaveText(['Zur neuen Adresse']);
+  await expect(page.getByText('Wir sind umgezogen')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Zur neuen Adresse' }).click();
+  await page.getByRole('button', { name: 'Neuen Passkey anlegen' }).click();
+  await onMap(page);
+  await page.goto(`${address}/server/address`);
+  await expect(page.getByText('1 von 2 Konten')).toBeVisible();
+  await expect(page.locator('button.main')).toHaveText(['Per Mail erinnern']);
+  await page.getByRole('button', { name: 'Per Mail erinnern' }).click();
+  await mailbox.wait('tom@example.org', 'umgezogen');
+
   // Whoever is signed in at the old address is led over.
   await tom.page.reload();
   await tom.page.getByRole('button', { name: 'Zur neuen Adresse' }).click();
@@ -155,13 +171,6 @@ test('moves to another address: everybody is led over, then the old one goes', a
   await onMap(tom.page);
 
   await page.getByRole('button', { name: 'Erneut prüfen' }).click();
-  await expect(page.getByText('1 von 2 Konten')).toBeVisible();
-  await page.getByRole('button', { name: /erinnern/ }).click();
-  await mailbox.wait('mara@example.org', 'umgezogen');
-  await page.getByRole('button', { name: 'Zur neuen Adresse' }).click();
-  await page.getByRole('button', { name: 'Neuen Passkey anlegen' }).click();
-  await onMap(page);
-  await page.goto(`${address}/server/address`);
   await expect(page.getByText('2 von 2 Konten')).toBeVisible();
   await page.getByRole('button', { name: 'Alte Adresse abschalten' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Alte Adresse abschalten' }).click();
