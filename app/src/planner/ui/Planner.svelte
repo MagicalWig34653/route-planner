@@ -30,7 +30,7 @@
   const planner = untrack(() => new Planner(manifest, askService));
   const wide = new MediaQuery('min-width: 760px');
   let covered = $state(0), high = $state(false), downloading = $state(false), message = $state<string | null>(null);
-  let aside: HTMLElement | undefined = $state(), strip: HTMLElement | undefined = $state();
+  let aside: HTMLElement | undefined = $state(), strip: HTMLElement | undefined = $state(), column: HTMLElement | undefined = $state();
   let saving: SaveSheet | undefined = $state();
   const saved = $derived(isSaved(planner.plan));
   const ready = $derived(planner.plan.legs.length > 0 && planner.route.complete);
@@ -38,7 +38,7 @@
   /** px around the part of the map that nothing covers. */
   const edges = () => wide.current
     ? { left: (aside?.getBoundingClientRect().right ?? 0) + 8, top: 16, right: 80, bottom: strip?.offsetHeight ? strip.offsetHeight + 24 : 40 }
-    : { left: 12, top: 76, right: 68, bottom: covered + 12 };
+    : { left: 12, top: 76, right: innerWidth - (column?.getBoundingClientRect().left ?? innerWidth) + 8, bottom: covered + 12 };
 
   function visibleBounds(): Bounds {
     const { left, top, right, bottom } = edges(), { clientWidth, clientHeight } = map.getContainer();
@@ -170,7 +170,7 @@
     <div class="strip" bind:this={strip}><Profile {planner} /><Exits {planner} /></div>
   {/if}
 {:else}
-  <div class="top">{@render search()}<div class="column">{@render tools()}</div></div>
+  <div class="top">{@render search()}<div class="column" bind:this={column}>{@render tools()}</div></div>
   <BottomSheet bind:visible={covered} bind:high>
     {#snippet first()}
       <Overview {planner}>
