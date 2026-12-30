@@ -57,7 +57,7 @@ pub async fn email_taken(db: impl MySqlExecutor<'_>, email: &str) -> Result<bool
 
 pub fn valid_name(text: &str) -> Result<String> {
     let name = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    if name.is_empty() || name.chars().count() > 80 || name.chars().any(char::is_control) {
+    if name.is_empty() || name.chars().count() > 80 || name.chars().any(crate::drawing::is_unseen) {
         return Err(Error::Field(
             "name",
             "Trage einen Namen mit höchstens 80 Zeichen ein.".into(),

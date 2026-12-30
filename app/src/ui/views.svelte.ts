@@ -13,6 +13,8 @@ export const views: View[] = [
   { path: '/welcome', title: 'Wir sind umgezogen', load: () => import('../account/Welcome.svelte') },
   { path: '/oauth/authorize', title: 'KI verbinden', load: () => import('../account/Connect.svelte') },
   { path: '/routes', title: 'Routen', load: () => import('../routes/Routes.svelte') },
+  { path: '/ride', title: 'Ausfahrt', load: () => import('../rides/RidePage.svelte') },
+  { path: '/together', title: 'Zusammen planen', load: () => import('../together/JoinPlanning.svelte') },
   { path: '/account', title: 'Konto', load: () => import('../account/Account.svelte') },
   { path: '/server', title: 'Server verwalten', load: () => import('../server/Overview.svelte') },
   { path: '/server/accounts', title: 'Konten', load: () => import('../server/Accounts.svelte') },
@@ -21,12 +23,14 @@ export const views: View[] = [
   { path: '/server/address', title: 'Adresse umziehen', load: () => import('../server/Address.svelte') },
 ];
 
-export const location = $state({ path: window.location.pathname });
-window.addEventListener('popstate', () => (location.path = window.location.pathname));
+export const location = $state({ path: window.location.pathname, hash: window.location.hash });
+const read = () => Object.assign(location, { path: window.location.pathname, hash: window.location.hash });
+window.addEventListener('popstate', read);
+window.addEventListener('hashchange', read);
 
 export function navigate(path: string) {
   history.pushState(null, '', path);
-  location.path = window.location.pathname;
+  read();
 }
 
 export const viewFor = (path: string) => views.find((view) => view.path === path);

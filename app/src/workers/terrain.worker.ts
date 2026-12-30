@@ -1,6 +1,7 @@
 // Terrain heights: map tiles, contour lines and heights along a route.
 import contour from 'maplibre-contour';
 import { PMTiles } from 'pmtiles';
+import { getTile } from '../offline/store';
 import { ascent, resample, STEP_M } from '../planner/heights';
 import type { Coordinate } from '../planner/types';
 import { serve } from './rpc';
@@ -17,6 +18,9 @@ async function tile(z: number, x: number, y: number): Promise<ArrayBuffer | null
   } catch (error) {
     // An archive remembers that its first request failed, so the next try needs a new one.
     if (archive === asked) archive = new PMTiles(address);
+    // Without network: what was kept for a saved route.
+    const kept = await getTile(`terrain/${z}/${x}/${y}`);
+    if (kept) return kept;
     throw error;
   }
 }

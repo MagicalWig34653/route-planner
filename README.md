@@ -23,6 +23,17 @@ Without an account the planner sets, moves and deletes points, keeps or reverses
 downloads GPX, shows surface, heights, big roads and ways out, and searches places. Nothing of that reaches the server;
 only a link for a bike computer stores the route there, for 30 days.
 
+## Riding together
+
+- **Invite by link, no account needed.** Somebody with an account saves a route and hands out a link, optionally with a
+  second, shorter length. Whoever opens it says their name and where they start; the start stays on their device. The app
+  finds stations and town centres along the course, routes the way there on the device, and sends only the name and the
+  distance along the course. Everybody sees meeting points and times, never a start. The ride keeps its own copy of the
+  course, by default without the first and last 500 m, and is deleted 14 days after its day.
+- **Plan one route together.** Both need an account. Changes are merged every few seconds; the owner can end it.
+- **Without network.** Saved routes and joined rides open in airplane mode with line, figures and the map along the way
+  (a service worker and IndexedDB; HTTPS or localhost).
+
 Results: [docs/measurements/stage-0.md](docs/measurements/stage-0.md). Decisions (in German):
 [docs/entscheidungen.md](docs/entscheidungen.md). Security review of sign-in and rights (in German):
 [docs/sicherheitspruefung.md](docs/sicherheitspruefung.md).
@@ -101,7 +112,8 @@ Operating notes (in German): [docs/BETRIEB.md](docs/BETRIEB.md).
 
 ### Connect an assistant
 
-Claude, ChatGPT and other programs that speak MCP over HTTP can look at your routes, sort them and plan new ones. Give them the
+Claude, ChatGPT and other programs that speak MCP over HTTP can look at your routes, sort them, plan new ones, share a route
+for planning together and arrange rides. Give them the
 address `https://routes.example.org/mcp`. They open a page of your server where you choose what they may do; under "Konto" you
 end it again. Assistants never see passwords, passkeys or keys, and nobody's routes but yours.
 
@@ -114,6 +126,7 @@ update, way back and restore in a temporary folder.
 python3 -m venv .venv && .venv/bin/pip install -r tools/requirements.txt
 .venv/bin/python -m unittest discover -s tests
 (cd app && npm run build:router && npm run check && npm test && npm run build && npm run test:e2e)
+cargo build -p route-planner && (cd app && npm run test:service)   # same services as the server tests below
 cargo test --release -p router-wasm
 cargo test -p route-planner                       # needs MariaDB and an S3 service, see crates/server/tests/common/mod.rs and s3.rs
 ```

@@ -7,8 +7,8 @@
   import { mapStyle, type MapKind } from './style';
   import { registerTiles } from './tiles';
 
-  interface Props { manifest: Manifest; kind: MapKind; onready?: (map: MapLibre) => void }
-  let { manifest, kind, onready }: Props = $props();
+  interface Props { manifest: Manifest; kind: MapKind; onready?: (map: MapLibre) => void; /** west, south, east, north: a map of its own that shows this and leaves the planner's view alone */ shows?: [number, number, number, number] }
+  let { manifest, kind, onready, shows }: Props = $props();
   let element: HTMLDivElement;
   let map: MapLibre | undefined = $state.raw();
   const dark = new MediaQuery('prefers-color-scheme: dark');
@@ -30,7 +30,7 @@
   onMount(() => {
     registerTiles(manifest);
     const created = new MapLibre({
-      container: element, ...startView(), style: mapStyle({ kind, dark: dark.current, textScale: textScale() }),
+      container: element, ...(shows ? { bounds: shows, fitBoundsOptions: { padding: 36, maxZoom: 15 } } : startView()), style: mapStyle({ kind, dark: dark.current, textScale: textScale() }),
       attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, maxZoom: 18, minZoom: 3,
       locale: { 'Map.Title': 'Karte', 'AttributionControl.ToggleAttribution': 'Quellen anzeigen' },
     });
@@ -40,6 +40,7 @@
     created.once('click', () => element.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
     created.addControl(new ScaleControl({ maxWidth: 90 }), 'bottom-left');
     created.on('moveend', () => {
+      if (shows) return;
       const { lng, lat } = created.getCenter();
       try {
         localStorage.setItem(VIEW, JSON.stringify([+lng.toFixed(5), +lat.toFixed(5), +created.getZoom().toFixed(2)]));

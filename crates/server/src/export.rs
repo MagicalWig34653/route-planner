@@ -94,10 +94,12 @@ async fn write(
     out: &mut mpsc::Sender<std::io::Result<Bytes>>,
 ) -> Result<()> {
     let user = me.user;
-    let (all, folders) = (
+    let (mut all, folders) = (
         routes::list(&app.db, user.id).await?,
         routes::folders(&app.db, user.id).await?,
     );
+    // What one only plans along with belongs to somebody else.
+    all.retain(|r| r.shared_by.is_none());
     let since: String =
         sqlx::query_scalar("SELECT DATE_FORMAT(created_at, '%d.%m.%Y') FROM users WHERE id = ?")
             .bind(user.id)

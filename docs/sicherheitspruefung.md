@@ -51,3 +51,50 @@ Niemand fand einen Weg, sich als jemand anderes anzumelden oder fremde Routen, O
 
 - Der Betrieb mit einer echten Domain, echtem Reverse Proxy und echtem S3-Anbieter. Geprüft ist nur der örtliche Aufbau.
 - Das Innere der Bibliotheken, etwa `webauthn-rs`. Eine bekannte Schwachstelle hat keine der 434 Rust-Abhängigkeiten und keines der npm-Pakete; `chrono`, das andere Pakete mitbringen, wird nicht mehr gepflegt (RUSTSEC-2026-0543).
+
+## Nachtrag 29.12.2026: Ausfahrten, gemeinsames Planen, ohne Netz
+
+Zwei Prüfer haben unabhängig voneinander nur den Quelltext gelesen: einer die Einladungen zur Ausfahrt, einer das gemeinsame Planen und was auf dem Gerät bleibt. Die Behebungen haben Tests, die vorher fehlschlugen (`crates/server/tests/rides.rs`, `together.rs`, `app/tests/service/together.spec.ts`, `app/tests/unit/meeting.test.ts`), außer wo unten „ohne eigenen Test“ steht.
+
+| Stufe | Fund | Behoben durch |
+|---|---|---|
+| Hoch | Das versteckte Zuhause ließ sich aus dem Anfang der Strecke zurückrechnen (Kreis mit genau 500 m) | Kreis versetzt, Größe 750 bis 1.000 m, für denselben Ort gleich, nur mit dem Datenschlüssel zu berechnen |
+| Hoch | Wer mitplant, konnte zur fremden Route eine Ausfahrt oder einen GPX-Link anlegen und sie damit veröffentlichen | Nur noch die Person, der die Route gehört |
+| Mittel | „Nächster Punkt an der Strecke“ zeigte allen fast die Haustür | Auf 500 m gerundet |
+| Mittel | Wer mitplant, bekam die geöffnete Originaldatei und konnte sie ersetzen | Er bekommt sie nicht, die gespeicherte bleibt |
+| Mittel | Nach dem Abmelden blieben Ausfahrten und die Kopie der Route auf dem Gerät; ein laufendes Speichern schrieb Gelöschtes zurück | Abmelden und Kontowechsel löschen beides; Gelöschtes wird nicht mehr geschrieben (letzteres ohne eigenen Test) |
+| Mittel | Eine KI, die nur ansehen darf, bekam den Einladungslink; Ausfahrten anlegen ging ohne Rückfrage | Link nur mit Änderungsrecht, Anlegen mit Rückfrage |
+| Niedrig | Ein Link zum Mitplanen trat ohne Frage bei | Erst nach „Mitplanen“ |
+| Niedrig | Ohne Anmeldung fragte die App beim gemeinsamen Planen weiter nach | Sie hört auf (ohne eigenen Test) |
+| Niedrig | Unsichtbare oder umdrehende Zeichen in Namen | Werden abgelehnt |
+| Niedrig | Öffnen einer Ausfahrt ohne Grenze, teure Arbeit vor der Bremse, eine Person konnte eine Ausfahrt schnell füllen, sehr lange Strecken | Grenzen vor der Arbeit, 100 Zusagen je Ausfahrt und Tag, höchstens 10.000 Punkte (ohne eigenen Test) |
+| Niedrig | Entfernte Mitplanende behielten ihre Kopie, Ausfahrten blieben für immer auf dem Gerät | Beides wird gelöscht (ohne eigenen Test) |
+
+### Bewusst so
+
+- Gäste ohne Konto haben auf ihrem Gerät Start und Weg zum Treffpunkt, damit er ohne Netz da ist. Wer das Gerät in die Hand bekommt, sieht ihn. „Ich komme nicht mit“ löscht alles, sonst 14 Tage nach der Ausfahrt beim Öffnen der Liste.
+- Der Betreiber des Servers kann aus den angeforderten Karten- und Wegestücken ungefähr sehen, wo jemand startet. Die anderen Teilnehmer können das nicht.
+- Eine Strecke, die unterwegs noch einmal am Zuhause vorbeiführt, zeigt diese Stelle wie jede andere.
+- Gleiche Namen in einer Ausfahrt sind möglich.
+- Texte, die andere schreiben (Namen, Routennamen), kommen auch bei einer KI an. Schwere Änderungen verlangen dort eine Rückfrage, die aber die KI selbst bestätigt.
+
+### Nicht geprüft
+
+- iPhone und Safari: Service Worker, Speichern ohne Netz und die neuen Seiten liefen nur in Chromium.
+- Echte Geräte im Flugmodus, echte Domain mit HTTPS.
+- Ob ein Browser den Speicher nach längerer Zeit selbst leert.
+- Ein gleichzeitiges „Beenden“ und Sichern durch Mitplanende unter Last.
+
+## Nachtrag 29.12.2026: Einladungen und Rechte mit dem Skill `security-audit`
+
+Gezielte Prüfung (keine volle Prüfung des ganzen Projekts) nach dem Zusammenführen mit `main`, nur am Quelltext: Einladungen zur Ausfahrt, Links zum Mitplanen, Rechte an Routen, Konto-Einladungen, Rechte der KI-Anbindung und was auf dem Gerät bleibt.
+
+Keine Funde mit hoher oder mittlerer Stufe.
+
+| Stufe | Fund | Behoben durch |
+|---|---|---|
+| Niedrig | Namen von Ausfahrten und Konten durften Text umdrehende oder unsichtbare Zeichen enthalten, Namen von Mitfahrenden nicht. Gäste und Mitplanende lesen beide | Gleiche Regel für alle drei (`crates/server/tests/rides.rs`). Verbindungszeichen, die manche Schriften und Bilder brauchen, bleiben jetzt erlaubt |
+
+Außerdem gefunden, kein Sicherheitsproblem: Schlug beim Speichern für ohne Netz ein einzelner Kartenabruf fehl, ging die ganze Karte verloren. Jetzt wird bis zu dreimal gefragt (`app/tests/unit/keep.test.ts`).
+
+Von den oben „ohne eigenen Test“ geführten Behebungen haben jetzt Tests: Gelöschtes wird nicht zurückgeschrieben (`keep.test.ts`), ohne Anmeldung hört das Nachfragen auf und Entfernte verlieren ihre Kopie (`together.spec.ts`), 100 Zusagen je Ausfahrt und Tag (`rides.rs`), höchstens 10.000 Punkte (`rides.rs` im Quelltext). Weiter ohne Test: alte Ausfahrten werden vom Gerät gelöscht.

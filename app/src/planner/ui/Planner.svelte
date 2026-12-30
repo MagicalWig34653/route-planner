@@ -13,6 +13,9 @@
   import { followName, handOver, isSaved } from '../../routes/kept.svelte';
   import SaveSheet from '../../routes/SaveSheet.svelte';
   import { emptyPlan } from '../plan';
+  import InviteSheet from '../../rides/InviteSheet.svelte';
+  import { Together } from '../../together/live.svelte';
+  import Others from '../../together/Others.svelte';
   import { indexAt } from '../route';
   import type { Coordinate } from '../types';
   import { HERE } from '../words';
@@ -31,8 +34,14 @@
 
   let { map, manifest, onmaps, children }: { map: MapLibre; manifest: Manifest; onmaps: () => void; /** more buttons on the map */ children: Snippet } = $props();
   const planner = untrack(() => new Planner(manifest, askService));
+  const together = new Together(planner);
+  onMount(() => {
+    together.start();
+    return () => together.stop();
+  });
+  $effect(() => { if (together.ended) message = 'Das gemeinsame Planen wurde beendet.'; });
   const wide = new MediaQuery('min-width: 760px');
-  let covered = $state(0), noticeHeight = $state(0), high = $state(false), downloading = $state(false), message = $state<string | null>(null);
+  let covered = $state(0), noticeHeight = $state(0), high = $state(false), downloading = $state(false), inviting = $state(false), message = $state<string | null>(null);
   let aside: HTMLElement | undefined = $state(), strip: HTMLElement | undefined = $state(), column: HTMLElement | undefined = $state();
   let saving: SaveSheet | undefined = $state();
   const saved = $derived(isSaved(planner.plan));
@@ -154,6 +163,7 @@
     <div class="keep">
       <Button look={saved ? 'done' : session.me ? 'main' : 'quiet'} icon={saved ? 'check' : 'bookmark'} disabled={!planner.finished || saved || saving?.isBusy()} aria-busy={saving?.isBusy()} onclick={() => saving?.start()}>{saved ? 'Gesichert' : 'Sichern'}</Button>
       <Button look={session.me ? 'quiet' : 'main'} icon="download" disabled={!ready} onclick={() => (downloading = true)}>Herunterladen</Button>
+      {#if session.me && saved}<Button icon="person" onclick={() => (inviting = true)}>Einladen</Button>{/if}
     </div>
   {/if}
 {/snippet}
@@ -179,6 +189,7 @@
   </aside>
   <div class="tools">{@render tools()}</div>
   <div class="over wide">
+    <Others {map} others={together.others} />
     <div bind:offsetHeight={noticeHeight}><Notice {planner} bind:message /></div>
     <SelectionCard {planner} />
   </div>
@@ -186,7 +197,7 @@
     <div class="strip" bind:this={strip}><Profile {planner} /><Exits {planner} /></div>
   {/if}
 {:else}
-  <div class="top">{@render search()}<div class="column" bind:this={column}>{@render tools()}</div></div>
+  <div class="top"><div class="finding">{@render search()}<Others {map} others={together.others} /></div><div class="column" bind:this={column}>{@render tools()}</div></div>
   <BottomSheet bind:visible={covered} bind:high>
     {#snippet first()}
       <Overview {planner}>
@@ -205,11 +216,13 @@
 {/if}
 <SaveSheet bind:this={saving} {planner} />
 <DownloadSheet {planner} bind:open={downloading} />
+<InviteSheet {planner} bind:open={inviting} />
 
 <style>
   .top { position: absolute; z-index: 2; top: calc(0.8rem + env(safe-area-inset-top)); left: 0.8rem; right: 0.8rem; display: flex; gap: 0.6rem; align-items: start; pointer-events: none; }
   .top > :global(*) { pointer-events: auto; }
   .column { display: grid; gap: 0.55rem; }
+  .finding { flex: 1; display: grid; gap: 0.55rem; min-width: 0; }
   @container (max-height: 44.7rem) { .column { grid-auto-flow: column; grid-template-rows: repeat(3, auto); direction: rtl; } }
   .column, .tools { pointer-events: none; }
   .column > :global(*), .tools > :global(*) { pointer-events: auto; }
