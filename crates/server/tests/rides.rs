@@ -52,6 +52,31 @@ fn keys(v: &Value) -> BTreeSet<&str> {
 }
 
 #[tokio::test]
+async fn the_same_join_sent_again_puts_nobody_on_the_list_twice() {
+    let s = Server::start().await;
+    let mara = first_admin(&s).await;
+    let (_, token) = ride(&s, &mara, json!({})).await;
+    let guest = s.browser();
+    // The device makes its own secret, so that it has it even if the answer is lost.
+    let secret = "a1".repeat(32);
+    let wish = |at_m: u32| json!({"token": token, "name": "Jonas", "length": "long", "at_m": at_m, "secret": secret});
+
+    let first = guest.ok("/api/ride/join", wish(10_000)).await;
+    let again = guest.ok("/api/ride/join", wish(12_000)).await;
+
+    assert_eq!(again["id"], first["id"]);
+    assert_eq!(again["secret"], secret.as_str());
+    // The answer already is the ride as it now is: no second request is needed to show it.
+    assert_eq!(again["you"], first["id"]);
+    assert_eq!(again["participants"].as_array().unwrap().len(), 2);
+    assert_eq!(again["participants"][1]["at_m"], 12_000);
+    let (status, _) = guest
+        .post("/api/ride/join", json!({"token": token, "name": "Kim", "length": "long", "at_m": 1, "secret": "short"}))
+        .await;
+    assert_eq!(status, 400);
+}
+
+#[tokio::test]
 async fn three_people_with_three_starts_each_get_their_meeting_point_and_nobody_elses_address() {
     let s = Server::start().await;
     let mara = first_admin(&s).await;

@@ -73,6 +73,115 @@ async function join(page: Page, link: string, name: string, start: string, lengt
   await expect(page.getByRole('region', { name: 'Dein Treffpunkt' })).toBeVisible();
 }
 
+/** A guest on the page behind the link who has a meeting point in front of them and has not agreed yet. */
+async function aboutToJoin(person: (options?: object) => Promise<Person>, link: string) {
+  const jonas = await person();
+  await jonas.page.goto(link);
+  await jonas.page.getByLabel('Dein Name').fill('Jonas');
+  await jonas.page.getByRole('searchbox').fill('Silstedt');
+  await jonas.page.getByRole('region', { name: 'Suchergebnisse' }).getByRole('button').first().click();
+  await jonas.page.getByRole('button', { name: 'Treffpunkt finden' }).click();
+  await expect(jonas.page.getByRole('group', { name: 'Dein Treffpunkt' })).toBeVisible({ timeout: 30_000 });
+  return jonas.page;
+}
+
+/** Everybody on the list of the ride, as the organizer sees it. */
+async function riders(mara: Person) {
+  await mara.page.reload();
+  const list = mara.page.getByRole('list', { name: 'Wer mitfährt' });
+  await expect(list).toBeVisible();
+  return list.getByRole('listitem').filter({ hasText: 'Jonas' });
+}
+
+test('a join that arrived shows as joined although the network drops right after it', async ({ service, mara, person }, info) => {
+  test.slow();
+  await savedRoute(mara, service, 'Sonntagsrunde', RAILWAY, REDDEBER, SILSTEDT);
+  const page = await aboutToJoin(person, await arrange(mara, 'Sonntag ins Grüne'));
+  // The join gets through; everything the page asks afterwards does not.
+  await page.route('**/api/ride/open', (route) => route.abort());
+  await page.getByRole('button', { name: 'Ich fahre mit' }).click();
+  await expect(page.getByRole('region', { name: 'Dein Treffpunkt' })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('joined-network-gone.png') });
+  await expect(await riders(mara)).toHaveCount(1);
+});
+
+test('a join whose answer is lost is found again and nobody is listed twice', async ({ service, mara, person }, info) => {
+  test.slow();
+  await savedRoute(mara, service, 'Sonntagsrunde', RAILWAY, REDDEBER, SILSTEDT);
+  const page = await aboutToJoin(person, await arrange(mara, 'Sonntag ins Grüne'));
+  // The server takes the join, the answer never arrives, and the network stays away.
+  const lose = async () => {
+    await page.route('**/api/ride/join', async (route) => { await route.fetch(); await route.abort(); });
+    await page.route('**/api/ride/open', (route) => route.abort());
+  };
+  await lose();
+  await page.getByRole('button', { name: 'Ich fahre mit' }).click();
+  await expect(page.getByRole('alert')).toContainText('Du stehst nie doppelt in der Liste');
+  await page.screenshot({ path: info.outputPath('join-unconfirmed.png') });
+  // Trying again, also in vain first: still one Jonas.
+  await page.getByRole('button', { name: 'Ich fahre mit' }).click();
+  await expect(page.getByRole('alert')).toContainText('Du stehst nie doppelt in der Liste');
+  await page.unroute('**/api/ride/join');
+  await page.unroute('**/api/ride/open');
+  await page.getByRole('button', { name: 'Ich fahre mit' }).click();
+  await expect(page.getByRole('region', { name: 'Dein Treffpunkt' })).toContainText('Losfahren um');
+  await expect(await riders(mara)).toHaveCount(1);
+});
+
+test('after a lost answer the page finds the join by itself once the network is back, also after a reload', async ({ service, mara, person }, info) => {
+  test.slow();
+  await savedRoute(mara, service, 'Sonntagsrunde', RAILWAY, REDDEBER, SILSTEDT);
+  const page = await aboutToJoin(person, await arrange(mara, 'Sonntag ins Grüne'));
+  await page.route('**/api/ride/join', async (route) => { await route.fetch(); await route.abort(); });
+  await page.route('**/api/ride/open', (route) => route.abort());
+  await page.getByRole('button', { name: 'Ich fahre mit' }).click();
+  await expect(page.getByRole('alert')).toContainText('Du stehst nie doppelt in der Liste');
+  await page.unroute('**/api/ride/open');
+  await page.reload();
+  // The way to the meeting point, worked out before, is still there.
+  await expect(page.getByRole('region', { name: 'Dein Treffpunkt' })).toContainText('Losfahren um');
+  await expect(page.getByRole('button', { name: 'Ich komme nicht mit' })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('joined-after-reload.png') });
+  await expect(await riders(mara)).toHaveCount(1);
+});
+
+test('an invitation that does not load can be tried again on the page', async ({ service, mara, person }, info) => {
+  test.slow();
+  await savedRoute(mara, service, 'Sonntagsrunde', RAILWAY, REDDEBER, SILSTEDT);
+  const link = await arrange(mara, 'Sonntag ins Grüne');
+  const { page } = await person();
+  let failures = 0;
+  await page.route('**/api/ride/open', (route) => (failures++ ? route.abort() : route.fulfill({ status: 500, body: '' })));
+  await page.goto(link);
+  const again = page.getByRole('button', { name: 'Erneut versuchen' });
+  await expect(page.getByRole('alert')).toContainText('Der Server antwortet gerade nicht');
+  await page.screenshot({ path: info.outputPath('invitation-failed.png') });
+  await again.click();
+  await expect(page.getByRole('alert')).toContainText('Keine Verbindung');
+  await page.unroute('**/api/ride/open');
+  await again.click();
+  await expect(page.getByRole('heading', { name: 'Mara nimmt dich mit' })).toBeVisible();
+});
+
+test('a ride with many people stays readable', async ({ service, mara }, info) => {
+  test.slow();
+  await savedRoute(mara, service, 'Sonntagsrunde', RAILWAY, REDDEBER, SILSTEDT);
+  const link = await arrange(mara, 'Sonntag ins Grüne');
+  const names = ['Jonas', 'Kim', 'Alex', 'Ben', 'Carla', 'Deniz', 'Emil', 'Finja', 'Greta', 'Hannes', 'Ida', 'Juri', 'Lena', 'Mats', 'Nora', 'Ole', 'Paula', 'Quirin', 'Rosa', 'Sami', 'Tilda', 'Ute', 'Vincent', 'Wiebke Annemarie von der Heide-Brockenfeld'];
+  const token = link.split('#')[1];
+  for (const [i, name] of names.entries()) await call(mara.page, 'POST', '/api/ride/join', { token, name, length: 'long', at_m: 200 + i * 150 });
+  await mara.page.reload();
+  const list = mara.page.getByRole('list', { name: 'Wer mitfährt' });
+  await expect(list.getByRole('listitem')).toHaveCount(names.length + 1);
+  await expect(mara.page.locator('[data-map=ready]').first()).toBeAttached({ timeout: 30_000 });
+  await mara.page.screenshot({ path: info.outputPath('many-people.png') });
+  await list.scrollIntoViewIfNeeded();
+  await list.getByRole('listitem').last().scrollIntoViewIfNeeded();
+  await mara.page.screenshot({ path: info.outputPath('many-people-end.png') });
+  // Nothing sticks out to the side.
+  expect(await mara.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
 /** What a device remembers as its own start, to check that nobody else gets to see it. */
 const ownStart = (page: Page) => page.evaluate(() => new Promise<Place>((resolve, reject) => {
   const open = indexedDB.open('route-planner-offline');
