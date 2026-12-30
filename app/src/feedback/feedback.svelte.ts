@@ -13,7 +13,7 @@ export function surroundings() {
   return { page: location.path, width: window.innerWidth, height: window.innerHeight, theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' };
 }
 
-export const preview = () => api<Preview>('GET', `/api/feedback?${new URLSearchParams(Object.entries(surroundings()).map(([k, v]) => [k, String(v)]))}`);
+export const preview = (at = surroundings()) => api<Preview>('GET', `/api/feedback?${new URLSearchParams(Object.entries(at).map(([k, v]) => [k, String(v)]))}`);
 
 /** Asked once after signing in, and again when an admin changed something. */
 export async function lookForFeedback() {

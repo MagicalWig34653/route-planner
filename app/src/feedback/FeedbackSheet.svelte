@@ -14,8 +14,12 @@
   // Every opening starts afresh; only the draft stays.
   $effect(() => { if (feedback.open) { sent = false; task.clear(); } });
 
+  // Sent exactly as shown, also if the phone was turned in between.
+  let at = surroundings();
+  const load = () => preview((at = surroundings()));
+
   async function send() {
-    await api('POST', '/api/feedback', { message: feedback.draft, ...surroundings(), device: feedback.withDevice });
+    await api('POST', '/api/feedback', { message: feedback.draft, ...at, device: feedback.withDevice });
     feedback.draft = '';
     sent = true;
   }
@@ -26,12 +30,12 @@
     <Note icon="check" title="Angekommen. Danke!">Deine Rückmeldung liegt jetzt bei den Leuten, die diesen Server betreiben.</Note>
     <Button look="main" onclick={() => (feedback.open = false)}>Fertig</Button>
   {:else}
-    <Loaded load={preview}>
+    <Loaded {load}>
       {#snippet children(shown)}
         <Form {task} submit={send} action="Rückmeldung senden">
           <div class="field">
             <label for={id}>Was möchtest du sagen?</label>
-            <textarea {id} rows="4" maxlength="4000" bind:value={feedback.draft} placeholder="Was fehlt, was stört, was gefällt dir?" aria-invalid={task.field('message') ? 'true' : undefined} aria-describedby={task.field('message') ? `${id}-error` : undefined}></textarea>
+            <textarea {id} rows="4" maxlength="4000" bind:value={feedback.draft} oninput={() => { if (task.field('message')) task.clear(); }} placeholder="Was fehlt, was stört, was gefällt dir?" aria-invalid={task.field('message') ? 'true' : undefined} aria-describedby={task.field('message') ? `${id}-error` : undefined}></textarea>
             {#if task.field('message')}<p id="{id}-error" class="error">{task.field('message')}</p>{/if}
           </div>
           <section aria-labelledby="{id}-along">

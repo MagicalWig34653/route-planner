@@ -54,10 +54,12 @@ test('feedback becomes a card with what was shown before sending', async ({ serv
   await sheet.getByRole('button', { name: 'Rückmeldung senden' }).click();
   await expect(sheet.getByText('Schreib kurz')).toBeVisible();
   await sheet.getByLabel('Was möchtest du sagen?').fill('Auf der Karte fehlen mir Wasserstellen.\nAm liebsten mit Öffnungszeiten.');
+  await expect(sheet.getByText('Schreib kurz')).toBeHidden();
   await look(guest, '65-feedback-written');
 
   const listed = await sheet.locator('dl > div').evaluateAll((rows) => rows.map((row) => `- ${row.querySelector('dt')!.textContent}: ${row.querySelector('dd')!.textContent}`));
   expect(listed.map((line) => line.split(':')[0])).toEqual(['- Von', '- Seite', '- Version', '- Gerät', '- Bildschirm']);
+  await tom.setViewportSize({ width: size.height, height: size.width }); // turned before sending
   await sheet.getByRole('button', { name: 'Rückmeldung senden' }).click();
   await expect(sheet.getByText('Angekommen. Danke!')).toBeVisible();
   await look(guest, '66-feedback-sent');
@@ -67,6 +69,7 @@ test('feedback becomes a card with what was shown before sending', async ({ serv
     description: `> Auf der Karte fehlen mir Wasserstellen.\n> Am liebsten mit Öffnungszeiten.\n\n${listed.join('\n')}`,
   }]);
   await sheet.getByRole('button', { name: 'Fertig' }).click();
+  await tom.setViewportSize(size);
 
   // Without the details about the device, from a page; only what is then listed goes along.
   await tom.getByRole('button', { name: 'Deine Routen' }).click();
