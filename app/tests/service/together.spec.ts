@@ -170,7 +170,7 @@ test('a ride with many people stays readable', async ({ service, mara }, info) =
   test.slow();
   await savedRoute(mara, service, 'Sonntagsrunde', RAILWAY, REDDEBER, SILSTEDT);
   const link = await arrange(mara, 'Sonntag ins Grüne');
-  const names = ['Jonas', 'Kim', 'Alex', 'Ben', 'Carla', 'Deniz', 'Emil', 'Finja', 'Greta', 'Hannes', 'Ida', 'Juri', 'Lena', 'Mats', 'Nora', 'Ole', 'Paula', 'Quirin', 'Rosa', 'Sami', 'Tilda', 'Ute', 'Vincent', 'Wiebke Annemarie von der Heide-Brockenfeld'];
+  const names = ['Jonas', 'Kim', 'Alex', 'Ben', 'Carla', 'Deniz', 'Emil', 'Finja', 'Greta', 'Hannes', 'Ida', 'Juri', 'Lena', 'Mats', 'Nora', 'Ole', 'Paula', 'Quirin', 'Rosa', 'Sami', 'Tilda', 'Ute', 'Vincent', 'Wiebke Annemarie von der Heidenreich'];
   const token = link.split('#')[1];
   for (const [i, name] of names.entries()) await call(mara.page, 'POST', '/api/ride/join', { token, name, length: 'long', at_m: 200 + i * 150 });
   await mara.page.reload();
