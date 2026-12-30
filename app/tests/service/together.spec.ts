@@ -1,5 +1,5 @@
 // Riding together by link without an account, two lengths, planning at the same time, and opening it all without network.
-import type { Page } from '@playwright/test';
+import type { Page, TestInfo } from '@playwright/test';
 import { call, expect, invite, onMap, test, type Person, type Service } from './service';
 import { finished, openMap, plan, RAILWAY, REDDEBER, SILSTEDT } from './planning';
 
@@ -73,6 +73,9 @@ async function join(page: Page, link: string, name: string, start: string, lengt
   await expect(page.getByRole('region', { name: 'Dein Treffpunkt' })).toBeVisible();
 }
 
+/** For whoever reviews the change: kept with the review pictures where those are asked for. */
+const picture = (info: TestInfo, name: string) => (process.env.SHOTS ? `${process.env.SHOTS}/${name}-${info.project.name}.png` : info.outputPath(`${name}.png`));
+
 /** A guest on the page behind the link who has a meeting point in front of them and has not agreed yet. */
 async function aboutToJoin(person: (options?: object) => Promise<Person>, link: string) {
   const jonas = await person();
@@ -101,7 +104,7 @@ test('a join that arrived shows as joined although the network drops right after
   await page.route('**/api/ride/open', (route) => route.abort());
   await page.getByRole('button', { name: 'Ich fahre mit' }).click();
   await expect(page.getByRole('region', { name: 'Dein Treffpunkt' })).toBeVisible();
-  await page.screenshot({ path: info.outputPath('joined-network-gone.png') });
+  await page.screenshot({ path: picture(info, 'joined-network-gone') });
   await expect(await riders(mara)).toHaveCount(1);
 });
 
@@ -117,7 +120,7 @@ test('a join whose answer is lost is found again and nobody is listed twice', as
   await lose();
   await page.getByRole('button', { name: 'Ich fahre mit' }).click();
   await expect(page.getByRole('alert')).toContainText('Du stehst nie doppelt in der Liste');
-  await page.screenshot({ path: info.outputPath('join-unconfirmed.png') });
+  await page.screenshot({ path: picture(info, 'join-unconfirmed') });
   // Trying again, also in vain first: still one Jonas.
   await page.getByRole('button', { name: 'Ich fahre mit' }).click();
   await expect(page.getByRole('alert')).toContainText('Du stehst nie doppelt in der Liste');
@@ -141,7 +144,7 @@ test('after a lost answer the page finds the join by itself once the network is 
   // The way to the meeting point, worked out before, is still there.
   await expect(page.getByRole('region', { name: 'Dein Treffpunkt' })).toContainText('Losfahren um');
   await expect(page.getByRole('button', { name: 'Ich komme nicht mit' })).toBeVisible();
-  await page.screenshot({ path: info.outputPath('joined-after-reload.png') });
+  await page.screenshot({ path: picture(info, 'joined-after-reload') });
   await expect(await riders(mara)).toHaveCount(1);
 });
 
@@ -155,7 +158,7 @@ test('an invitation that does not load can be tried again on the page', async ({
   await page.goto(link);
   const again = page.getByRole('button', { name: 'Erneut versuchen' });
   await expect(page.getByRole('alert')).toContainText('Der Server antwortet gerade nicht');
-  await page.screenshot({ path: info.outputPath('invitation-failed.png') });
+  await page.screenshot({ path: picture(info, 'invitation-failed') });
   await again.click();
   await expect(page.getByRole('alert')).toContainText('Keine Verbindung');
   await page.unroute('**/api/ride/open');
@@ -174,10 +177,10 @@ test('a ride with many people stays readable', async ({ service, mara }, info) =
   const list = mara.page.getByRole('list', { name: 'Wer mitfährt' });
   await expect(list.getByRole('listitem')).toHaveCount(names.length + 1);
   await expect(mara.page.locator('[data-map=ready]').first()).toBeAttached({ timeout: 30_000 });
-  await mara.page.screenshot({ path: info.outputPath('many-people.png') });
+  await mara.page.screenshot({ path: picture(info, 'many-people') });
   await list.scrollIntoViewIfNeeded();
   await list.getByRole('listitem').last().scrollIntoViewIfNeeded();
-  await mara.page.screenshot({ path: info.outputPath('many-people-end.png') });
+  await mara.page.screenshot({ path: picture(info, 'many-people-end') });
   // Nothing sticks out to the side.
   expect(await mara.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
