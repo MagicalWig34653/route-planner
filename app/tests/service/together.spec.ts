@@ -143,6 +143,12 @@ test('two people plan one route at the same time and see each other', async ({ s
   await savedRoute(mara, service, 'Gemeinsam', RAILWAY, REDDEBER);
   const jonas = await person();
   await invite(mara, jonas, 'Jonas', 'jonas@example.org');
+  // Where wide fonts wrap the buttons of a saved route, the panel covers most of a phone: a taller one, so that both
+  // can still tap the places.
+  for (const { page } of [mara, jonas]) {
+    const size = page.viewportSize()!;
+    if (size.width < 600) await page.setViewportSize({ width: size.width, height: 1300 });
+  }
   await openMap(mara.page, service.url);
   await finished(mara.page);
   await mara.page.getByRole('button', { name: 'Einladen', exact: true }).click();
@@ -169,9 +175,8 @@ test('two people plan one route at the same time and see each other', async ({ s
   // The figures are back before the map takes taps.
   await expect(jonas.page.locator('[data-map=ready] canvas[aria-label*="setzt einen Punkt"]')).toBeAttached({ timeout: 30_000 });
   await finished(jonas.page);
-  // Both clear of the buttons and of the credit line, which sits higher where wide fonts make the panel taller.
-  await plan(jonas.page, [10.82, 51.866]);
-  await plan(mara.page, [10.77, 51.878]);
+  await plan(jonas.page, SILSTEDT);
+  await plan(mara.page, [10.77, 51.855]);
   await expect(mara.page.getByRole('button', { name: 'Gesichert' })).toBeVisible();
   await expect(jonas.page.locator('.route-point')).toHaveCount(3);
   await jonas.page.unroute('**/api/routes/**');
