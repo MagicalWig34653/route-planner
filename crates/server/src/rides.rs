@@ -611,6 +611,9 @@ struct Joining {
     name: String,
     length: Length,
     at_m: u32,
+    /// Made by the device and kept there before it asks, so that asking again is the same join.
+    #[serde(default)]
+    secret: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -682,36 +685,66 @@ async fn join(
         ));
     }
     let is_short = ride.check_place(joining.length, joining.at_m)?;
-    let key = format!("ride joins {}", ride.id);
-    brake::count(&app.db, &key, JOINS_PER_RIDE_AND_DAY, 24 * 60).await?;
-    let mine = secret();
+    let mine = match joining.secret {
+        Some(own) if own.len() == 64 && own.bytes().all(|b| b.is_ascii_hexdigit()) => own,
+        Some(_) => return invalid("Da fehlt etwas oder ist falsch ausgefüllt."),
+        None => secret(),
+    };
+    // Sent again because the answer got lost: that is no further person.
+    if person_of(&app, ride.id, &mine).await?.is_none() {
+        let key = format!("ride joins {}", ride.id);
+        brake::count(&app.db, &key, JOINS_PER_RIDE_AND_DAY, 24 * 60).await?;
+    }
     let mut tx = app.db.begin().await?;
     // One after the other, so that nobody gets past the limit.
     sqlx::query("SELECT id FROM rides WHERE id = ? FOR UPDATE")
         .bind(ride.id)
         .execute(&mut *tx)
         .await?;
-    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM ride_participants WHERE ride_id = ?")
-        .bind(ride.id)
-        .fetch_one(&mut *tx)
-        .await?;
-    if count + 1 >= MAX_PEOPLE {
-        return invalid("Diese Verabredung ist voll.");
-    }
-    let id = sqlx::query(
-        "INSERT INTO ride_participants (ride_id, name, secret_hash, is_short, at_m, created_at) \
-         VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP())",
+    let before: Option<u64> = sqlx::query_scalar(
+        "SELECT id FROM ride_participants WHERE ride_id = ? AND secret_hash = ?",
     )
     .bind(ride.id)
-    .bind(name)
     .bind(digest(&mine))
-    .bind(is_short)
-    .bind(joining.at_m)
-    .execute(&mut *tx)
-    .await?
-    .last_insert_id();
+    .fetch_optional(&mut *tx)
+    .await?;
+    let id = if let Some(id) = before {
+        sqlx::query("UPDATE ride_participants SET name = ?, is_short = ?, at_m = ? WHERE id = ?")
+            .bind(name)
+            .bind(is_short)
+            .bind(joining.at_m)
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+        id
+    } else {
+        let count: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM ride_participants WHERE ride_id = ?")
+                .bind(ride.id)
+                .fetch_one(&mut *tx)
+                .await?;
+        if count + 1 >= MAX_PEOPLE {
+            return invalid("Diese Verabredung ist voll.");
+        }
+        sqlx::query(
+            "INSERT INTO ride_participants (ride_id, name, secret_hash, is_short, at_m, created_at) \
+             VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP())",
+        )
+        .bind(ride.id)
+        .bind(name)
+        .bind(digest(&mine))
+        .bind(is_short)
+        .bind(joining.at_m)
+        .execute(&mut *tx)
+        .await?
+        .last_insert_id()
+    };
     tx.commit().await?;
-    Ok(Json(json!({"id": id, "secret": mine})))
+    // The answer carries the ride as it now is, so the device needs no second request to show it.
+    let mut answer = ride.view(&app, Some(id)).await?;
+    answer["id"] = id.into();
+    answer["secret"] = mine.into();
+    Ok(Json(answer))
 }
 
 async fn change(
@@ -737,7 +770,7 @@ async fn change(
         .bind(id)
         .execute(&app.db)
         .await?;
-    Ok(Json(json!({"done": true})))
+    Ok(Json(ride.view(&app, Some(id)).await?))
 }
 
 async fn leave(

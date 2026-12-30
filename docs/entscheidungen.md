@@ -4,6 +4,7 @@ Neueste oben. Jede Zeile: was gilt, warum, wann.
 
 | Datum | Entscheidung | Grund |
 |---|---|---|
+| 30.12.2026 | Den Schlüssel einer Zusage erzeugt das Gerät und merkt ihn sich, bevor es sendet. Dieselbe Zusage noch einmal ändert den vorhandenen Eintrag, und die Antwort bringt den neuen Stand gleich mit. Ergänzt „An den Server gehen nur Name, Länge und wie weit entlang der Strecke“ um diesen Zufallsschlüssel | Bei Netzabbruch stand sonst jemand doppelt in der Liste und sah die eigene Zusage nicht. Der Schlüssel sagt nichts über die Person |
 | 29.12.2026 | Zu einer Ausfahrt einladen und einen GPX-Link erzeugen kann nur die Person, der die Route gehört. Wer mitplant, bekommt auch die geöffnete Originaldatei nicht und kann sie nicht ersetzen | Sonst könnte jemand mit Schreibrecht die Route samt Zuhause veröffentlichen |
 | 29.12.2026 | Gespeicherte Routen und zugesagte Ausfahrten öffnen ohne Netz: Linie, Zahlen und die Karte entlang der Strecke. Die App selbst liegt dafür im Gerät (Service Worker). Neu geplant und gesucht wird ohne Netz nicht. Ersetzt „Die App läuft nicht offline“ vom 28.12. | Stufe 3 verlangt es. Nur der Streifen entlang der Strecke passt aufs Handy |
 | 29.12.2026 | Ohne Netz dabei ist, was auf diesem Gerät gesichert oder geöffnet wurde, nicht alle Routen des Kontos. Beim Abmelden verschwinden die gespeicherten Routen vom Gerät | Alles vorab zu laden kostet Datenvolumen und Platz. Ein fremdes Gerät soll nichts behalten |

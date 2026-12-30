@@ -5,7 +5,7 @@
   import { Task } from '../account/task.svelte';
   import { loadManifest, type Manifest } from '../data/manifest';
   import { keep } from '../offline/keep';
-  import { getItem, removeItems } from '../offline/store';
+  import { getItem, putItem, removeItems } from '../offline/store';
   import { length } from '../planner/heights';
   import type { LonLat } from '../planner/types';
   import SearchBox from '../planner/ui/SearchBox.svelte';
@@ -28,13 +28,15 @@
 
   let { token }: { token: string } = $props();
   /** What stays on this device: the last state of the ride, the own secret, and the own way there. */
-  interface Kept { view: RideView; secret?: string; start?: LonLat; way?: LonLat[]; spots: { long: Spot[]; short: Spot[] } }
+  interface Sent { secret: string; length: Length; at_m: number; start: LonLat; way?: LonLat[] }
+  /** `pending`: sent to the server and not yet known to have arrived. */
+  interface Kept { view: RideView; secret?: string; start?: LonLat; way?: LonLat[]; pending?: Sent; spots: { long: Spot[]; short: Spot[] } }
   interface Proposal { spot: Spot; way: LonLat[] | null; metres: number; isNearest?: boolean }
 
   // svelte-ignore state_referenced_locally: the page is made anew for another link
   const KEY = `ride:${token}`;
   let kept = $state.raw<Kept>();
-  let problem = $state(''), offline = $state(false);
+  let problem = $state(''), gone = $state(false), offline = $state(false);
   let name = $state(''), chosenLength = $state<Length>('long');
   let start = $state.raw<{ at: LonLat; name: string }>();
   let proposals = $state.raw<Proposal[]>([]);
@@ -83,18 +85,30 @@
     kept = next;
     const { long, short } = next.view.ride;
     // The ride opens without network too, with the map along it and along the own way there.
-    if (next.secret) void keep(KEY, $state.snapshot(next), [...long.course, ...(short?.course ?? []), ...(next.way ?? [])]);
+    if (next.secret || next.pending) void keep(KEY, $state.snapshot(next), [...long.course, ...(short?.course ?? []), ...(next.way ?? next.pending?.way ?? [])]);
+  }
+
+  /** Takes over what the server says the ride is now, and with it whether something sent earlier has arrived. */
+  async function show(fresh: RideView, before?: Kept) {
+    offline = false;
+    const own = fresh.participants.find((p) => p.is_you), pending = before?.pending;
+    const arrived = own && pending && own.at_m === pending.at_m && own.length === pending.length;
+    const next: Kept = { view: fresh, spots: await placesFor(fresh, before) };
+    if (own) Object.assign(next, { secret: before?.secret ?? pending?.secret }, arrived ? { start: pending.start, way: pending.way } : { start: before?.start, way: before?.way });
+    else if (pending) next.pending = pending;
+    if (!own && before?.secret) void removeItems((key) => key === KEY);
+    remember(next);
+    if (arrived) {
+      changing = false;
+      proposals = [];
+      task.clear();
+    }
   }
 
   async function load() {
     const before = kept ?? (await getItem<Kept>(KEY))?.data;
     try {
-      const fresh = await api<RideView>('POST', '/api/ride/open', { token, secret: before?.secret });
-      offline = false;
-      const isStillIn = fresh.you !== null;
-      const next: Kept = { view: fresh, spots: await placesFor(fresh, before), ...(isStillIn && { secret: before?.secret, start: before?.start, way: before?.way }) };
-      if (!isStillIn && before?.secret) void removeItems((key) => key === KEY);
-      remember(next);
+      await show(await api<RideView>('POST', '/api/ride/open', { token, secret: before?.secret ?? before?.pending?.secret }), before);
     } catch (error) {
       const code = error instanceof ApiError ? error.code : '';
       if (code === 'offline' && before) {
@@ -103,9 +117,15 @@
       } else if (code === 'not_found') {
         void removeItems((key) => key === KEY);
         kept = undefined;
+        gone = true;
         problem = 'Diese Einladung gilt nicht mehr. Frag nach einem neuen Link.';
       } else problem = (error as Error).message;
     }
+  }
+
+  function retry() {
+    problem = '';
+    void load();
   }
   void load();
 
@@ -135,16 +155,33 @@
     chosen = '0';
   }
 
+  /** Noted on this device before it is sent: should the answer get lost, the same request is made again. */
+  async function note(pending: Sent) {
+    kept = { ...kept!, pending };
+    const tiles = (await getItem(KEY))?.tiles ?? [];
+    // A private window may refuse storage; the page still remembers it while it is open.
+    await putItem({ key: KEY, data: $state.snapshot(kept), tiles }).catch(() => {});
+  }
+
   async function send() {
     const { spot, way: line } = proposal;
-    const wish = { token, length: view!.ride.short ? chosenLength : 'long', at_m: spot.at_m };
-    let secret = kept!.secret;
-    if (changing && secret) await api('POST', '/api/ride/change', { ...wish, secret });
-    else ({ secret } = await api<{ secret: string }>('POST', '/api/ride/join', { ...wish, name: name.trim() }));
-    kept = { ...kept!, secret, start: start!.at, way: line ?? undefined };
-    changing = false;
-    proposals = [];
-    await load();
+    const length: Length = view!.ride.short ? chosenLength : 'long';
+    const secret = kept!.secret ?? kept!.pending?.secret ?? Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    const isChange = changing && !!kept!.secret;
+    await note({ secret, length, at_m: spot.at_m, start: start!.at, way: line ?? undefined });
+    const wish = { token, length, at_m: spot.at_m, secret };
+    try {
+      const fresh = await api<RideView>('POST', isChange ? '/api/ride/change' : '/api/ride/join', isChange ? wish : { ...wish, name: name.trim() });
+      // An answer cut off on the way tells nothing.
+      if (!fresh.ride) throw new ApiError('', 'offline');
+      await show(fresh, kept);
+    } catch (error) {
+      if (!(error instanceof ApiError) || (error.code !== 'offline' && error.status < 500)) throw error;
+      // Whether it arrived only the server knows.
+      await load();
+      if (!kept?.pending) return;
+      throw new ApiError(`Keine Verbindung zum Server. Ob deine ${isChange ? 'Änderung' : 'Zusage'} angekommen ist, ist noch offen. Tippe noch einmal, sobald du Netz hast. Du stehst nie doppelt in der Liste.`, 'offline');
+    }
   }
 
   async function leave() {
@@ -176,13 +213,17 @@
     onpick={!you || changing ? (at) => begin(at) : undefined} />
 {/snippet}
 
+<!-- What was sent without an answer is looked up as soon as there is network again. -->
+<svelte:window ononline={load} />
+
 <RideLayout {title} map={view ? map : undefined}>
   {#if problem && !view}
     <Note alert>{problem}</Note>
+    {#if !gone}<Button onclick={retry}>Erneut versuchen</Button>{/if}
   {:else if !view || !way}
     <div role="status"><span class="visually-hidden">Wird geladen …</span><i class="waiting"></i><i class="waiting"></i></div>
   {:else}
-    {#if offline}<Note icon="warning">Ohne Netz: Das ist der Stand, den dein Gerät zuletzt gesehen hat.</Note>{/if}
+    {#if offline}<Note icon="warning">Ohne Netz: Das ist der Stand, den dein Gerät zuletzt gesehen hat.{kept?.pending ? ' Deine letzte Eingabe ist noch nicht bestätigt.' : ''}</Note>{/if}
     {#if you && !changing}
       <p class="soft">{when(view.ride.starts_at)}</p>
       <section aria-label="Dein Treffpunkt">

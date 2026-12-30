@@ -52,7 +52,7 @@
           <p id="{id}-hint" class={task.field('short_route_id') ? 'error' : 'soft'}>{task.field('short_route_id') || 'Sie muss dort enden, wo die lange endet. Beide kommen gleichzeitig an.'}</p>
         </div>
       {/if}
-      <Switch label="Anfang und Ende verbergen" hint="Die ersten und letzten 500 m fehlen, damit niemand sieht, wo du wohnst." checked={hide} onchange={(value) => (hide = value)} />
+      <Switch label="Anfang und Ende verbergen" hint="Anfang und Ende fehlen mindestens 500 m weit, damit niemand sieht, wo du wohnst." checked={hide} onchange={(value) => (hide = value)} />
     </Form>
   {/snippet}
 </Loaded>

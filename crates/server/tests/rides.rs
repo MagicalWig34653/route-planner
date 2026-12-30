@@ -71,7 +71,10 @@ async fn the_same_join_sent_again_puts_nobody_on_the_list_twice() {
     assert_eq!(again["participants"].as_array().unwrap().len(), 2);
     assert_eq!(again["participants"][1]["at_m"], 12_000);
     let (status, _) = guest
-        .post("/api/ride/join", json!({"token": token, "name": "Kim", "length": "long", "at_m": 1, "secret": "short"}))
+        .post(
+            "/api/ride/join",
+            json!({"token": token, "name": "Kim", "length": "long", "at_m": 1, "secret": "short"}),
+        )
         .await;
     assert_eq!(status, 400);
 }
