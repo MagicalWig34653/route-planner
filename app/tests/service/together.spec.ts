@@ -166,6 +166,8 @@ test('two people plan one route at the same time and see each other', async ({ s
   // The route opened zoomed to fit; back to the view in which the test knows where places are.
   await jonas.page.evaluate(() => localStorage.setItem('map-view', '[10.79,51.835,11]'));
   await jonas.page.reload();
+  // The figures are back before the map takes taps.
+  await expect(jonas.page.locator('[data-map=ready] canvas[aria-label*="setzt einen Punkt"]')).toBeAttached({ timeout: 30_000 });
   await finished(jonas.page);
   // Both clear of the buttons and of the credit line, which sits higher where wide fonts make the panel taller.
   await plan(jonas.page, [10.82, 51.866]);
