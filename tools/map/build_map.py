@@ -35,9 +35,10 @@ OVERVIEW_FILTER = [
 SEARCH_FILTER = [
     "n/place",
     "w/highway",
-    "nw/amenity=drinking_water,cafe,bicycle_repair_station",
-    "nw/shop=bicycle",
+    "nw/amenity=drinking_water,cafe,ice_cream,bicycle_repair_station",
+    "nw/shop=bicycle,ice_cream",
     "n/natural=peak,saddle",
+    "nw/mountain_pass=yes",
     "nw/railway=station,halt",
     "nw/tourism=viewpoint,camp_site,hostel",
 ]

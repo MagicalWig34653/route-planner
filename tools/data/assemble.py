@@ -10,6 +10,7 @@ Links (or copies) the files from $ROUTE_PLANNER_DATA:
   roads/E10_N50.rd5                     road network, 5 x 5 degrees
   terrain/terrain.pmtiles               heights to zoom 11
   search/places.idx.gz, search/8-<x>-<y>.idx.gz
+  stops/8-<x>-<y>.json.gz               places to stop at, for proposed rounds (only the service reads them)
 """
 
 import argparse
@@ -59,6 +60,8 @@ def main():
         put(source, args.target / "roads" / source.name, args.copy)
     for source in sorted((data / "out" / "search").glob("*.idx.gz")):
         put(source, args.target / "search" / source.name, args.copy)
+    for source in sorted((data / "out" / "stops").glob("*.json.gz")):
+        put(source, args.target / "stops" / source.name, args.copy)
     (args.target / "manifest.json").write_text(json.dumps(manifest(args.target, date.today().isoformat())) + "\n")
 
 
