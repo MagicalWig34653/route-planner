@@ -20,6 +20,7 @@ export const views: View[] = [
   { path: '/server/accounts', title: 'Konten', load: () => import('../server/Accounts.svelte') },
   { path: '/server/mail', title: 'Mails', load: () => import('../server/Mail.svelte') },
   { path: '/server/storage', title: 'Speicher', load: () => import('../server/Storage.svelte') },
+  { path: '/server/feedback', title: 'Rückmeldungen', load: () => import('../server/Feedback.svelte') },
   { path: '/server/address', title: 'Adresse umziehen', load: () => import('../server/Address.svelte') },
 ];
 

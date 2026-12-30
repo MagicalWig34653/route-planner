@@ -38,6 +38,7 @@
     refresh: 'M20 12a8 8 0 1 1-2.5-5.8M20 3.5V8h-4.5',
     back: 'm15 5-7 7 7 7',
     spark: 'M12 3.5l2 6.5 6.5 2-6.5 2-2 6.5-2-6.5-6.5-2 6.5-2Z',
+    chat: 'M4 5h16v11h-9l-5 4v-4H4ZM8 9h8M8 12h5',
     drop: 'M12 3.5c4 5 6 7.8 6 10.7a6 6 0 0 1-12 0c0-2.9 2-5.7 6-10.7Z',
   } as const;
   export type IconName = keyof typeof PATHS;
