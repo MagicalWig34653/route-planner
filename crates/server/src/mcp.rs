@@ -5,6 +5,7 @@
 use crate::connections::{self, Access, Visitor};
 use crate::drawing::distance;
 use crate::error::{Error, Result, invalid};
+use crate::feedback;
 use crate::links::{self, Sender};
 use crate::planning;
 use crate::rides;
@@ -35,6 +36,7 @@ enum Does {
     PlanRoute,
     WriteGpx,
     ShareLink,
+    SendFeedback,
     ReadRide,
 }
 
@@ -248,6 +250,16 @@ const TOOLS: &[Tool] = &[
         is_grave: true,
         description: "Call a ride off; its link stops working.",
         arguments: id,
+    },
+    Tool {
+        name: "feedback_send",
+        needs: Access::Write,
+        does: Does::SendFeedback,
+        is_grave: true,
+        description: "Send feedback about the route planner to whoever runs the server; it becomes a card on their task board. \
+            Goes along: the message, the person's name, \"KI-Programm\" and the version. Nothing else: put no places, routes \
+            or training data into the message unless the person wants that.",
+        arguments: || json!({"message": {"type": "string", "maxLength": 4000}}),
     },
     Tool {
         name: "server_overview",
@@ -522,6 +534,10 @@ async fn call(
             Ok(Value::String(
                 String::from_utf8_lossy(&drawing.gpx()?).into_owned(),
             ))
+        }
+        Does::SendFeedback => {
+            let message = arguments["message"].as_str().unwrap_or_default();
+            feedback::from_assistant(app, &visitor.user, message).await
         }
         Does::ShareLink => {
             let (_, drawing) = routes::read_own(&app.db, user_id, route_id(arguments)?).await?;

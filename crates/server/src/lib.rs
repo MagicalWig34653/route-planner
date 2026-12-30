@@ -14,6 +14,7 @@ pub mod crypto;
 pub mod drawing;
 pub mod error;
 pub mod export;
+pub mod feedback;
 pub mod flows;
 pub mod heights;
 pub mod invitations;

@@ -46,7 +46,10 @@ impl Todolino {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
         let board = Arc::new(Mutex::new(Board {
-            projects: vec![("11111111-1111-4111-8111-111111111111".into(), "Routenplaner".into())],
+            projects: vec![(
+                "11111111-1111-4111-8111-111111111111".into(),
+                "Routenplaner".into(),
+            )],
             lifetime: 900,
             ..Board::default()
         }));
@@ -131,23 +134,35 @@ async fn token(State(s): State<Shared>, Form(form): Form<HashMap<String, String>
     board.access = format!("access-{}", board.issued);
     board.refresh = format!("refresh-{}", board.issued);
     board.revoked = false;
-    Json(json!({"access_token": board.access, "refresh_token": board.refresh, "token_type": "Bearer",
-                "expires_in": board.lifetime}))
+    Json(
+        json!({"access_token": board.access, "refresh_token": board.refresh, "token_type": "Bearer",
+                "expires_in": board.lifetime}),
+    )
     .into_response()
 }
 
 async fn mcp(State(s): State<Shared>, headers: HeaderMap, Json(body): Json<Value>) -> Response {
     let mut board = s.board.lock().unwrap();
     let bearer = format!("Bearer {}", board.access);
-    if board.revoked || headers.get("authorization").and_then(|v| v.to_str().ok()) != Some(&bearer) {
+    if board.revoked || headers.get("authorization").and_then(|v| v.to_str().ok()) != Some(&bearer)
+    {
         return StatusCode::UNAUTHORIZED.into_response();
     }
     let arguments = &body["params"]["arguments"];
     let result = match body["params"]["name"].as_str() {
         Some("list_projects") => json!(
-            board.projects.iter().map(|(id, name)| json!({"id": id, "name": name})).collect::<Vec<_>>()
+            board
+                .projects
+                .iter()
+                .map(|(id, name)| json!({"id": id, "name": name}))
+                .collect::<Vec<_>>()
         ),
-        Some("create_task") if board.projects.iter().any(|(id, _)| arguments["projectID"] == *id) => {
+        Some("create_task")
+            if board
+                .projects
+                .iter()
+                .any(|(id, _)| arguments["projectID"] == *id) =>
+        {
             board.cards.push(arguments.clone());
             json!({"id": "22222222-2222-4222-8222-222222222222"})
         }

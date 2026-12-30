@@ -35,7 +35,7 @@ self.addEventListener('fetch', (event) => {
   const { request } = event, url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
   if (url.pathname === MANIFEST) event.respondWith(newest(request, MANIFEST));
-  else if (/^\/(data|api|l|mcp|oauth|\.well-known)(\/|$)/.test(url.pathname) && url.pathname !== '/oauth/authorize') return;
+  else if (/^\/(data|api|l|mcp|oauth|todolino|\.well-known)(\/|$)/.test(url.pathname) && url.pathname !== '/oauth/authorize') return;
   else if (request.mode === 'navigate') event.respondWith(newest(request, '/index.html'));
   else event.respondWith(caches.match(request, { ignoreSearch: true, ignoreVary: true }).then((found) => found ?? fetch(request)));
 });
