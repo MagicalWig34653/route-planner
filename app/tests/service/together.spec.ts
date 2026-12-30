@@ -120,6 +120,7 @@ test('a join whose answer is lost is found again and nobody is listed twice', as
   await lose();
   await page.getByRole('button', { name: 'Ich fahre mit' }).click();
   await expect(page.getByRole('alert')).toContainText('Du stehst nie doppelt in der Liste');
+  await page.getByRole('alert').scrollIntoViewIfNeeded();
   await page.screenshot({ path: picture(info, 'join-unconfirmed') });
   // Trying again, also in vain first: still one Jonas.
   await page.getByRole('button', { name: 'Ich fahre mit' }).click();
@@ -177,6 +178,9 @@ test('a ride with many people stays readable', async ({ service, mara }, info) =
   const list = mara.page.getByRole('list', { name: 'Wer mitfährt' });
   await expect(list.getByRole('listitem')).toHaveCount(names.length + 1);
   await expect(mara.page.locator('[data-map=ready]').first()).toBeAttached({ timeout: 30_000 });
+  // With so many, the map shows where people meet without a pile of names; the list below has those.
+  await expect(mara.page.locator('.ride-mark.dot')).toHaveCount(names.length);
+  await expect(mara.page.locator('.ride-mark:not(.dot)')).toHaveText(['9:00 Mara']);
   await mara.page.screenshot({ path: picture(info, 'many-people') });
   await list.scrollIntoViewIfNeeded();
   await list.getByRole('listitem').last().scrollIntoViewIfNeeded();

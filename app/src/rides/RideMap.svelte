@@ -68,10 +68,14 @@
   $effect(() => {
     for (const marker of shown) marker.remove();
     if (!map) return;
-    shown = together(marks).map(({ at, text, you }) => {
+    const signs = together(marks);
+    // Many signs would only cover each other: then the others are dots, and the list names them.
+    const crowded = signs.length > 6;
+    shown = signs.map(({ at, text, you }) => {
       const element = document.createElement('div');
-      element.className = you ? 'ride-mark you' : 'ride-mark';
-      element.textContent = text;
+      element.className = you ? 'ride-mark you' : crowded ? 'ride-mark dot' : 'ride-mark';
+      if (crowded && !you) element.title = text;
+      else element.textContent = text;
       return new Marker({ element }).setLngLat(at).addTo(map!);
     });
   });
@@ -103,5 +107,6 @@
 <style>
   .empty { height: 100%; display: grid; place-items: center; background: var(--fill); padding: 1rem; }
   :global(.ride-mark) { padding: 0.15rem 0.55rem; border-radius: 1rem; border: 2px solid #fff; background: #c9381c; color: #fff; font: 800 0.8rem/1.4 var(--font); white-space: nowrap; box-shadow: 0 1px 5px #0006; }
+  :global(.ride-mark.dot) { width: 0.9rem; height: 0.9rem; padding: 0; }
   :global(.ride-mark.you) { background: #0b4fa0; z-index: 1; }
 </style>
