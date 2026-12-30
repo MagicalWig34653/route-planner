@@ -44,7 +44,7 @@
     {#snippet children(data, reload)}
       {#if failed}<Note alert>Das Verbinden hat nicht geklappt. Versuche es noch einmal und erlaube in Todolino den Zugriff.</Note>{/if}
       {#if !data.connected}
-        <Note icon="chat" title="Noch nicht verbunden">Solange bietet die App keine Rückmeldung an. Trage die Adresse deines Todolino ein. Dort erlaubst du den Zugriff und wählst das Projekt für die Karten.</Note>
+        <Note icon="chat" title="Noch nicht verbunden">Solange bietet die App keine Rückmeldung an. Gib unten die Adresse deines Todolino an. Dort erlaubst du den Zugriff und wählst das Projekt für die Karten.</Note>
       {:else if data.broken}
         <Note alert>Todolino nimmt nichts mehr an. Verbinde neu, dann kommen Rückmeldungen wieder an.</Note>
       {:else if !data.project}

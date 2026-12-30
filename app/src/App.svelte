@@ -13,6 +13,7 @@
   import { settings } from './settings.svelte';
   import type { Map as MapLibre } from 'maplibre-gl';
   import { MediaQuery } from 'svelte/reactivity';
+  import { untrack } from 'svelte';
   import Button from './ui/Button.svelte';
   import { location, navigate, viewFor } from './ui/views.svelte';
 
@@ -40,7 +41,11 @@
   });
 
   const signedIn = $derived(!!session.me);
-  $effect(() => { if (signedIn) void lookForFeedback(); else feedback.ready = false; });
+  $effect(() => {
+    // Asked once after signing in, not on every page. What one person typed is not for the next.
+    if (signedIn) untrack(() => void lookForFeedback());
+    else Object.assign(feedback, { ready: false, open: false, draft: '' });
+  });
 
   // Without a connection the map still works; pages that need the account say so themselves.
   if (session.me === undefined) loadSession().catch(() => {});

@@ -30,7 +30,23 @@ test('feedback becomes a card with what was shown before sending', async ({ serv
   await invite(mara, guest, 'Tom', 'tom@example.org');
   await openMap(tom, service.url);
   await onMap(tom);
-  await look(guest, '63-feedback-map');
+  // On the map only the new button is checked: easy to hit and on the screen, on phone and computer.
+  const size = tom.viewportSize()!;
+  for (const [width, height] of [[320, 640], [390, 844], [1280, 800]]) {
+    await tom.setViewportSize({ width, height });
+    // The layout changes between phone and computer; the button is drawn anew.
+    await expect(tom.getByRole('button', { name: 'Rückmeldung geben' })).toBeVisible();
+    const box = (await tom.getByRole('button', { name: 'Rückmeldung geben' }).boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    expect(box.x >= 0 && box.x + box.width <= width && box.y + box.height <= height).toBe(true);
+    if (!process.env.SHOTS || test.info().project.name !== 'desktop' || width === 320) continue;
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await tom.emulateMedia({ colorScheme });
+      await tom.waitForTimeout(600); // the map takes its new colours
+      await tom.screenshot({ path: `${process.env.SHOTS}/63-feedback-map-${width}-${colorScheme}.png` });
+    }
+  }
+  await tom.setViewportSize(size);
   await tom.getByRole('button', { name: 'Rückmeldung geben' }).click();
   const sheet = tom.getByRole('dialog', { name: 'Rückmeldung' });
   await expect(sheet.getByText('Das wird mitgeschickt')).toBeVisible();

@@ -52,8 +52,8 @@
   /* Room for the notice about the new address (Moved.svelte). */
   .notice { padding-bottom: 14rem; }
   .wide { max-width: 78rem; }
-  nav { margin: 0 -1rem; display: flex; justify-content: space-between; }
-  .right { display: flex; }
+  nav { margin: 0 -1rem; display: flex; flex-wrap: wrap; justify-content: space-between; }
+  .right { display: flex; margin-left: auto; }
   header > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; }
   header { display: grid; gap: 0.35rem; }
   h1 { font-size: 1.7rem; outline: none; overflow-wrap: anywhere; }
