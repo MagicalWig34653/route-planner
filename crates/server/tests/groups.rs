@@ -744,3 +744,101 @@ async fn a_blocked_person_drops_out_of_sight() {
     let seen = show(&mara, id).await;
     assert_eq!((&seen["members"], tours(&seen)), (&json!(1), vec![]));
 }
+
+/// Both at once, over and over: one of them is answered, the other told why not.
+#[tokio::test]
+async fn two_leaders_at_once_do_not_undo_each_other() {
+    let s = Server::start().await;
+    let (mara, tom, _eve, id) = club(&s, "open").await;
+    let tom_id = id_of(&show(&mara, id).await, "Tom");
+    mara.browser
+        .send(
+            Method::PATCH,
+            &format!("/api/groups/{id}/members/{tom_id}"),
+            json!({"role": "leader"}),
+        )
+        .await;
+    let wish = proposal(&tom).await;
+    for _ in 0..12 {
+        let tour = tom
+            .browser
+            .ok(&format!("/api/groups/{id}/tours"), wish.clone())
+            .await["id"]
+            .clone();
+        let (approve, back) = (
+            format!("/api/tours/{tour}/approve"),
+            format!("/api/tours/{tour}/return"),
+        );
+        let (a, b) = tokio::join!(
+            status(&mara, Method::POST, &approve, json!({})),
+            status(&tom, Method::POST, &back, json!({"reason": "Nein."})),
+        );
+        let mut codes = [a.0, b.0];
+        codes.sort_unstable();
+        assert_eq!(codes, [200, 400], "{a:?} {b:?}");
+    }
+}
+
+#[tokio::test]
+async fn two_leaders_leaving_at_once_never_leave_the_group_without_one() {
+    let s = Server::start().await;
+    let (mara, tom, eve, id) = club(&s, "open").await;
+    enter(&eve, id).await;
+    let tom_id = id_of(&show(&mara, id).await, "Tom");
+    let leave = format!("/api/groups/{id}/leave");
+    for round in 0..8 {
+        mara.browser
+            .send(
+                Method::PATCH,
+                &format!("/api/groups/{id}/members/{tom_id}"),
+                json!({"role": "leader"}),
+            )
+            .await;
+        let (a, b) = tokio::join!(
+            status(&mara, Method::POST, &leave, json!({})),
+            status(&tom, Method::POST, &leave, json!({})),
+        );
+        let mut codes = [a.0, b.0];
+        codes.sort_unstable();
+        assert_eq!(codes, [200, 400], "round {round}: {a:?} {b:?}");
+        // Whoever left comes back and leads again, so that both lead for the next round.
+        let (gone, stayed) = if a.0 == 200 {
+            (&mara, &tom)
+        } else {
+            (&tom, &mara)
+        };
+        enter(gone, id).await;
+        let back = id_of(
+            &show(gone, id).await,
+            if a.0 == 200 { "Mara" } else { "Tom" },
+        );
+        stayed
+            .browser
+            .send(
+                Method::PATCH,
+                &format!("/api/groups/{id}/members/{back}"),
+                json!({"role": "leader"}),
+            )
+            .await;
+    }
+}
+
+#[tokio::test]
+async fn blocking_the_only_leader_hands_the_group_on() {
+    let s = Server::start().await;
+    let mara = first_admin(&s).await;
+    let tom = invited(&s, &mara, "Tom", "tom@example.org").await;
+    let eve = invited(&s, &mara, "Eve", "eve@example.org").await;
+    let id = group(&tom, "open").await;
+    enter(&eve, id).await;
+    let tom_id = id_of(&show(&tom, id).await, "Tom");
+    let (code, v) = status(
+        &mara,
+        Method::PATCH,
+        &format!("/api/admin/users/{tom_id}"),
+        json!({"is_blocked": true}),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(show(&eve, id).await["role"], "leader");
+}
