@@ -42,7 +42,7 @@ const SPACING_M: f64 = 15.0;
 /// A ride stays this long after its day.
 pub const DAYS_AFTER: u32 = 14;
 
-type Place = (f64, f64);
+pub(crate) type Place = (f64, f64);
 
 /// The way everybody rides: nothing of how it was planned.
 #[derive(Serialize, Deserialize, Clone)]
@@ -60,7 +60,7 @@ struct Ways {
     short: Option<Way>,
 }
 
-fn metres(course: &[Place]) -> f64 {
+pub(crate) fn metres(course: &[Place]) -> f64 {
     course.windows(2).map(|w| distance(w[0], w[1])).sum()
 }
 
@@ -69,7 +69,7 @@ fn between(a: Place, b: Place, t: f64) -> Place {
 }
 
 /// The place this far along the course.
-fn place_at(course: &[Place], mut at: f64) -> Place {
+pub(crate) fn place_at(course: &[Place], mut at: f64) -> Place {
     for w in course.windows(2) {
         let step = distance(w[0], w[1]);
         if at <= step && step > 0.0 {
@@ -100,10 +100,18 @@ fn hiding(key: &DataKey, place: Place) -> (Place, f64) {
 
 /// Cuts off the beginning until it leaves the circle around where the route starts.
 fn leave_out_start(key: &DataKey, course: &[Place]) -> Vec<Place> {
-    let (centre, radius) = hiding(key, course[0]);
+    leave_out(key, course[0], course)
+}
+
+/// Cuts off the beginning as long as it lies in the circle that hides this place.
+pub(crate) fn leave_out(key: &DataKey, place: Place, course: &[Place]) -> Vec<Place> {
+    let (centre, radius) = hiding(key, place);
     let Some(i) = course.iter().position(|p| distance(centre, *p) >= radius) else {
         return Vec::new();
     };
+    if i == 0 {
+        return course.to_vec();
+    }
     // Where this piece crosses the circle.
     let (mut inside, mut outside) = (0.0, 1.0);
     for _ in 0..30 {
@@ -120,7 +128,7 @@ fn leave_out_start(key: &DataKey, course: &[Place]) -> Vec<Place> {
 }
 
 /// Without points that add nothing, and with no more digits than a map shows.
-fn thinned(course: &[Place]) -> Vec<Place> {
+pub(crate) fn thinned(course: &[Place]) -> Vec<Place> {
     let spacing = SPACING_M.max(metres(course) / MOST_PLACES);
     let round = |v: f64| (v * 1e6).round() / 1e6;
     let mut kept: Vec<Place> = Vec::new();
@@ -135,15 +143,9 @@ fn thinned(course: &[Place]) -> Vec<Place> {
     kept
 }
 
-/// The course of a route, its figures, and where it really ends.
-fn way(
-    drawing: &Drawing,
-    climb_m: Option<u32>,
-    bike: Bike,
-    hide_from: Option<&DataKey>,
-) -> Result<(Way, Place)> {
+/// The places of a route, leg after leg.
+pub(crate) fn course_of(drawing: &Drawing) -> Vec<Place> {
     let mut course: Vec<Place> = Vec::new();
-    let shares = drawing.figures().shares;
     for leg in &drawing.plan.legs {
         let Some((_, line)) = drawing.lines.iter().find(|(id, _)| *id == leg.id) else {
             continue;
@@ -154,6 +156,24 @@ fn way(
             }
         }
     }
+    course
+}
+
+/// Whether a place lies in the circle that hides another.
+pub(crate) fn is_hidden(key: &DataKey, hidden: Place, place: Place) -> bool {
+    let (centre, radius) = hiding(key, hidden);
+    distance(centre, place) < radius
+}
+
+/// The course of a route, its figures, and where it really ends.
+fn way(
+    drawing: &Drawing,
+    climb_m: Option<u32>,
+    bike: Bike,
+    hide_from: Option<&DataKey>,
+) -> Result<(Way, Place)> {
+    let shares = drawing.figures().shares;
+    let mut course = course_of(drawing);
     if course.len() < 2 {
         return invalid("Diese Route hat keine Strecke.");
     }

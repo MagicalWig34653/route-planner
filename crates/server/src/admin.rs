@@ -4,6 +4,7 @@ use crate::account::Sure;
 use crate::accounts;
 use crate::connections;
 use crate::error::{Error, Result, invalid};
+use crate::groups;
 use crate::invitations::{self, Kind, New};
 use crate::sessions::{self, Confirmed, SignedIn};
 use crate::web::{App, Caller, Input};
@@ -166,6 +167,7 @@ async fn change_user(
         invitations::withdraw_from(&mut *tx, id).await?;
     }
     if change.is_blocked == Some(true) {
+        groups::hand_on(&mut tx, id, false, false).await?;
         sessions::end_all(&mut *tx, id, None).await?;
         connections::end_all(&mut tx, id).await?;
         invitations::withdraw_from(&mut *tx, id).await?;
@@ -187,7 +189,7 @@ async fn delete_user(
     if !sure.confirm {
         return invalid("Das Konto und alles darin wird gelöscht. Bitte bestätige das.");
     }
-    accounts::delete(&app, id).await?;
+    accounts::delete(&app, id, false).await?;
     Ok(done())
 }
 

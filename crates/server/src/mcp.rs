@@ -11,6 +11,7 @@ use crate::planning;
 use crate::rides;
 use crate::routes;
 use crate::sessions::SignedIn;
+use crate::tours;
 use crate::web::{self, App, Caller};
 use axum::body::Body;
 use axum::extract::State;
@@ -38,6 +39,7 @@ enum Does {
     ShareLink,
     SendFeedback,
     ReadRide,
+    ReadTour,
 }
 
 struct Tool {
@@ -252,6 +254,204 @@ const TOOLS: &[Tool] = &[
         arguments: id,
     },
     Tool {
+        name: "groups_list",
+        needs: Access::Read,
+        does: Does::Ask(Method::GET, "/groups"),
+        is_grave: false,
+        description: "Groups: the person's own with their role and how much waits for an answer, and the others they could join.",
+        arguments: nothing,
+    },
+    Tool {
+        name: "group_read",
+        needs: Access::Read,
+        does: Does::Ask(Method::GET, "/groups/{id}"),
+        is_grave: false,
+        description: "One group. For members: who is in it, folders and tours (proposed, approved, returned with a reason); \
+            for leaders also who asks to join. Others see only name, description and size.",
+        arguments: id,
+    },
+    Tool {
+        name: "group_create",
+        needs: Access::Write,
+        does: Does::Ask(Method::POST, "/groups"),
+        is_grave: false,
+        description: "Make a group; the person leads it. join: open (anybody at once), request (a leader agrees) or invite \
+            (only through the link).",
+        arguments: || {
+            json!({
+                "name": {"type": "string"},
+                "description": {"type": "string", "optional": true},
+                "join": {"type": "string", "enum": ["open", "request", "invite"]},
+            })
+        },
+    },
+    Tool {
+        name: "group_change",
+        needs: Access::Write,
+        does: Does::Ask(Method::PATCH, "/groups/{id}"),
+        is_grave: true,
+        description: "Change name, description or the way in of a group. Leaders only.",
+        arguments: || {
+            json!({
+                "id": {"type": "integer"},
+                "name": {"type": "string", "optional": true},
+                "description": {"type": "string", "optional": true},
+                "join": {"type": "string", "enum": ["open", "request", "invite"], "optional": true},
+            })
+        },
+    },
+    Tool {
+        name: "group_delete",
+        needs: Access::Write,
+        does: Does::Ask(Method::DELETE, "/groups/{id}"),
+        is_grave: true,
+        description: "Delete a group with its folders and tours, for everybody. Leaders only.",
+        arguments: id,
+    },
+    Tool {
+        name: "group_join",
+        needs: Access::Write,
+        does: Does::Ask(Method::POST, "/groups/{id}/join"),
+        is_grave: true,
+        description: "Join a group, or ask to. Its members then see the person's name.",
+        arguments: id,
+    },
+    Tool {
+        name: "group_leave",
+        needs: Access::Write,
+        does: Does::Ask(Method::POST, "/groups/{id}/leave"),
+        is_grave: true,
+        description: "Leave a group or take back a request; open proposals there are deleted. The only leader cannot leave.",
+        arguments: id,
+    },
+    Tool {
+        name: "group_answer",
+        needs: Access::Write,
+        does: Does::Ask(Method::POST, "/groups/{id}/requests/{user}"),
+        is_grave: true,
+        description: "Accept or turn down somebody who asks to join. Leaders only.",
+        arguments: || json!({"id": {"type": "integer"}, "user": {"type": "integer"}, "accept": {"type": "boolean"}}),
+    },
+    Tool {
+        name: "group_role",
+        needs: Access::Write,
+        does: Does::Ask(Method::PATCH, "/groups/{id}/members/{user}"),
+        is_grave: true,
+        description: "Make a member a leader, or a leader a member. Leaders only.",
+        arguments: || {
+            json!({"id": {"type": "integer"}, "user": {"type": "integer"},
+                "role": {"type": "string", "enum": ["leader", "member"]}})
+        },
+    },
+    Tool {
+        name: "group_remove",
+        needs: Access::Write,
+        does: Does::Ask(Method::DELETE, "/groups/{id}/members/{user}"),
+        is_grave: true,
+        description: "Remove somebody from a group. Leaders only.",
+        arguments: || json!({"id": {"type": "integer"}, "user": {"type": "integer"}}),
+    },
+    Tool {
+        name: "group_link",
+        needs: Access::Write,
+        does: Does::Ask(Method::POST, "/groups/{id}/link"),
+        is_grave: true,
+        description: "The invitation link of a group. Whoever has it and an account here gets in. Leaders only.",
+        arguments: id,
+    },
+    Tool {
+        name: "group_link_end",
+        needs: Access::Write,
+        does: Does::Ask(Method::DELETE, "/groups/{id}/link"),
+        is_grave: true,
+        description: "End the invitation link of a group. Leaders only.",
+        arguments: id,
+    },
+    Tool {
+        name: "group_folder_create",
+        needs: Access::Write,
+        does: Does::Ask(Method::POST, "/groups/{id}/folders"),
+        is_grave: false,
+        description: "Make a folder for the tours of a group. Leaders only.",
+        arguments: id_and_name,
+    },
+    Tool {
+        name: "group_folder_change",
+        needs: Access::Write,
+        does: Does::Ask(Method::PATCH, "/groups/{id}/folders/{folder}"),
+        is_grave: false,
+        description: "Give a folder of a group another name. Leaders only.",
+        arguments: || json!({"id": {"type": "integer"}, "folder": {"type": "integer"}, "name": {"type": "string"}}),
+    },
+    Tool {
+        name: "group_folder_delete",
+        needs: Access::Write,
+        does: Does::Ask(Method::DELETE, "/groups/{id}/folders/{folder}"),
+        is_grave: true,
+        description: "Delete a folder of a group; its tours stay. Leaders only.",
+        arguments: || json!({"id": {"type": "integer"}, "folder": {"type": "integer"}}),
+    },
+    Tool {
+        name: "tour_propose",
+        needs: Access::Write,
+        does: Does::Ask(Method::POST, "/groups/{id}/tours"),
+        is_grave: true,
+        description: "Propose one of the person's routes to a group (id) from a meeting point on. The group gets a copy \
+            starting there, without the surroundings of where the route starts and ends; leaders approve it. Say where \
+            the meeting point is with at [lon, lat] beside the route, or at_m metres along it, and name it in \
+            meeting_point (a public place, never somebody's home).",
+        arguments: || {
+            json!({
+                "id": {"type": "integer"},
+                "route_id": {"type": "integer"},
+                "name": {"type": "string"},
+                "meeting_point": {"type": "string"},
+                "at": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2, "optional": true},
+                "at_m": {"type": "integer", "optional": true},
+            })
+        },
+    },
+    Tool {
+        name: "tour_read",
+        needs: Access::Read,
+        does: Does::ReadTour,
+        is_grave: false,
+        description: "One tour of a group: figures, meeting point, state and reason.",
+        arguments: id,
+    },
+    Tool {
+        name: "tour_approve",
+        needs: Access::Write,
+        does: Does::Ask(Method::POST, "/tours/{id}/approve"),
+        is_grave: true,
+        description: "Approve a proposed tour: then everybody in the group sees it. Leaders only.",
+        arguments: || json!({"id": {"type": "integer"}, "folder_id": {"type": "integer", "optional": true}}),
+    },
+    Tool {
+        name: "tour_return",
+        needs: Access::Write,
+        does: Does::Ask(Method::POST, "/tours/{id}/return"),
+        is_grave: false,
+        description: "Give a proposed tour back with a reason for the proposer. Leaders only.",
+        arguments: || json!({"id": {"type": "integer"}, "reason": {"type": "string"}}),
+    },
+    Tool {
+        name: "tour_file",
+        needs: Access::Write,
+        does: Does::Ask(Method::PATCH, "/tours/{id}"),
+        is_grave: false,
+        description: "Put a tour into a folder of its group, or out with folder_id null. Leaders only.",
+        arguments: || json!({"id": {"type": "integer"}, "folder_id": {"type": ["integer", "null"]}}),
+    },
+    Tool {
+        name: "tour_delete",
+        needs: Access::Write,
+        does: Does::Ask(Method::DELETE, "/tours/{id}"),
+        is_grave: true,
+        description: "Delete a tour from its group. The proposer may take back their own, leaders any.",
+        arguments: id,
+    },
+    Tool {
         name: "feedback_send",
         needs: Access::Write,
         does: Does::SendFeedback,
@@ -357,6 +557,7 @@ fn described(tool: &Tool) -> Value {
             | Does::ListRoutes
             | Does::ReadRoute
             | Does::ReadRide
+            | Does::ReadTour
             | Does::WriteGpx
     );
     json!({
@@ -463,6 +664,21 @@ async fn receive(
     Ok(Json(answer).into_response())
 }
 
+/// The numbers in a path come from the arguments of the same name.
+fn filled(path: &str, arguments: &Value) -> Result<String> {
+    let mut path = path.to_owned();
+    for name in ["id", "user", "folder"] {
+        let place = format!("{{{name}}}");
+        if path.contains(&place) {
+            let number = arguments[name].as_u64().ok_or_else(|| {
+                Error::Invalid(format!("{name} fehlt oder ist keine Nummer.").into())
+            })?;
+            path = path.replace(&place, &number.to_string());
+        }
+    }
+    Ok(path)
+}
+
 fn route_id(arguments: &Value) -> Result<u64> {
     arguments["id"]
         .as_u64()
@@ -490,11 +706,7 @@ async fn call(
     let user_id = visitor.user.id;
     match &tool.does {
         Does::Ask(method, path) => {
-            let path = if path.contains("{id}") {
-                path.replace("{id}", &route_id(arguments)?.to_string())
-            } else {
-                (*path).to_owned()
-            };
+            let path = filled(path, arguments)?;
             ask(
                 app,
                 caller,
@@ -524,6 +736,14 @@ async fn call(
                 }
             }
             Ok(ride)
+        }
+        Does::ReadTour => {
+            let mut tour = tours::full(&app.db, user_id, route_id(arguments)?).await?;
+            // No flood of coordinates.
+            if let Some(tour) = tour.as_object_mut() {
+                tour.remove("course");
+            }
+            Ok(tour)
         }
         Does::PlanRoute => {
             let id = planning::plan(app, user_id, arguments).await?;

@@ -78,7 +78,7 @@ async fn remove(
     if !sure.confirm {
         return invalid("Dein Konto und alles darin wird gelöscht. Bitte bestätige das.");
     }
-    accounts::delete(&app, me.user.id).await?;
+    accounts::delete(&app, me.user.id, true).await?;
     mail::notify(
         &app,
         me.user.email,

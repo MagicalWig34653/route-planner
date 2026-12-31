@@ -2,6 +2,7 @@
 
 use crate::connections;
 use crate::error::{Error, Result, invalid};
+use crate::groups;
 use crate::invitations;
 use crate::passkeys::{self, Passkey, Uuid};
 use crate::passwords;
@@ -135,11 +136,13 @@ pub async fn keep_an_admin(db: &mut MySqlConnection, id: u64) -> Result<()> {
     Ok(())
 }
 
-/// Everything of a person goes with them.
-pub async fn delete(app: &App, id: u64) -> Result<()> {
+/// Everything of a person goes with them. `by_themselves`: they are asked to hand on the groups they lead alone,
+/// while an admin's deletion hands them on by itself.
+pub async fn delete(app: &App, id: u64, by_themselves: bool) -> Result<()> {
     let mut tx = app.db.begin().await?;
     lock_admins(&mut tx).await?;
     keep_an_admin(&mut tx, id).await?;
+    groups::hand_on(&mut tx, id, by_themselves, true).await?;
     pictures::leave_behind(&mut *tx, id).await?;
     invitations::withdraw_from(&mut *tx, id).await?;
     let done = sqlx::query("DELETE FROM users WHERE id = ?")
