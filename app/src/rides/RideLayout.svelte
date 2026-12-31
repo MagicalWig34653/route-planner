@@ -1,6 +1,7 @@
 <script lang="ts">
   // Map above and panel below on phones; the panel beside the map on wider screens.
   import { onMount, type Snippet } from 'svelte';
+  import LegalLinks from '../legal/LegalLinks.svelte';
   import Button from '../ui/Button.svelte';
   import { navigate } from '../ui/views.svelte';
 
@@ -19,6 +20,7 @@
     <nav aria-label="Zurück"><Button look="plain" icon="back" onclick={() => navigate(back.path)}>{back.text}</Button></nav>
     <h1 bind:this={heading} tabindex="-1">{title}</h1>
     {@render children()}
+    <LegalLinks />
   </div>
 </div>
 
