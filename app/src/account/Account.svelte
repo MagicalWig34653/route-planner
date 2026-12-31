@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dropDraft } from '../feedback/feedback.svelte';
   import Button from '../ui/Button.svelte';
   import Field from '../ui/Field.svelte';
   import Form from '../ui/Form.svelte';
@@ -77,6 +78,7 @@
   async function remove() {
     await api('DELETE', '/api/account', { confirm: true });
     open = false;
+    dropDraft();
     signedOut();
     navigate('/');
   }

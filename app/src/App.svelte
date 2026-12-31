@@ -1,6 +1,6 @@
 <script lang="ts">
   import FeedbackSheet from './feedback/FeedbackSheet.svelte';
-  import { feedback, lookForFeedback } from './feedback/feedback.svelte';
+  import { feedback, lookForFeedback, restoreDraft } from './feedback/feedback.svelte';
   import Confirm from './account/Confirm.svelte';
   import { confirmation } from './account/confirmation.svelte';
   import Moved from './account/Moved.svelte';
@@ -43,8 +43,8 @@
   const signedIn = $derived(!!session.me);
   $effect(() => {
     // Asked once after signing in, not on every page. What one person typed is not for the next.
-    if (signedIn) untrack(() => void lookForFeedback());
-    else Object.assign(feedback, { ready: false, open: false, draft: '' });
+    if (signedIn) untrack(() => { restoreDraft(session.me!.user.email); void lookForFeedback(); });
+    else feedback.ready = false;
   });
 
   // Without a connection the map still works; pages that need the account say so themselves.

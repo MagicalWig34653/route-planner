@@ -54,5 +54,5 @@ dann `scripts/restore-db.sh DATEI`.
 
 - Einrichten: in der App unter „Server verwalten“ → „Rückmeldungen“ die Adresse des eigenen Todolino eintragen, dort den Zugriff erlauben und genau ein Projekt wählen. Der Routenplaner darf dann Projekte lesen und Karten schreiben.
 - Die Schlüssel liegen verschlüsselt in der Datenbank (mit `ROUTE_PLANNER_DATA_KEY`). Beenden: in der App „Verbindung trennen“ oder in Todolino bei den Verbindungen.
-- Läuft der Zugriff ab (90 Tage ohne Rückmeldung) oder wird er in Todolino beendet, steht auf derselben Seite „Neu verbinden“.
+- Läuft der Zugriff ab (90 Tage ohne Rückmeldung) oder wird er in Todolino beendet, steht auf derselben Seite „Neu verbinden“, und „Server verwalten“ weist oben darauf hin. Dort steht auch, wenn Todolino gerade nicht antwortet.
 - Der Server muss Todolino über HTTPS erreichen. Der Text der Leute steht in der Karte als Zitat; er ist eine Meldung, keine Anweisung an Agenten.

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api } from '../account/api';
+  import { askToSignIn, session } from '../account/session.svelte';
   import { Task } from '../account/task.svelte';
   import Button from '../ui/Button.svelte';
   import Form from '../ui/Form.svelte';
@@ -7,7 +8,7 @@
   import Note from '../ui/Note.svelte';
   import Sheet from '../ui/Sheet.svelte';
   import Switch from '../ui/Switch.svelte';
-  import { feedback, preview, surroundings } from './feedback.svelte';
+  import { dropDraft, feedback, keepDraft, preview, surroundings } from './feedback.svelte';
 
   const task = new Task(), id = $props.id();
   let sent = $state(false);
@@ -20,7 +21,7 @@
 
   async function send() {
     await api('POST', '/api/feedback', { message: feedback.draft, ...at, device: feedback.withDevice });
-    feedback.draft = '';
+    dropDraft();
     sent = true;
   }
 </script>
@@ -29,13 +30,16 @@
   {#if sent}
     <Note icon="check" title="Angekommen. Danke!">Deine Rückmeldung liegt jetzt bei den Leuten, die diesen Server betreiben.</Note>
     <Button look="main" onclick={() => (feedback.open = false)}>Fertig</Button>
+  {:else if !session.me}
+    <Note icon="person" title="Du bist nicht mehr angemeldet">Dein Text ist gemerkt. Melde dich an und sende ihn dann ab.</Note>
+    <Button look="main" onclick={() => { feedback.open = false; askToSignIn(); }}>Anmelden</Button>
   {:else}
     <Loaded {load}>
       {#snippet children(shown)}
         <Form {task} submit={send} action="Rückmeldung senden">
           <div class="field">
             <label for={id}>Was möchtest du sagen?</label>
-            <textarea {id} rows="4" maxlength="4000" bind:value={feedback.draft} oninput={() => { if (task.field('message')) task.clear(); }} placeholder="Was fehlt, was stört, was gefällt dir?" aria-invalid={task.field('message') ? 'true' : undefined} aria-describedby={task.field('message') ? `${id}-error` : undefined}></textarea>
+            <textarea {id} rows="4" maxlength="4000" bind:value={feedback.draft} oninput={() => { keepDraft(session.me?.user.email); if (task.field('message')) task.clear(); }} placeholder="Was fehlt, was stört, was gefällt dir?" aria-invalid={task.field('message') ? 'true' : undefined} aria-describedby={task.field('message') ? `${id}-error` : undefined}></textarea>
             {#if task.field('message')}<p id="{id}-error" class="error">{task.field('message')}</p>{/if}
           </div>
           <section aria-labelledby="{id}-along">

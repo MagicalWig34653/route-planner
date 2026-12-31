@@ -21,6 +21,10 @@ pub struct Board {
     pub renewals: usize,
     /// The connection was ended in Todolino.
     pub revoked: bool,
+    /// The interface answers with an error, after a card was already made.
+    pub down: bool,
+    /// `create_task` says no.
+    pub refuses: bool,
     /// Seconds an access token lives.
     pub lifetime: u64,
     redirects: Vec<String>,
@@ -149,6 +153,12 @@ async fn mcp(State(s): State<Shared>, headers: HeaderMap, Json(body): Json<Value
         return StatusCode::UNAUTHORIZED.into_response();
     }
     let arguments = &body["params"]["arguments"];
+    if board.down {
+        if body["params"]["name"] == "create_task" {
+            board.cards.push(arguments.clone());
+        }
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    }
     let result = match body["params"]["name"].as_str() {
         Some("list_projects") => json!(
             board
@@ -158,10 +168,11 @@ async fn mcp(State(s): State<Shared>, headers: HeaderMap, Json(body): Json<Value
                 .collect::<Vec<_>>()
         ),
         Some("create_task")
-            if board
-                .projects
-                .iter()
-                .any(|(id, _)| arguments["projectID"] == *id) =>
+            if !board.refuses
+                && board
+                    .projects
+                    .iter()
+                    .any(|(id, _)| arguments["projectID"] == *id) =>
         {
             board.cards.push(arguments.clone());
             json!({"id": "22222222-2222-4222-8222-222222222222"})
