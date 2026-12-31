@@ -59,11 +59,7 @@ fn lines(plan: &[Value]) -> Vec<String> {
 
 async fn patch(p: &Person, id: u64, body: Value) -> (StatusCode, Value) {
     p.browser
-        .send(
-            Method::PATCH,
-            &format!("/api/training/workouts/{id}"),
-            body,
-        )
+        .send(Method::PATCH, &format!("/api/training/workouts/{id}"), body)
         .await
 }
 
@@ -202,7 +198,10 @@ async fn two_devices_do_not_overwrite_each_other() {
     let (status, v) = patch(&mara, id, json!({"version": 1, "name": "Kürzer"})).await;
     assert_eq!((status.as_u16(), &v["version"]), (200, &json!(2)));
     let (status, v) = patch(&mara, id, json!({"version": 1, "name": "Länger"})).await;
-    assert_eq!((status.as_u16(), &v["code"]), (409, &json!("changed_elsewhere")));
+    assert_eq!(
+        (status.as_u16(), &v["code"]),
+        (409, &json!("changed_elsewhere"))
+    );
     let (status, _) = patch(&mara, id, json!({"name": "Ohne Stand"})).await;
     assert_eq!(status, 400);
     // Moving does not get in the way of somebody who is changing the steps.
@@ -220,7 +219,12 @@ async fn two_devices_do_not_overwrite_each_other() {
         .await;
     assert_eq!(
         (&w["name"], &w["day"], &w["minutes"], &w["notes"]),
-        (&json!("Kürzer"), &json!("2027-01-06"), &json!(30), &json!(""))
+        (
+            &json!("Kürzer"),
+            &json!("2027-01-06"),
+            &json!(30),
+            &json!("")
+        )
     );
 }
 
@@ -346,7 +350,10 @@ async fn an_assistant_reads_and_changes_the_plan() {
     // Looking is allowed to everybody let in, changing is not.
     let reader = Assistant::connect(&s, &mara, "read").await;
     let two_weeks = json!({"from": "2027-01-04", "to": "2027-01-17"});
-    let seen = reader.call("training_read", two_weeks.clone()).await.unwrap();
+    let seen = reader
+        .call("training_read", two_weeks.clone())
+        .await
+        .unwrap();
     let seen = seen["workouts"].as_array().unwrap();
     assert_eq!(seen[0]["steps"][1]["steps"][0]["zone"], 4);
     assert_eq!(seen[1]["route"]["name"], "Harzrunde");
