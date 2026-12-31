@@ -262,11 +262,21 @@ const TOOLS: &[Tool] = &[
         arguments: || json!({"message": {"type": "string", "maxLength": 4000}}),
     },
     Tool {
+        name: "operator_read",
+        needs: Access::Read,
+        does: Does::Ask(Method::GET, "/operator"),
+        is_grave: false,
+        description: "Who runs this server, whom data goes to and how long it is kept, as people read it in the app. missing: \
+            entries nobody has filled in yet. Only an admin changes them, in the app.",
+        arguments: nothing,
+    },
+    Tool {
         name: "server_overview",
         needs: Access::Admin,
         does: Does::Ask(Method::GET, "/admin/overview"),
         is_grave: false,
-        description: "Numbers of the server: accounts, saved routes, traffic and storage by month, size of maps and database, version.",
+        description: "Numbers of the server: accounts, saved routes, traffic and storage by month, size of maps and database, version, \
+            and what the page about the operator still lacks (operator_missing).",
         arguments: nothing,
     },
     Tool {

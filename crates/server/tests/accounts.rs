@@ -428,6 +428,8 @@ async fn admin_pages_are_closed_to_everybody_else() {
         (Method::GET, "/api/admin/mail"),
         (Method::PUT, "/api/admin/mail"),
         (Method::POST, "/api/admin/mail/test"),
+        (Method::GET, "/api/admin/operator"),
+        (Method::PUT, "/api/admin/operator"),
         (Method::GET, "/api/admin/unknown"),
     ] {
         let body = if method == Method::GET {

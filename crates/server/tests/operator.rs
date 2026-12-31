@@ -34,7 +34,14 @@ async fn everybody_reads_what_an_admin_filled_in() {
     let (status, empty) = s.browser().get(PUBLIC).await;
     assert_eq!(status, 200, "{empty}");
     assert_eq!(empty["operator"]["name"], "", "{empty}");
-    let always = json!(["name", "address", "email", "access_log", "server_host", "backup_days"]);
+    let always = json!([
+        "name",
+        "address",
+        "email",
+        "access_log",
+        "server_host",
+        "backup_days"
+    ]);
     assert_eq!(empty["missing"], always, "{empty}");
     let (_, overview) = mara.browser.get("/api/admin/overview").await;
     assert_eq!(overview["operator_missing"], always, "{overview}");
@@ -51,7 +58,9 @@ async fn everybody_reads_what_an_admin_filled_in() {
     }
 
     // Changing it and leaving gaps is possible, the gaps are named again.
-    mara.browser.send(Method::PUT, ADMIN, with("address", json!(""))).await;
+    mara.browser
+        .send(Method::PUT, ADMIN, with("address", json!("")))
+        .await;
     let (_, read) = s.browser().get(PUBLIC).await;
     assert_eq!(read["missing"], json!(["address"]), "{read}");
 }
@@ -70,9 +79,18 @@ async fn what_is_switched_on_needs_an_answer_too() {
     assert_eq!(form["operator"]["mail_host"], "Mailhaus, Deutschland");
 
     for (name, value) in [
-        ("mail", r#"{"host":"h","port":25,"security":"none","from":"a@example.org","user":""}"#),
-        ("s3", r#"{"endpoint":"https://s3.example.org","region":"eu","bucket":"maps","access_key":"k"}"#),
-        ("todolino", r#"{"address":"https://todo.example.org","project":{"id":"p","name":"P"}}"#),
+        (
+            "mail",
+            r#"{"host":"h","port":25,"security":"none","from":"a@example.org","user":""}"#,
+        ),
+        (
+            "s3",
+            r#"{"endpoint":"https://s3.example.org","region":"eu","bucket":"maps","access_key":"k"}"#,
+        ),
+        (
+            "todolino",
+            r#"{"address":"https://todo.example.org","project":{"id":"p","name":"P"}}"#,
+        ),
     ] {
         sqlx::query("INSERT INTO server_settings (name, value) VALUES (?, ?)")
             .bind(name)
@@ -86,14 +104,25 @@ async fn what_is_switched_on_needs_an_answer_too() {
     assert_eq!(read["operator"]["mail_host"], "Mailhaus, Deutschland");
     assert_eq!(
         read["missing"],
-        json!(["storage_host", "feedback_host", "feedback_kept", "admin_assistants"]),
+        json!([
+            "storage_host",
+            "feedback_host",
+            "feedback_kept",
+            "admin_assistants"
+        ]),
         "{read}"
     );
 
     // Assistants read it, but only a person in the app says who is responsible.
     let told = assistant.call("operator_read", json!({})).await.unwrap();
     assert_eq!(told["operator"]["name"], "Mara Muster");
-    assert!(!assistant.tools().await.iter().any(|t| t.starts_with("operator_") && t != "operator_read"));
+    assert!(
+        !assistant
+            .tools()
+            .await
+            .iter()
+            .any(|t| t.starts_with("operator_") && t != "operator_read")
+    );
 }
 
 #[tokio::test]
@@ -112,12 +141,29 @@ async fn wrong_entries_are_named_and_only_admins_write() {
         ("source_url", json!("javascript:alert(1)")),
         ("source_url", json!("http://example.org")),
     ] {
-        let (status, v) = mara.browser.send(Method::PUT, ADMIN, with(name, value.clone())).await;
-        assert_eq!((status.as_u16(), &v["field"]), (400, &json!(name)), "{name} {value}: {v}");
+        let (status, v) = mara
+            .browser
+            .send(Method::PUT, ADMIN, with(name, value.clone()))
+            .await;
+        assert_eq!(
+            (status.as_u16(), &v["field"]),
+            (400, &json!(name)),
+            "{name} {value}: {v}"
+        );
     }
     for method in [Method::GET, Method::PUT] {
-        let body = if method == Method::GET { Value::Null } else { filled() };
-        assert_eq!(s.browser().send(method.clone(), ADMIN, body.clone()).await.0, 401);
+        let body = if method == Method::GET {
+            Value::Null
+        } else {
+            filled()
+        };
+        assert_eq!(
+            s.browser()
+                .send(method.clone(), ADMIN, body.clone())
+                .await
+                .0,
+            401
+        );
         assert_eq!(tom.browser.send(method, ADMIN, body).await.0, 403);
     }
     sqlx::query("UPDATE sessions SET confirmed_at = UTC_TIMESTAMP() - INTERVAL 16 MINUTE")
