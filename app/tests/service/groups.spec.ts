@@ -65,6 +65,9 @@ test('a member proposes a tour, a leader approves it, then everybody in the grou
   const meeting = sheet.getByRole('group', { name: 'Treffpunkt' });
   await expect(meeting.getByRole('radio').first()).toBeAttached({ timeout: 30_000 });
   await meeting.getByRole('radio').first().check();
+  // The name of a route may hold the street it starts in: the tour is named anew.
+  await expect(sheet.getByLabel('Name der Tour')).toHaveValue('');
+  await sheet.getByLabel('Name der Tour').fill('Zur Mühle');
   await shot(tom.page, info, 'group-propose');
   await sheet.getByRole('button', { name: 'Vorschlagen' }).click();
   await expect(tom.page.getByRole('region', { name: 'Deine Vorschläge' })).toContainText('Wartet auf Freigabe');

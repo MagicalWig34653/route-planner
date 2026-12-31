@@ -842,3 +842,43 @@ async fn blocking_the_only_leader_hands_the_group_on() {
     assert_eq!(code, 200, "{v}");
     assert_eq!(show(&eve, id).await["role"], "leader");
 }
+
+#[tokio::test]
+async fn nobody_joins_a_group_whose_only_leader_is_blocked() {
+    let s = Server::start().await;
+    let mara = first_admin(&s).await;
+    let tom = invited(&s, &mara, "Tom", "tom@example.org").await;
+    let eve = invited(&s, &mara, "Eve", "eve@example.org").await;
+    let id = group(&tom, "open").await;
+    let users = mara.browser.get("/api/admin/users").await.1.to_string();
+    assert!(users.contains("Tom"), "{users}");
+    let tom_id: u64 = sqlx::query_scalar("SELECT id FROM users WHERE name = 'Tom'")
+        .fetch_one(&s.db)
+        .await
+        .unwrap();
+    let block = format!("/api/admin/users/{tom_id}");
+    let (code, v) = status(&mara, Method::PATCH, &block, json!({"is_blocked": true})).await;
+    assert_eq!(code, 200, "{v}");
+    let (code, v) = status(
+        &eve,
+        Method::POST,
+        &format!("/api/groups/{id}/join"),
+        json!({}),
+    )
+    .await;
+    assert_eq!(code, 400, "{v}");
+}
+
+#[tokio::test]
+async fn an_assistant_asks_before_it_publishes_words_to_others() {
+    let s = Server::start().await;
+    let (mara, tom, _eve, id) = club(&s, "open").await;
+    let hers = Assistant::connect(&s, &mara, "write").await;
+    let group = json!({"name": "Neu", "description": "Hallo", "join": "open"});
+    let asked = hers.call("group_create", group).await.unwrap_err();
+    assert!(asked.contains("confirm"), "{asked}");
+    let tour = propose(&tom, id).await;
+    let back = json!({"id": tour, "reason": "Doppelt."});
+    let asked = hers.call("tour_return", back).await.unwrap_err();
+    assert!(asked.contains("confirm"), "{asked}");
+}
