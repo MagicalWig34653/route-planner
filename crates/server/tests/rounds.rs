@@ -160,12 +160,17 @@ async fn an_assistant_searches_the_same_way_and_saves_what_the_person_picked() {
     assert_eq!(saved["length_m"], first["distance_m"]);
 }
 
+/// (API key, body)
+type Asked = (Option<String>, Value);
+/// (status, stop_reason, text)
+type Answer = (u16, &'static str, String);
+
 /// A stand-in for the provider that answers in the shape of the Messages API.
 #[derive(Clone, Default)]
 struct Provider {
-    asked: Arc<Mutex<Vec<(Option<String>, Value)>>>,
-    /// What the next answers say: (status, stop_reason, text).
-    answer: Arc<Mutex<(u16, &'static str, String)>>,
+    asked: Arc<Mutex<Vec<Asked>>>,
+    /// What the next answers say.
+    answer: Arc<Mutex<Answer>>,
     /// How long it thinks.
     delay: Arc<Mutex<Duration>>,
 }
