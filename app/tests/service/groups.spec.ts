@@ -208,3 +208,91 @@ test('asking to join, the invitation link and the last leader', async ({ service
   await leaving.getByRole('button', { name: 'Verlassen' }).click();
   await expect(mara.page.getByRole('button', { name: 'Neue Gruppe' })).toBeVisible();
 });
+
+test('requests are declined or taken back, people and folders are changed and removed, the group is deleted', async ({ service, mara, person }, info) => {
+  test.slow();
+  const tom = await person();
+  await invite(mara, tom, 'Tom', 'tom@example.org');
+  const group = await newGroup(mara, service, 'Auf Anfrage', /Auf Anfrage/);
+  const requests = mara.page.getByRole('region', { name: 'Wartet auf dich' });
+  const people = mara.page.getByRole('list', { name: 'Mitglieder' });
+  const sheet = (name: string) => mara.page.getByRole('dialog', { name, exact: true });
+  const manage = async () => {
+    await mara.page.getByRole('button', { name: 'Gruppe verwalten' }).click();
+    return sheet('Gruppe verwalten');
+  };
+  const ask = () => tom.page.getByRole('button', { name: 'Anfrage senden' }).click();
+
+  await tom.page.goto(group);
+  await ask();
+  await tom.page.getByRole('button', { name: 'Anfrage zurückziehen' }).click();
+  await expect(tom.page.getByRole('button', { name: 'Anfrage senden' })).toBeVisible();
+  await ask();
+  await mara.page.reload();
+  await requests.getByRole('button', { name: 'Ablehnen' }).click();
+  await expect(requests).toHaveCount(0);
+  await expect(people).not.toContainText('Tom');
+  await tom.page.reload();
+  await ask();
+  await expect(tom.page.getByText('Deine Anfrage wartet')).toBeVisible();
+  await mara.page.reload();
+  await requests.getByRole('button', { name: 'Aufnehmen' }).click();
+
+  // Responsibility is given and taken again, then Tom is removed.
+  const open = () => people.getByRole('button', { name: /Tom/ }).click();
+  await open();
+  await sheet('Tom').getByRole('button', { name: 'Verantwortung geben' }).click();
+  await expect(people.getByRole('button', { name: /Tom.*Verantwortlich/ })).toBeVisible();
+  await open();
+  await sheet('Tom').getByRole('button', { name: 'Verantwortung nehmen' }).click();
+  await expect(people.getByRole('button', { name: /Tom.*Verantwortlich/ })).toHaveCount(0);
+  await open();
+  await sheet('Tom').getByRole('button', { name: 'Aus der Gruppe entfernen' }).click();
+  await sheet('Tom').getByRole('button', { name: 'Entfernen', exact: true }).click();
+  await expect(people).not.toContainText('Tom');
+  await tom.page.reload();
+  await expect(tom.page.getByRole('button', { name: 'Anfrage senden' })).toBeVisible();
+
+  // The group itself.
+  let dialog = await manage();
+  await dialog.getByLabel('Name').fill('Sonntagsrunde');
+  await dialog.getByRole('button', { name: 'Sichern' }).click();
+  await expect(mara.page.getByRole('heading', { level: 1, name: 'Sonntagsrunde' })).toBeVisible();
+
+  // An ended link lets nobody in.
+  dialog = await manage();
+  await dialog.getByRole('button', { name: 'Einladungslink erstellen' }).click();
+  const link = await dialog.getByLabel('Link', { exact: true }).inputValue();
+  await dialog.getByRole('button', { name: 'Link beenden' }).click();
+  await sheet('Link beenden').getByRole('button', { name: 'Link beenden' }).click();
+  await expect(mara.page.getByRole('dialog')).toHaveCount(0);
+  await tom.page.goto('about:blank');
+  await tom.page.goto(link);
+  await expect(tom.page.getByRole('alert')).toBeVisible();
+  await expect(tom.page.getByRole('button', { name: 'Beitreten' })).toHaveCount(0);
+
+  // A folder is made, renamed and removed.
+  const folders = mara.page.getByRole('group', { name: 'Ordner' });
+  dialog = await manage();
+  await dialog.getByRole('button', { name: 'Neuer Ordner' }).click();
+  await sheet('Neuer Ordner').getByLabel('Name').fill('Sommer');
+  await sheet('Neuer Ordner').getByRole('button', { name: 'Anlegen' }).click();
+  await expect(folders).toContainText('Sommer');
+  dialog = await manage();
+  await dialog.getByRole('button', { name: 'Sommer' }).click();
+  await sheet('Ordner ändern').getByLabel('Name').fill('Winter');
+  await sheet('Ordner ändern').getByRole('button', { name: 'Sichern' }).click();
+  await expect(folders).toContainText('Winter');
+  dialog = await manage();
+  await dialog.getByRole('button', { name: 'Winter' }).click();
+  await sheet('Ordner ändern').getByRole('button', { name: 'Ordner löschen' }).click();
+  await sheet('Ordner löschen').getByRole('button', { name: 'Ordner löschen' }).click();
+  await expect(folders).toHaveCount(0);
+  await shot(mara.page, info, 'group-changed');
+
+  dialog = await manage();
+  await dialog.getByRole('button', { name: 'Gruppe löschen' }).click();
+  await sheet('Gruppe löschen').getByRole('button', { name: 'Gruppe löschen' }).click();
+  await expect(mara.page.getByRole('button', { name: 'Neue Gruppe' })).toBeVisible();
+  await expect(mara.page.getByRole('link', { name: /Sonntagsrunde/ })).toHaveCount(0);
+});
