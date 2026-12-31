@@ -23,6 +23,7 @@ fn main() {
         let wish = Preferences {
             bike: job["bike"].as_str().unwrap_or("road").parse().unwrap(),
             avoid_big_roads: job["avoid_big_roads"].as_bool().unwrap_or(true),
+            paved_only: job["paved_only"].as_bool().unwrap_or(false),
         };
         job["route"] = engine::route(source.clone(), &points, wish, None).unwrap_or_else(|e| json!({ "error": e }));
         if with_tags && let Ok(track) = engine::find(source.clone(), &points, wish, None) {

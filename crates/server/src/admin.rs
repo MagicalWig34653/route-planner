@@ -28,6 +28,7 @@ pub fn routes() -> Router<App> {
         .route("/mail/test", post(test_mail))
         .merge(moving::admin_routes())
         .merge(storage_admin::routes())
+        .merge(crate::wishes::admin_routes())
         .fallback(any(|| async { Error::NotFound }))
 }
 

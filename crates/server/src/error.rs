@@ -25,6 +25,8 @@ pub enum Error {
         seconds: u64,
     },
     TooLarge(&'static str),
+    /// An allowance that is used up until next month.
+    Limit(Cow<'static, str>),
     WrongAddress,
     /// Something this service depends on does not answer.
     Unavailable(Cow<'static, str>),
@@ -49,7 +51,9 @@ impl std::error::Error for Error {}
 impl Error {
     pub fn message(&self) -> Cow<'static, str> {
         match self {
-            Error::Invalid(m) | Error::Field(_, m) | Error::Unavailable(m) => m.clone(),
+            Error::Invalid(m) | Error::Field(_, m) | Error::Unavailable(m) | Error::Limit(m) => {
+                m.clone()
+            }
             Error::NotSignedIn => "Bitte melde dich an.".into(),
             Error::ConfirmIdentity => "Bitte bestätige kurz, dass du es bist.".into(),
             Error::Forbidden(m) | Error::TooLarge(m) => (*m).into(),
@@ -78,6 +82,7 @@ impl Error {
         match self {
             Error::Invalid(_) | Error::Field(..) => (StatusCode::BAD_REQUEST, "invalid"),
             Error::NotSignedIn => (StatusCode::UNAUTHORIZED, "not_signed_in"),
+            Error::Limit(_) => (StatusCode::TOO_MANY_REQUESTS, "limit"),
             Error::ConfirmIdentity => (StatusCode::FORBIDDEN, "confirm_identity"),
             Error::Forbidden(_) => (StatusCode::FORBIDDEN, "forbidden"),
             Error::NotFound => (StatusCode::NOT_FOUND, "not_found"),

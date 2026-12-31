@@ -3,14 +3,16 @@
 //! function. Nothing here changes who can sign in, and nothing hands out or takes passwords, passkeys or keys.
 
 use crate::connections::{self, Access, Visitor};
-use crate::drawing::distance;
+use crate::drawing::{Drawing, distance};
 use crate::error::{Error, Result, invalid};
 use crate::links::{self, Sender};
+use crate::loops::{self, Question, Round};
 use crate::planning;
 use crate::rides;
 use crate::routes;
 use crate::sessions::SignedIn;
 use crate::web::{self, App, Caller};
+use crate::wishes::{self, Wish};
 use axum::body::Body;
 use axum::extract::State;
 use axum::http::{HeaderMap, Method, Request, StatusCode, header};
@@ -33,6 +35,9 @@ enum Does {
     ListRoutes,
     ReadRoute,
     PlanRoute,
+    FindRounds,
+    WishRounds,
+    TakeRound,
     WriteGpx,
     ShareLink,
     ReadRide,
@@ -137,6 +142,56 @@ const TOOLS: &[Tool] = &[
                 "folder_id": {"type": "integer", "optional": true},
             })
         },
+    },
+    Tool {
+        name: "rounds_find",
+        needs: Access::Read,
+        does: Does::FindRounds,
+        is_grave: false,
+        description: "Find up to 3 rounds from a start ([lon, lat]) that fit a riding time (minutes, without breaks) or a \
+            length (km), optionally past a place to stop: cafe, ice or water. Every round has passed a check: rideable with \
+            this bike, little of it ridden twice. Figures: metres, minutes, steepest 100 m in percent, metres by surface. \
+            stop.opening_hours is as entered in OpenStreetMap; null means unknown, say so. passes may be closed in winter. \
+            For more distance ask again with a larger km and the bearing of the round. This does not use the built-in AI. \
+            Show the rounds to the person; save the one they pick with rounds_take.",
+        arguments: || {
+            json!({
+                "start": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+                "bike": {"type": "string", "enum": ["road", "gravel"]},
+                "minutes": {"type": "integer", "optional": true},
+                "km": {"type": "number", "optional": true},
+                "stop": {"type": "string", "enum": ["cafe", "ice", "water"], "optional": true},
+                "via": {"type": "array", "items": {"type": "string"}, "maxItems": 3, "optional": true},
+                "bearing": {"type": "number", "optional": true},
+                "avoid_big_roads": {"type": "boolean", "default": true, "optional": true},
+            })
+        },
+    },
+    Tool {
+        name: "rounds_wish",
+        needs: Access::Write,
+        does: Does::WishRounds,
+        is_grave: false,
+        description: "The same search from a wish in words, read by the built-in AI of this server. Each call counts against \
+            the person's wishes per month, the same count as in the app. Prefer rounds_find, which costs nothing: you can \
+            read the wish yourself.",
+        arguments: || {
+            json!({
+                "text": {"type": "string"},
+                "start": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+                "bike": {"type": "string", "enum": ["road", "gravel"]},
+                "avoid_big_roads": {"type": "boolean", "default": true, "optional": true},
+            })
+        },
+    },
+    Tool {
+        name: "rounds_take",
+        needs: Access::Write,
+        does: Does::TakeRound,
+        is_grave: true,
+        description: "Save a proposed round as a route, exactly as it was shown. id comes from rounds_find or rounds_wish \
+            and holds for a day. Only after the person picked it.",
+        arguments: id,
     },
     Tool {
         name: "route_change",
@@ -250,6 +305,14 @@ const TOOLS: &[Tool] = &[
         arguments: id,
     },
     Tool {
+        name: "ai_usage",
+        needs: Access::Admin,
+        does: Does::Ask(Method::GET, "/admin/ai"),
+        is_grave: false,
+        description: "Wishes to the built-in AI and what they cost, by month, and the limit per account.",
+        arguments: nothing,
+    },
+    Tool {
         name: "server_overview",
         needs: Access::Admin,
         does: Does::Ask(Method::GET, "/admin/overview"),
@@ -346,6 +409,7 @@ fn described(tool: &Tool) -> Value {
             | Does::ReadRoute
             | Does::ReadRide
             | Does::WriteGpx
+            | Does::FindRounds
     );
     json!({
         "name": tool.name,
@@ -517,6 +581,32 @@ async fn call(
             let id = planning::plan(app, user_id, arguments).await?;
             read_route(app, user_id, id).await
         }
+        Does::FindRounds => {
+            let Ok(question) = serde_json::from_value::<Question>(arguments.clone()) else {
+                return invalid(
+                    "Es fehlt etwas: start [lon, lat], bike (road oder gravel) und minutes oder km.",
+                );
+            };
+            let rounds = loops::find(app, user_id, &question).await?;
+            Ok(json!({"rounds": propose(app, user_id, rounds).await?}))
+        }
+        Does::WishRounds => {
+            let Ok(wish) = serde_json::from_value::<Wish>(arguments.clone()) else {
+                return invalid(
+                    "Es fehlt etwas: text, start [lon, lat] und bike (road oder gravel).",
+                );
+            };
+            let answer = wishes::wish(app, user_id, true, wish).await?;
+            Ok(json!({
+                "understood": answer.question.shown(),
+                "rounds": propose(app, user_id, answer.rounds).await?,
+                "wishes": answer.usage,
+            }))
+        }
+        Does::TakeRound => {
+            let id = take(app, user_id, route_id(arguments)?).await?;
+            read_route(app, user_id, id).await
+        }
         Does::WriteGpx => {
             let (_, drawing) = routes::read(&app.db, user_id, route_id(arguments)?).await?;
             Ok(Value::String(
@@ -579,6 +669,66 @@ async fn ask(
             .unwrap_or("Das hat nicht geklappt.");
         invalid(text.to_owned())
     }
+}
+
+/// Proposals kept per person; older ones make room.
+const PROPOSALS: u32 = 12;
+
+/// Keeps the rounds for `rounds_take` and describes them without their course: a list is for choosing.
+async fn propose(app: &App, user_id: u64, rounds: Vec<Round>) -> Result<Vec<Value>> {
+    let mut shown = Vec::new();
+    for round in rounds {
+        let id = sqlx::query(
+            "INSERT INTO loop_proposals (user_id, made_at, climb_m, drawing) VALUES (?, UTC_TIMESTAMP(), ?, ?)",
+        )
+        .bind(user_id)
+        .bind(round.climb_m)
+        .bind(round.drawing().pack()?)
+        .execute(&app.db)
+        .await?
+        .last_insert_id();
+        let mut v = serde_json::to_value(&round)?;
+        if let Some(v) = v.as_object_mut() {
+            v.remove("plan");
+            v.remove("lines");
+            v.insert("id".into(), json!(id));
+            v.insert("name".into(), json!(round.plan.name));
+        }
+        shown.push(v);
+    }
+    sqlx::query(
+        "DELETE FROM loop_proposals WHERE user_id = ? AND id <= COALESCE((SELECT id FROM \
+         (SELECT id FROM loop_proposals WHERE user_id = ? ORDER BY id DESC LIMIT 1 OFFSET ?) AS old), 0)",
+    )
+    .bind(user_id)
+    .bind(user_id)
+    .bind(PROPOSALS)
+    .execute(&app.db)
+    .await?;
+    Ok(shown)
+}
+
+/// Saves one of the person's own proposals.
+async fn take(app: &App, user_id: u64, id: u64) -> Result<u64> {
+    let found: Option<(Option<u32>, Vec<u8>)> = sqlx::query_as(
+        "SELECT climb_m, drawing FROM loop_proposals WHERE id = ? AND user_id = ? \
+         AND made_at > UTC_TIMESTAMP() - INTERVAL 1 DAY",
+    )
+    .bind(id)
+    .bind(user_id)
+    .fetch_optional(&app.db)
+    .await?;
+    let (climb_m, packed) = found.ok_or(Error::NotFound)?;
+    let drawing = Drawing::unpack(&packed)?;
+    let save = routes::Save {
+        plan: drawing.plan,
+        lines: drawing.lines,
+        climb_m,
+        places: Vec::new(),
+        folder_id: None,
+        version: None,
+    };
+    routes::create(app, user_id, save).await
 }
 
 /// Without the course: a list is for choosing.
