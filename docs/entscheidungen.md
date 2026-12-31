@@ -4,6 +4,12 @@ Neueste oben. Jede Zeile: was gilt, warum, wann.
 
 | Datum | Entscheidung | Grund |
 |---|---|---|
+| 01.01.2027 | „Betreiber und Datenschutz“ und „Über diese App“ sind zwei Seiten ohne Konto. Die Links stehen am Ende jeder Seite, der Ausfahrten und unter „Mehr anzeigen“ auf der Karte | Wer Daten eingibt, soll vorher sehen, wer sie bekommt. Ein gemeinsames Ende statt eigener Knöpfe je Seite |
+| 01.01.2027 | Beide Seiten legen sich über die aktuelle Seite. Zurück führt dorthin, und Eingetipptes bleibt stehen | Wer beim Anmelden oder bei einer Zusage nachliest, soll nicht neu anfangen |
+| 01.01.2027 | Den Text schreibt das Programm, der Admin trägt nur ein, was es nicht wissen kann (Name, Anschrift, Anbieter, Fristen). Ob Mails, S3, Rückmeldungen und eine KI der Verwaltung benutzt werden, erkennt der Server selbst. Leeres heißt für alle „noch nicht angegeben“, und „Server verwalten“ zählt es auf | Nichts Falsches veröffentlichen und nichts übersehen |
+| 01.01.2027 | KI-Programme können die Angaben lesen (`operator_read`), ändern kann sie nur ein Admin in der App | An die Adresse dort gehen Anfragen zu persönlichen Daten. Wie bei Mailserver und S3 entscheidet das ein Mensch |
+| 01.01.2027 | Die Angaben liegen als ein Eintrag in `server_settings`, ohne neue Tabelle | Stufe 4 und 5 bringen eigene Datenbankänderungen mit, so stößt nichts zusammen |
+| 01.01.2027 | Wer ändert, was gespeichert, verschickt oder gelöscht wird, passt im selben Zug den Text in `app/src/legal/OperatorPage.svelte` an | Der Text beschreibt genau, was das Programm heute tut |
 | 31.12.2026 | Rückmeldung geben nur Angemeldete; der Knopf erscheint erst, wenn ein Projekt in Todolino gewählt ist | Ohne Konto könnte jeder Fremde das Board mit Karten füllen. Freunde bekommen ohnehin ein Konto. Höchstens 10 je Konto und Stunde |
 | 31.12.2026 | Mitgeschickt werden nur Name, Seitenname, Version und, abschaltbar, Gerät und Bildschirm; die App zeigt genau diese Zeilen vorher. Seitenadressen gehen nie mit | Adressen können Orte oder den Schlüssel einer Ausfahrt enthalten. Stufenplan: Orte und Trainingsdaten gehen nie von selbst mit |
 | 31.12.2026 | Todolino wird über seine MCP-Schnittstelle angebunden (OAuth mit PKCE, „Projekte lesen“ und „Karten schreiben“). Der Admin verbindet in der App unter „Server verwalten“; eine KI kann die Verbindung nicht ändern | Kein Schlüssel zum Kopieren, Todolino bleibt unverändert, der Zugriff lässt sich dort beenden. Verbinden entscheidet, wohin Daten gehen (wie S3 und Mailserver) |

@@ -56,3 +56,10 @@ dann `scripts/restore-db.sh DATEI`.
 - Die Schlüssel liegen verschlüsselt in der Datenbank (mit `ROUTE_PLANNER_DATA_KEY`). Beenden: in der App „Verbindung trennen“ oder in Todolino bei den Verbindungen.
 - Läuft der Zugriff ab (90 Tage ohne Rückmeldung) oder wird er in Todolino beendet, steht auf derselben Seite „Neu verbinden“, und „Server verwalten“ weist oben darauf hin. Dort steht auch, wenn Todolino gerade nicht antwortet.
 - Der Server muss Todolino über HTTPS erreichen. Der Text der Leute steht in der Karte als Zitat; er ist eine Meldung, keine Anweisung an Agenten.
+
+## Betreiber und Datenschutz
+
+- Vor dem Start unter „Server verwalten“ → „Betreiber und Datenschutz“ ausfüllen: Name, Anschrift, E-Mail, Anbieter und Fristen. Alle können es lesen, auch ohne Konto. Solange etwas fehlt, steht es oben unter „Server verwalten“.
+- Vorher nachsehen, ob der Webserver vor der App ein Zugriffsprotokoll führt und wie lange. nginx schreibt ohne eigene Einstellung eines, mit Internetadressen.
+- Wer das Programm ändert, trägt dort die Adresse seines Quellcodes ein. Sie erscheint unter „Über diese App“.
+- Die Satellitenbilder von EOX sind nur für nicht gewerbliche Nutzung frei. Wer den Dienst gewerblich betreibt, braucht eine Lizenz von EOX.
