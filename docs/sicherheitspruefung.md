@@ -98,3 +98,28 @@ Keine Funde mit hoher oder mittlerer Stufe.
 Außerdem gefunden, kein Sicherheitsproblem: Schlug beim Speichern für ohne Netz ein einzelner Kartenabruf fehl, ging die ganze Karte verloren. Jetzt wird bis zu dreimal gefragt (`app/tests/unit/keep.test.ts`).
 
 Von den oben „ohne eigenen Test“ geführten Behebungen haben jetzt Tests: Gelöschtes wird nicht zurückgeschrieben (`keep.test.ts`), ohne Anmeldung hört das Nachfragen auf und Entfernte verlieren ihre Kopie (`together.spec.ts`), 100 Zusagen je Ausfahrt und Tag (`rides.rs`), höchstens 10.000 Punkte (`rides.rs` im Quelltext). Weiter ohne Test: alte Ausfahrten werden vom Gerät gelöscht.
+
+## Nachtrag 31.12.2026: Gruppen
+
+Gezielte Prüfung der Rechte an Gruppen und Touren: eigene Durchsicht und ein zweiter Prüfer, der nur den Quelltext las. Keine Lücke, durch die jemand mehr sieht oder ändert, als die Rolle erlaubt. Die Tests stehen in `crates/server/tests/groups.rs` und `app/tests/service/groups.spec.ts`.
+
+| Stufe | Fund | Behoben durch |
+|---|---|---|
+| Mittel | Der vorausgefüllte Name einer Tour kam von der Route und konnte die Straße des Starts enthalten | Der Name wird neu eingegeben |
+| Mittel | Ein Treffpunkt ohne Ortsnamen hieß „An der Strecke, km 2“ und verriet den Abstand zum Start | Er heißt „Punkt an der Strecke“ |
+| Niedrig | Eine KI konnte ohne Rückfrage Text für alle sichtbar machen (Gruppe anlegen, Tour zurückgeben) | Beides verlangt eine Rückfrage |
+| Niedrig | War die einzige verantwortliche Person gesperrt und allein, konnten weiter Leute in eine führungslose Gruppe kommen | Beitreten wird abgelehnt |
+| Niedrig | Überschneiden sich die Kreise um Start und Ziel, konnte das Ende der Kopie wieder in einem liegen | Gekürzt wird, bis beide eingehalten sind (ohne eigenen Test) |
+
+### Bewusst so
+
+- Führt eine Strecke nach dem Treffpunkt noch einmal am Zuhause vorbei, zeigt die Kopie diese Stelle wie jede andere (wie bei Ausfahrten).
+- Die Enden vieler Touren derselben Person liegen auf einem Kreis, dessen Mitte höchstens 250 m neben dem Zuhause liegt (wie bei Ausfahrten).
+- Wer aus einer Gruppe entfernt wird, kommt mit einem noch gültigen Link oder in eine offene Gruppe wieder hinein. Eine Sperrliste gibt es nicht; die App sagt es beim Entfernen.
+- Was der Name einer Tour oder eines Treffpunkts verrät, liegt in der Hand der Person, die ihn schreibt.
+
+### Nicht geprüft
+
+- iPhone und Safari (WebKit startet auf der Prüfmaschine nicht), echte Geräte, echte Domain mit HTTPS.
+- Das Image und die Deploy-Prüfungen (kein Docker).
+- Gleichzeitiges Kontolöschen und Verlassen unter Last.
