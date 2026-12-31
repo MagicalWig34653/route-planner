@@ -317,12 +317,13 @@ async fn reserve(app: &App, user_id: u64, through_assistant: bool) -> Result<u64
         .fetch_one(&mut *tx)
         .await?;
     if used >= i64::from(limit) {
+        let spent = match limit {
+            0 => "KI-Wünsche sind auf diesem Server abgeschaltet.".to_owned(),
+            1 => "Dein KI-Wunsch für diesen Monat ist aufgebraucht.".to_owned(),
+            _ => format!("Deine {limit} KI-Wünsche für diesen Monat sind aufgebraucht."),
+        };
         return Err(Error::Limit(
-            format!(
-                "Deine {limit} KI-Wünsche für diesen Monat sind aufgebraucht. „Runde finden“ geht weiter, \
-                 auch ohne KI."
-            )
-            .into(),
+            format!("{spent} „Runde finden“ geht weiter, auch ohne KI.").into(),
         ));
     }
     let model = match app.config.ai_key {

@@ -47,6 +47,7 @@ test('"2 Stunden mit Kaffee" becomes a round that is taken over into the plannin
   await expect(round).toContainText(/Öffnungszeit unbekannt|Geöffnet laut OpenStreetMap/);
   const proposed = km(await round.innerText());
   await shot(page, '2-vorschlag');
+  await proposals(page).getByRole('button', { name: 'Verwerfen' }).click({ trial: true }); // nothing lies over it
   await proposals(page).getByRole('button', { name: 'Übernehmen' }).click();
 
   await expect(proposals(page)).toBeHidden();

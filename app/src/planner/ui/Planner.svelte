@@ -249,7 +249,8 @@
     <div class="strip" bind:this={strip}><Profile {planner} /><Exits {planner} /></div>
   {/if}
 {:else}
-  <div class="top"><div class="finding">{@render search()}<Others {map} others={together.others} /></div><div class="column" bind:this={column}>{@render tools()}</div></div>
+  <div class="top"><div class="finding">{@render search()}<Others {map} others={together.others} /></div><!-- proposals need the height; nothing may lie over their buttons -->
+    {#if !rounds.shown}<div class="column" bind:this={column}>{@render tools()}</div>{/if}</div>
   <BottomSheet bind:visible={covered} bind:high>
     {#snippet first()}
       {#if rounds.shown}{@render proposals()}{:else}
