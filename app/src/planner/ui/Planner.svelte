@@ -9,6 +9,7 @@
   import type { Bounds, Hit } from '../../workers/search.worker';
   import { askService } from '../afar';
   import { Planner } from '../planner.svelte';
+  import { Rounds } from '../rounds.svelte';
   import { session } from '../../account/session.svelte';
   import { followName, handOver, isSaved } from '../../routes/kept.svelte';
   import SaveSheet from '../../routes/SaveSheet.svelte';
@@ -17,7 +18,7 @@
   import { Together } from '../../together/live.svelte';
   import Others from '../../together/Others.svelte';
   import { indexAt } from '../route';
-  import type { Coordinate } from '../types';
+  import type { Coordinate, LonLat } from '../types';
   import { HERE } from '../words';
   import BottomSheet from './BottomSheet.svelte';
   import Details from './Details.svelte';
@@ -27,6 +28,8 @@
   import OpenFile from './OpenFile.svelte';
   import Overview from './Overview.svelte';
   import Profile from './Profile.svelte';
+  import Proposals from './Proposals.svelte';
+  import RoundSheet from './RoundSheet.svelte';
   import RouteOnMap from './RouteOnMap.svelte';
   import SearchBox from './SearchBox.svelte';
   import SelectionCard from './SelectionCard.svelte';
@@ -35,6 +38,50 @@
   let { map, manifest, onmaps, children }: { map: MapLibre; manifest: Manifest; onmaps: () => void; /** more buttons on the map */ children: Snippet } = $props();
   const planner = untrack(() => new Planner(manifest, askService));
   const together = new Together(planner);
+  const rounds = new Rounds();
+  /** Where a round starts: the own position if asked for, else the first point, else the middle of the map. */
+  let here = $state<LonLat | null>(null), middle = $state<LonLat | null>(null), startName = $state<string | null>(null);
+  const roundStart = (): LonLat => here ?? planner.plan.points[0]?.at ?? middle!;
+  function findRound() {
+    const [west, south, east, north] = visibleBounds();
+    here = null;
+    middle = [(west + east) / 2, (south + north) / 2];
+    rounds.open();
+  }
+  $effect(() => {
+    if (!rounds.asking) return;
+    const at = roundStart();
+    startName = null;
+    void planner.search.nameAt(at).then((name) => (startName = name), () => {});
+  });
+  const looseStart = $derived(!here && !planner.plan.points.length);
+  const startText = $derived.by(() => {
+    if (looseStart) return 'ein Ort nahe der Kartenmitte';
+    const what = here ? HERE : 'dein erster Punkt';
+    return startName ? `${what}, bei ${startName}` : what;
+  });
+  function locateStart() {
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => (here = [coords.longitude, coords.latitude]),
+      () => (rounds.problem = 'Dein Standort ist gerade nicht zu finden. Erlaube ihn oder setze den ersten Punkt auf die Karte.'),
+      { timeout: 15_000, maximumAge: 60_000 },
+    );
+  }
+  // The round that is looked at comes into view.
+  $effect(() => {
+    const round = rounds.shown;
+    if (!round) return;
+    untrack(() => {
+      high = false;
+      planner.selection = null;
+    });
+    return onceMeasured(() => show(round.lines.flatMap(([, line]) => line.coordinates)));
+  });
+  function takeRound() {
+    rounds.take(planner);
+    message = 'Übernommen. Du kannst die Runde jetzt ändern und sichern.';
+    justOpened = true;
+  }
   onMount(() => {
     together.start();
     return () => together.stop();
@@ -155,7 +202,7 @@
 </script>
 
 <svelte:window onkeydown={keys} />
-{#if planner.restored}<RouteOnMap {map} {planner} />{/if}
+{#if planner.restored}<RouteOnMap {map} {planner} proposal={rounds.shown} />{/if}
 
 {#snippet search()}<SearchBox {planner} bounds={visibleBounds} onpick={pick} />{/snippet}
 {#snippet downloadButton()}
@@ -167,7 +214,8 @@
     </div>
   {/if}
 {/snippet}
-{#snippet shape()}<Shape {planner}>{#snippet file()}<OpenFile {planner} onopened={opened} onproblem={(text) => (message = text)} />{/snippet}</Shape>{/snippet}
+{#snippet proposals()}<Proposals {rounds} ontake={takeRound} />{/snippet}
+{#snippet shape()}<Shape {planner} onfind={findRound}>{#snippet file()}<OpenFile {planner} onopened={opened} onproblem={(text) => (message = text)} />{/snippet}</Shape>{/snippet}
 {#snippet details()}<Details {planner} onclose={() => (high = false)} onshow={showStretch} onopened={opened} onproblem={(text) => (message = text)} />{/snippet}
 {#snippet tools()}
   <Button look="floating" icon="layers" label="Karte wählen" onclick={onmaps} />
@@ -181,10 +229,14 @@
   <aside bind:this={aside} aria-label="Strecke">
     {@render search()}
     <div class="scroll">
-      <Overview {planner} />
-      {@render shape()}
-      {@render downloadButton()}
-      {@render details()}
+      {#if rounds.shown}
+        {@render proposals()}
+      {:else}
+        <Overview {planner} />
+        {@render shape()}
+        {@render downloadButton()}
+        {@render details()}
+      {/if}
     </div>
   </aside>
   <div class="tools">{@render tools()}</div>
@@ -193,21 +245,23 @@
     <div bind:offsetHeight={noticeHeight}><Notice {planner} bind:message /></div>
     <SelectionCard {planner} />
   </div>
-  {#if planner.profile && !planner.troubles.size}
+  {#if planner.profile && !planner.troubles.size && !rounds.shown}
     <div class="strip" bind:this={strip}><Profile {planner} /><Exits {planner} /></div>
   {/if}
 {:else}
   <div class="top"><div class="finding">{@render search()}<Others {map} others={together.others} /></div><div class="column" bind:this={column}>{@render tools()}</div></div>
   <BottomSheet bind:visible={covered} bind:high>
     {#snippet first()}
+      {#if rounds.shown}{@render proposals()}{:else}
       <Overview {planner}>
         {#if planner.profile && !planner.troubles.size}<Profile {planner} /><Exits {planner} />{/if}
       </Overview>
       <!-- like the legend, this makes room for the ways out -->
       {#if planner.exits === null}{@render shape()}{/if}
       {@render downloadButton()}
+      {/if}
     {/snippet}
-    {#snippet more()}{@render details()}{/snippet}
+    {#snippet more()}{#if !rounds.shown}{@render details()}{/if}{/snippet}
   </BottomSheet>
   <div class="over bottom" style:bottom="{planner.selection ? 0 : covered}px">
     <div class="notice" bind:offsetHeight={noticeHeight}><Notice {planner} bind:message /></div>
@@ -215,6 +269,7 @@
   </div>
 {/if}
 <SaveSheet bind:this={saving} {planner} />
+<RoundSheet {rounds} start={roundStart} loose={looseStart} {startText} bike={planner.plan.bike} avoidBigRoads={planner.plan.avoidBigRoads} onbike={(bike) => planner.setBike(bike)} onlocate={locateStart} />
 <DownloadSheet {planner} bind:open={downloading} />
 <InviteSheet {planner} bind:open={inviting} />
 

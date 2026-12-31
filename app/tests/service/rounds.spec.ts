@@ -23,6 +23,9 @@ const arrived = (page: Page) => expect(chosen(page)).toBeVisible({ timeout: 60_0
 
 async function wishFor(page: Page, words: string) {
   await page.getByRole('button', { name: 'Runde finden' }).click();
+  // Without this the start is the middle of the map, which has moved along with the last proposals.
+  await sheet(page).getByRole('button', { name: 'Mein Standort' }).click();
+  await expect(sheet(page)).toContainText('Dein Standort');
   await sheet(page).getByLabel('Dein Wunsch').fill(words);
   await sheet(page).getByRole('button', { name: 'Vorschlagen' }).click();
 }
@@ -39,7 +42,7 @@ test('"2 Stunden mit Kaffee" becomes a round that is taken over into the plannin
   await arrived(page);
   const round = chosen(page);
   await expect(round).toContainText('bergauf');
-  await expect(round).toContainText(/etwa (1 h (4|5)\d min|2 h)/);
+  await expect(round).toContainText(/etwa (1 Std [45]\d|2 Std \d{1,2}) Min/);
   await expect(round).toContainText('Café');
   await expect(round).toContainText(/Öffnungszeit unbekannt|Geöffnet laut OpenStreetMap/);
   const proposed = km(await round.innerText());
@@ -63,9 +66,14 @@ test('"2 Stunden mit Kaffee" becomes a round that is taken over into the plannin
 test('without the AI: more distance, a stop put in, and the monthly limit of wishes', async ({ service, mara }) => {
   test.setTimeout(240_000);
   const { page } = mara;
+  // Where this person is: the same start on every screen size, in a village east of Wernigerode.
+  await page.context().grantPermissions(['geolocation']);
+  await page.context().setGeolocation({ latitude: 51.8343, longitude: 10.8654 });
   await openMap(page, service.url);
   await onMap(page);
   await page.getByRole('button', { name: 'Runde finden' }).click();
+  await sheet(page).getByRole('button', { name: 'Mein Standort' }).click();
+  await expect(sheet(page)).toContainText('Dein Standort');
   await sheet(page).getByRole('radio', { name: '1 h', exact: true }).check({ force: true });
   await sheet(page).getByRole('button', { name: 'Runde finden' }).click();
   await arrived(page);
@@ -100,4 +108,25 @@ test('without an account the sheet says why it needs one', async ({ service, per
   await expect(sheet(page)).toContainText('Dafür brauchst du ein Konto');
   await expect(sheet(page).getByRole('button', { name: 'Anmelden' })).toBeVisible();
   await shot(page, '7-ohne-konto');
+});
+
+test('admins see what wishes cost and set the limit', async ({ service, mara }) => {
+  const { page } = mara;
+  await service.db.query(`INSERT INTO ai_wishes (user_id, asked_at, through_assistant, model, input_tokens, output_tokens, cost_micro_usd)
+    SELECT id, UTC_TIMESTAMP(), 0, 'claude-opus-5-6', 600, 100, 4400 FROM users LIMIT 1`);
+  await page.goto(`${service.url}/server`);
+  await page.getByRole('link', { name: /KI-Wünsche/ }).click();
+  const limit = page.getByRole('textbox', { name: 'Wünsche je Konto und Monat' });
+  await expect(limit).toHaveValue('30');
+  const month = page.getByRole('row').nth(1);
+  await expect(month).toContainText('0,0044 $'); // one wish: the sum and the cost per wish
+  await shot(page, '8-verwaltung');
+  await limit.fill('5000');
+  await page.getByRole('button', { name: 'Sichern' }).click();
+  await expect(page.getByRole('alert')).toContainText('Höchstens 1000');
+  await limit.fill('5');
+  await page.getByRole('button', { name: 'Sichern' }).click();
+  await expect(page.getByText('Gesichert')).toBeVisible();
+  await page.reload();
+  await expect(limit).toHaveValue('5');
 });

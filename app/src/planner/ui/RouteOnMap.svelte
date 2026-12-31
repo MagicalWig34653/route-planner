@@ -5,12 +5,13 @@
   import { onMount } from 'svelte';
   import { FIRST_LABEL, SURFACE_DASH } from '../../map/style';
   import type { Planner } from '../planner.svelte';
+  import type { Round } from '../rounds.svelte';
   import { nearestSpot, placeAt, stretches } from '../route';
   import type { Coordinate, LonLat } from '../types';
 
-  let { map, planner }: { map: MapLibre; planner: Planner } = $props();
-  const SOURCES = ['plan', 'plan-exits', 'plan-pull'] as const;
-  const RED = '#c9381c', EXIT = '#6a35c9', BIG = '#ffc21a';
+  let { map, planner, proposal = null }: { map: MapLibre; planner: Planner; /** a round to look at, not part of the plan */ proposal?: Round | null } = $props();
+  const SOURCES = ['plan', 'plan-exits', 'plan-pull', 'plan-proposal'] as const;
+  const RED = '#c9381c', EXIT = '#6a35c9', BIG = '#ffc21a', PROPOSED = '#0b4fa0';
   /** px around the line that still count as tapping it. */
   const LINE_REACH = 16;
   /** Time in which a second tap means zooming. */
@@ -34,6 +35,7 @@
   const exitData = $derived(collection(Array.isArray(planner.exits) ? planner.exits.map(({ line }) => feature(lonLat(line.coordinates))) : []));
   let pulled: LonLat[] = $state.raw([]);
   const pullData = $derived(collection(pulled.length > 1 ? [feature(pulled)] : []));
+  const proposalData = $derived(collection(proposal ? proposal.lines.map(([, line]) => feature(lonLat(line.coordinates))) : []));
 
   function draw() {
     if (!map.getSource('plan')) {
@@ -54,16 +56,19 @@
       line('plan-exit-edge', 'plan-exits', null, { 'line-color': '#fff', 'line-width': width(4.5, 7) });
       line('plan-exit', 'plan-exits', null, { 'line-color': EXIT, 'line-width': width(3, 5), 'line-dasharray': [1.6, 1] }, 'butt');
       line('plan-pull', 'plan-pull', null, { 'line-color': RED, 'line-width': width(3, 5), 'line-dasharray': [1, 1.5] }, 'butt');
+      line('plan-proposal-edge', 'plan-proposal', null, { 'line-color': '#fff', 'line-width': width(7, 12) });
+      line('plan-proposal', 'plan-proposal', null, { 'line-color': PROPOSED, 'line-width': width(4.5, 9) });
     }
     (map.getSource('plan') as GeoJSONSource).setData(routeData);
     (map.getSource('plan-exits') as GeoJSONSource).setData(exitData);
     (map.getSource('plan-pull') as GeoJSONSource).setData(pullData);
+    (map.getSource('plan-proposal') as GeoJSONSource).setData(proposalData);
   }
   // A new map look starts without our lines.
   let styled = $state(0);
   $effect(() => {
     void styled;
-    void [routeData, exitData, pullData];
+    void [routeData, exitData, pullData, proposalData];
     if (map.style?._loaded) draw();
   });
 
@@ -160,11 +165,18 @@
     showMarked(at && [at[0], at[1]]);
   });
   $effect(() => { showPlace(planner.selection?.what === 'place' ? planner.selection.at : null); });
+  const showStart = dot('route-marked'), showStop = dot('route-place');
+  $effect(() => {
+    showStart(proposal ? proposal.plan.points[0].at : null);
+    showStop(proposal?.stop ? [proposal.stop.lon, proposal.stop.lat] : null);
+  });
 
   // ---- taps ----
   onMount(() => {
     let waiting: { timer: ReturnType<typeof setTimeout>; at: { x: number; y: number }; go: () => void } | undefined;
     const tap = ({ lng, lat }: { lng: number; lat: number }) => {
+      // While a proposal is shown, a tap would change the plan behind it.
+      if (proposal) return;
       if (planner.selection) { planner.selection = null; return; }
       const at: LonLat = [lng, lat];
       if (planner.plan.legs.length) {
@@ -210,6 +222,8 @@
       for (const { marker } of markers.values()) marker.remove();
       showMarked(null);
       showPlace(null);
+      showStart(null);
+      showStop(null);
     };
   });
 </script>

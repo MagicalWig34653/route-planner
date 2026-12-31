@@ -98,6 +98,9 @@ test('account and server pages', async ({ service, mara, person, mailbox, bucket
   await tom.page.getByRole('dialog').getByRole('button', { name: 'Neue erstellen' }).click();
   await expect(tom.page.getByRole('list', { name: 'Ersatzcodes' })).toBeVisible();
   await look(tom, '11-codes');
+  await page.goto(`${service.url}/server/ai`);
+  await expect(page.getByText('Noch kein Wunsch.')).toBeVisible();
+  await look(mara, '12-ai');
   await page.goto(`${service.url}/server/mail`);
   await expect(page.getByRole('textbox', { name: 'Mailserver' })).toBeVisible();
   await look(mara, '12-mail-empty');

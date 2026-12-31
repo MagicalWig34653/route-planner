@@ -22,6 +22,7 @@
     {#snippet children(data)}
       <ul>
         <Row icon="person" title="Konten" text="{count(data.accounts.total, 'Konto', 'Konten')}, davon {data.accounts.active_30_days.toLocaleString('de-DE')} in den letzten 30 Tagen aktiv" href="/server/accounts" />
+        <Row icon="spark" title="KI-Wünsche" text="Grenze je Konto und Kosten" href="/server/ai" />
         <Row icon="mail" title="Mails" text="Für Einladungen, Codes und Passwörter" href="/server/mail" />
         <Row icon="server" title="Speicher" text="Karten {size(data.storage.map_bytes)}, Datenbank {size(data.storage.database_bytes)}" href="/server/storage" />
         <Row icon="folder" title="Gesicherte Routen" text="{data.routes.toLocaleString('de-DE')} insgesamt. Welche das sind, sieht nur, wem sie gehören." />
