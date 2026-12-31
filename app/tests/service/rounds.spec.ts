@@ -57,6 +57,10 @@ test('"2 Stunden mit Kaffee" becomes a round that is taken over into the plannin
   expect(await page.locator('.route-point').count()).toBeGreaterThanOrEqual(3);
   await expect(page.getByRole('switch', { name: 'Zurück zum Start' })).toBeChecked();
   await shot(page, '3-uebernommen');
+  // No map button lies over the card of the message.
+  const note = (await page.getByText('Übernommen. Du kannst').locator('xpath=..').boundingBox())!;
+  const routes = (await page.getByRole('button', { name: 'Deine Routen' }).boundingBox())!;
+  expect(routes.x >= note.x + note.width || routes.x + routes.width <= note.x || routes.y >= note.y + note.height || routes.y + routes.height <= note.y).toBe(true);
   // It is the planning, not a picture of it: it stays, and one step back removes it.
   await page.reload();
   await onMap(page);
