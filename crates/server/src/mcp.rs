@@ -274,7 +274,7 @@ const TOOLS: &[Tool] = &[
         name: "group_create",
         needs: Access::Write,
         does: Does::Ask(Method::POST, "/groups"),
-        is_grave: false,
+        is_grave: true,
         description: "Make a group; the person leads it. join: open (anybody at once), request (a leader agrees) or invite \
             (only through the link).",
         arguments: || {
@@ -399,7 +399,7 @@ const TOOLS: &[Tool] = &[
         description: "Propose one of the person's routes to a group (id) from a meeting point on. The group gets a copy \
             starting there, without the surroundings of where the route starts and ends; leaders approve it. Say where \
             the meeting point is with at [lon, lat] beside the route, or at_m metres along it, and name it in \
-            meeting_point (a public place, never somebody's home).",
+            meeting_point (a public place, never somebody's home). name: never mention where the route starts.",
         arguments: || {
             json!({
                 "id": {"type": "integer"},
@@ -431,7 +431,7 @@ const TOOLS: &[Tool] = &[
         name: "tour_return",
         needs: Access::Write,
         does: Does::Ask(Method::POST, "/tours/{id}/return"),
-        is_grave: false,
+        is_grave: true,
         description: "Give a proposed tour back with a reason for the proposer. Leaders only.",
         arguments: || json!({"id": {"type": "integer"}, "reason": {"type": "string"}}),
     },

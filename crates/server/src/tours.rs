@@ -115,9 +115,17 @@ fn copy(app: &App, course: &[Place], at_m: f64) -> Result<Vec<Place>> {
         }
     }
     rest.reverse();
-    for hidden in [end, home] {
-        if !rest.is_empty() {
-            rest = rides::leave_out(key, hidden, &rest);
+    // Again until both circles are satisfied: cutting for one can end inside the other.
+    loop {
+        let before = rest.len();
+        for hidden in [end, home] {
+            if !rest.is_empty() {
+                rest = rides::leave_out(key, hidden, &rest);
+            }
+        }
+        // A cut moves the first point onto the circle, so a course that no longer loses points is done.
+        if rest.len() == before {
+            break;
         }
     }
     rest.reverse();

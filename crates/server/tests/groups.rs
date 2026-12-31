@@ -677,7 +677,7 @@ async fn an_assistant_does_the_same_with_the_rights_of_the_account_and_asks_firs
     let made = hers
         .call(
             "group_create",
-            json!({"name": "Neu", "description": "", "join": "request"}),
+            json!({"name": "Neu", "description": "", "join": "request", "confirm": true}),
         )
         .await
         .unwrap()["id"]
@@ -716,9 +716,12 @@ async fn an_assistant_does_the_same_with_the_rights_of_the_account_and_asks_firs
     let list = hers.call("groups_list", json!({})).await.unwrap();
     assert_eq!(list["mine"].as_array().unwrap().len(), 1, "{list}");
     let second = propose(&tom, id).await;
-    hers.call("tour_return", json!({"id": second, "reason": "Doppelt."}))
-        .await
-        .unwrap();
+    hers.call(
+        "tour_return",
+        json!({"id": second, "reason": "Doppelt.", "confirm": true}),
+    )
+    .await
+    .unwrap();
     hers.call("tour_delete", json!({"id": second, "confirm": true}))
         .await
         .unwrap();

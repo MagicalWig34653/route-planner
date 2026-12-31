@@ -125,6 +125,7 @@
           {const person = $derived(chosen!)}
           {#if removing}
             <p>{person.name} sieht die Touren dann nicht mehr. Offene Vorschläge von {person.name} werden gelöscht.</p>
+            {#if group.has_link || group.join === 'open'}<p class="soft">{group.join === 'open' ? 'Die Gruppe nimmt jeden sofort auf.' : 'Mit dem Einladungslink geht es wieder hinein: Beende ihn unter „Gruppe verwalten“.'}</p>{/if}
             <Form task={sheetTask} danger action="Entfernen" submit={async () => { await api('DELETE', `/api/groups/${id}/members/${person.id}`); await reload(); picking = false; }} />
           {:else}
             {#if sheetTask.message}<Note alert>{sheetTask.message}</Note>{/if}

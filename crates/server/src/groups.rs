@@ -167,6 +167,15 @@ async fn others_lead(db: &mut MySqlConnection, group: u64, user_id: u64) -> Resu
     Ok(others > 0)
 }
 
+/// A group whose only leader is blocked takes nobody: there would be nobody to look after them.
+async fn has_leader(db: &mut MySqlConnection, group: u64) -> Result<()> {
+    // Nobody has the number 0.
+    if !others_lead(db, group, 0).await? {
+        return invalid("Diese Gruppe hat gerade niemanden, der verantwortlich ist.");
+    }
+    Ok(())
+}
+
 async fn keep_a_leader(db: &mut MySqlConnection, group: u64, user_id: u64) -> Result<()> {
     if role_of(db, group, user_id).await? == Some(Role::Leader)
         && !others_lead(db, group, user_id).await?
@@ -237,10 +246,15 @@ pub async fn hand_on(
                 .await?;
             }
             None if is_deleted => {
-                sqlx::query("DELETE FROM rider_groups WHERE id = ?")
-                    .bind(group)
-                    .execute(&mut *db)
-                    .await?;
+                // Not while somebody else is still in it, blocked or not.
+                sqlx::query(
+                    "DELETE FROM rider_groups WHERE id = ? AND NOT EXISTS (SELECT 1 FROM group_members m \
+                     WHERE m.group_id = rider_groups.id AND m.user_id <> ? AND m.role <> 'requested')",
+                )
+                .bind(group)
+                .bind(user_id)
+                .execute(&mut *db)
+                .await?;
             }
             None => {}
         }
@@ -528,6 +542,7 @@ async fn join(State(app): State<App>, me: SignedIn, Path(id): Path<u64>) -> Resu
     let state = if role_of(&mut tx, id, me.user.id).await?.is_some() {
         "member"
     } else {
+        has_leader(&mut tx, id).await?;
         match public(&mut tx, id).await?.join.as_str() {
             "open" => {
                 room_for_one_more(&mut tx, id).await?;
@@ -735,6 +750,7 @@ async fn join_by_link(
     let mut tx = app.db.begin().await?;
     let id = linked(&mut tx, &link.token).await?;
     if role_of(&mut tx, id, me.user.id).await?.is_none() {
+        has_leader(&mut tx, id).await?;
         room_for_one_more(&mut tx, id).await?;
         put(&mut tx, id, me.user.id, "member").await?;
     }

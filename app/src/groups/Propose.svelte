@@ -55,7 +55,8 @@
 
   async function pick(id: number) {
     route = id;
-    name = routes!.find((r) => r.id === id)!.name;
+    // Not taken from the route: that name is made of its places and can tell the street it starts in.
+    name = '';
     spots = undefined;
     chosen = '0';
     problem = '';
@@ -106,7 +107,7 @@
         </select>
       </div>
       {#if route !== undefined}
-        <Field label="Name der Tour" maxlength={100} bind:value={name} hint="Sehen alle in der Gruppe." error={task.field('name')} />
+        <Field label="Name der Tour" maxlength={100} bind:value={name} hint="Sehen alle in der Gruppe. Nenne nicht, wo du startest." error={task.field('name')} />
         {#if spots === undefined}
           <p role="status" class="soft">Treffpunkte werden gesucht …</p>
         {:else if spots.length}
