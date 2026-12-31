@@ -90,6 +90,8 @@ async function aboutToJoin(person: (options?: object) => Promise<Person>, link: 
   await jonas.page.getByRole('region', { name: 'Suchergebnisse' }).getByRole('button').first().click();
   await jonas.page.getByRole('button', { name: 'Treffpunkt finden' }).click();
   await expect(jonas.page.getByRole('group', { name: 'Dein Treffpunkt' })).toBeVisible({ timeout: 30_000 });
+  await jonas.page.getByText('Alle mit diesem Link sehen').scrollIntoViewIfNeeded();
+  await jonas.page.screenshot({ path: picture(test.info(), '83-ride-who-sees-it') });
   return jonas.page;
 }
 

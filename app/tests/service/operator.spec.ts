@@ -1,9 +1,20 @@
 // Who runs the server: an admin fills it in, and a guest finds it from wherever they are, without losing what they typed.
+import type { Page } from '@playwright/test';
 import { look } from './look';
 import { openMap } from './planning';
 import { call, expect, invite, openAccount, test } from './service';
 
 const LINK = 'Betreiber und Datenschutz', ABOUT = 'Über diese App';
+
+/** For review: what this phone or computer shows at the moment, light and dark. */
+async function pictures(page: Page, name: string) {
+  if (!process.env.SHOTS) return;
+  for (const colorScheme of ['dark', 'light'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.waitForTimeout(600); // the map takes its new colours
+    await page.screenshot({ path: `${process.env.SHOTS}/${name}-${test.info().project.name}-${colorScheme}.png` });
+  }
+}
 
 test('a guest reads from the sign-in who runs the server', async ({ service, mara, person }) => {
   test.slow();
@@ -14,6 +25,19 @@ test('a guest reads from the sign-in who runs the server', async ({ service, mar
   await expect(tom.getByText('Name, Anschrift, E-Mail-Adresse: noch nicht angegeben')).toBeVisible();
   await expect(tom.getByRole('button', { name: 'Angaben ausfüllen' })).toBeHidden();
   await look(guest, '70-operator-empty');
+
+  // While it loads and without a connection there is something to see and to do.
+  let go = () => {};
+  const held = new Promise<void>((done) => (go = done));
+  await tom.route('**/api/operator', async (route) => { await held; await route.abort(); });
+  await tom.reload();
+  await expect(tom.getByText('Wird geladen').last()).toBeAttached();
+  await tom.waitForTimeout(400); // the outline only shows when it takes a moment
+  await look(guest, '78-operator-loading');
+  go();
+  await expect(tom.getByRole('button', { name: 'Erneut versuchen' })).toBeVisible();
+  await look(guest, '79-operator-no-connection');
+  await tom.unroute('**/api/operator');
 
   await openAccount(page);
   await page.getByRole('link', { name: /Server verwalten/ }).click();
@@ -77,11 +101,13 @@ test('both pages are found from the map, a new account, a ride and the account',
   await openMap(tom, service.url);
   const more = tom.getByRole('button', { name: 'Mehr anzeigen' });
   if (await more.isVisible()) await more.click();
+  await pictures(tom, '80-map-links');
   await there('Karte');
 
   const { link } = await call(page, 'POST', '/api/admin/invitations', {});
   await tom.goto(link);
   await tom.getByLabel('Name').fill('Tom');
+  await pictures(tom, '81-join-links');
   await there('Konto anlegen');
   await expect(tom.getByLabel('Name')).toHaveValue('Tom');
 
@@ -89,4 +115,6 @@ test('both pages are found from the map, a new account, a ride and the account',
   await openAccount(tom);
   await expect(tom.getByRole('link', { name: 'IP Geolocation by DB-IP' })).toBeVisible();
   await there('Konto');
+  await tom.getByRole('link', { name: LINK }).scrollIntoViewIfNeeded();
+  await pictures(tom, '82-account-links');
 });
