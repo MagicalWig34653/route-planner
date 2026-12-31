@@ -253,6 +253,57 @@ async fn who_may_do_what_and_what_happens_when_todolino_says_no() {
 }
 
 #[tokio::test]
+async fn nobody_is_told_something_false_when_todolino_has_trouble() {
+    let s = Server::start().await;
+    let todolino = Todolino::start().await;
+    let mara = first_admin(&s).await;
+    connect(&s, &todolino, &mara).await;
+    let why = |v: &Value| v["error"].as_str().unwrap().to_owned();
+
+    // The page is called as its heading says.
+    let (_, preview) = mara
+        .browser
+        .get("/api/feedback?page=/routes&width=390&height=844&theme=dark")
+        .await;
+    assert_eq!(preview["basic"][1]["value"], "Routen", "{preview}");
+
+    // A long first line is cut with a sign that says so.
+    send(&mara.browser, what(&"w".repeat(100), false)).await;
+    let card = todolino.board().cards.pop().unwrap();
+    assert_eq!(card["title"], format!("Rückmeldung: {}…", "w".repeat(80)));
+
+    // Todolino says no: nothing arrived, and there is a next step.
+    todolino.board().refuses = true;
+    let (status, v) = send(&mara.browser, what("eins", false)).await;
+    assert_eq!(status, 503);
+    assert!(why(&v).contains("später noch einmal"), "{v}");
+    assert!(!why(&v).contains("Vielleicht"), "{v}");
+    todolino.board().refuses = false;
+
+    // No clear answer: the card may be there, and the person hears that.
+    todolino.board().down = true;
+    let (status, v) = send(&mara.browser, what("zwei", false)).await;
+    assert_eq!(status, 503);
+    assert!(why(&v).contains("Vielleicht"), "{v}");
+    assert!(why(&v).contains("doppelt"), "{v}");
+    // The admin is not told that all is well.
+    let state = mara.browser.get("/api/admin/feedback").await.1;
+    assert_eq!(state["unreachable"], true, "{state}");
+    assert_eq!(state["broken"], false, "{state}");
+    todolino.board().down = false;
+    let state = mara.browser.get("/api/admin/feedback").await.1;
+    assert_eq!(state["unreachable"], false, "{state}");
+
+    // Ended over there: somebody has to connect again.
+    todolino.board().revoked = true;
+    for message in ["drei", "vier"] {
+        let (status, v) = send(&mara.browser, what(message, false)).await;
+        assert_eq!(status, 503);
+        assert!(why(&v).contains("Verbindung erneuern"), "{v}");
+    }
+}
+
+#[tokio::test]
 async fn an_assistant_sends_feedback_only_after_the_person_agreed() {
     let s = Server::start().await;
     let todolino = Todolino::start().await;

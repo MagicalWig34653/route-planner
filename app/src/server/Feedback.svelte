@@ -13,7 +13,7 @@
   import Sheet from '../ui/Sheet.svelte';
   import { location } from '../ui/views.svelte';
 
-  interface Connection { connected: boolean; address?: string; project?: { id: string; name: string } | null; projects?: { id: string; name: string }[]; broken?: boolean }
+  interface Connection { connected: boolean; address?: string; project?: { id: string; name: string } | null; projects?: { id: string; name: string }[]; broken?: boolean; unreachable?: boolean }
 
   const task = new Task(), choice = new Task(), removal = new Task();
   let address = $state(''), chosen = $state(''), removing = $state(false);
@@ -47,8 +47,11 @@
         <Note icon="chat" title="Noch nicht verbunden">Solange bietet die App keine Rückmeldung an. Gib unten die Adresse deines Todolino an. Dort erlaubst du den Zugriff und wählst das Projekt für die Karten.</Note>
       {:else if data.broken}
         <Note alert>Todolino nimmt nichts mehr an. Verbinde neu, dann kommen Rückmeldungen wieder an.</Note>
+      {:else if data.unreachable}
+        <Note alert>Todolino antwortet gerade nicht, Rückmeldungen kommen zurzeit nicht an. Prüfe, ob dein Todolino läuft.</Note>
+        <Button onclick={reload}>Erneut prüfen</Button>
       {:else if !data.project}
-        <Note icon="warning" title="Es fehlt noch das Projekt">{data.projects?.length ? 'Wähle, wohin die Karten kommen.' : 'Todolino antwortet gerade nicht oder hat kein Projekt freigegeben.'}</Note>
+        <Note icon="warning" title="Es fehlt noch das Projekt">{data.projects?.length ? 'Wähle, wohin die Karten kommen.' : 'Todolino hat kein Projekt freigegeben.'}</Note>
       {:else}
         <Note icon="check" title="Rückmeldungen sind eingeschaltet">Angemeldete Personen finden den Knopf „Rückmeldung geben“ auf der Karte und oben auf den Seiten. Karten landen im Projekt „{data.project.name}“.</Note>
       {/if}

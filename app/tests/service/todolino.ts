@@ -22,7 +22,7 @@ const shown = (text: string) => {
 export async function openTodolino() {
   const cards: Card[] = [];
   const codes = new Map<string, URLSearchParams>();
-  let redirects: string[] = [], access = '', refresh = '', issued = 0, revoked = false;
+  let redirects: string[] = [], access = '', refresh = '', issued = 0, revoked = false, down = false;
   const read = (request: IncomingMessage) => new Promise<string>((resolve) => { let body = ''; request.on('data', (d) => (body += d)).on('end', () => resolve(body)); });
   const server = createServer(async (request, response) => {
     const address = new URL(request.url!, url), body = await read(request);
@@ -54,6 +54,7 @@ export async function openTodolino() {
     }
     if (address.pathname === '/mcp') {
       if (revoked || request.headers.authorization !== `Bearer ${access}`) return json(401, {});
+      if (down) return json(500, {});
       const { id, params } = JSON.parse(body);
       if (params.name === 'create_task') cards.push(params.arguments);
       return json(200, { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: JSON.stringify(params.name === 'list_projects' ? [PROJECT] : { id: 'card' }) }] } });
@@ -69,6 +70,8 @@ export async function openTodolino() {
     url, cards,
     /** Ended over there. */
     revoke: () => { revoked = true; },
+    /** The interface answers with errors, or again properly. */
+    fail: (now: boolean) => { down = now; },
     close: () => { server.closeAllConnections(); server.close(); },
   };
 }

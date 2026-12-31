@@ -52,6 +52,7 @@ h3 { font-size: 1rem; line-height: 1.25; font-weight: 700; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { touch-action: manipulation; }
 a { color: inherit; }
+::placeholder { color: var(--ink-soft); opacity: 1; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .soft { color: var(--ink-soft); font-size: 0.9rem; }
 /* Stands where content is about to appear. */

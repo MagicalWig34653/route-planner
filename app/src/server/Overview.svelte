@@ -15,11 +15,21 @@
     storage: { database_bytes: number; map_bytes: number; months: { month: string; server_bytes: number; s3_bytes: number }[] };
     version: string; your_address: string; your_country: string; countries_known: boolean;
   }
+
+  // Asked beside the rest: Todolino may be slow, and the page does not wait for it.
+  let feedback = $state<{ connected: boolean; broken?: boolean; unreachable?: boolean }>();
+  function load() {
+    api<NonNullable<typeof feedback>>('GET', '/api/admin/feedback').then((state) => (feedback = state), () => {});
+    return api<Overview>('GET', '/api/admin/overview');
+  }
+  const trouble = $derived(feedback?.broken ? 'Todolino nimmt nichts mehr an. Niemand kann gerade Rückmeldung senden: Öffne „Rückmeldungen“ und verbinde neu.'
+    : feedback?.unreachable ? 'Todolino antwortet gerade nicht, Rückmeldungen kommen zurzeit nicht an.' : '');
 </script>
 
 <Page title="Server verwalten" back={{ path: '/account', text: 'Konto' }} need="admin">
-  <Loaded load={() => api<Overview>('GET', '/api/admin/overview')}>
+  <Loaded {load}>
     {#snippet children(data)}
+      {#if trouble}<Note alert>{trouble}</Note>{/if}
       <ul>
         <Row icon="person" title="Konten" text="{count(data.accounts.total, 'Konto', 'Konten')}, davon {data.accounts.active_30_days.toLocaleString('de-DE')} in den letzten 30 Tagen aktiv" href="/server/accounts" />
         <Row icon="mail" title="Mails" text="Für Einladungen, Codes und Passwörter" href="/server/mail" />
