@@ -48,7 +48,7 @@ test('a guest reads from the sign-in who runs the server', async ({ service, mar
   await expect(tom.getByText('noch nicht angegeben')).toHaveCount(0);
   await expect(tom.getByRole('heading', { level: 1, name: LINK })).toBeFocused();
   await look(guest, '76-operator');
-  await tom.getByRole('link', { name: ABOUT }).click();
+  await tom.getByRole('link', { name: ABOUT }).last().click(); // the first belongs to the page underneath
   await expect(tom.getByRole('link', { name: 'Quellcode ansehen' })).toHaveAttribute('href', 'https://github.com/MagicalWig34653/route-planner');
   await look(guest, '77-about');
   await tom.getByRole('button', { name: 'Anmelden', exact: true }).click();
