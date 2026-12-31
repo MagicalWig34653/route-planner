@@ -3,6 +3,7 @@
 use crate::config::Config;
 use crate::countries::Countries;
 use crate::error::{Error, Result};
+use crate::feedback;
 use crate::links::{self, Sender};
 use crate::mapfiles::{MapFiles, Range, parse_range};
 use crate::proxy;
@@ -362,6 +363,7 @@ pub fn api(app: App) -> Router<App> {
         .merge(planning::routes())
         .merge(rides::routes())
         .merge(together::routes())
+        .merge(feedback::routes())
         .nest("/admin", admins)
         .route(
             "/shared-links",
@@ -377,6 +379,7 @@ pub fn router(app: App) -> Router {
     Router::new()
         .merge(connections::public_routes())
         .merge(mcp::routes())
+        .merge(feedback::public_routes())
         .route("/ready", get(ready))
         .route("/address-check/{question}", get(moving::prove))
         .route("/l/{file}", get(open_link))

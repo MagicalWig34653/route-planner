@@ -1,4 +1,6 @@
 <script lang="ts">
+  import FeedbackSheet from './feedback/FeedbackSheet.svelte';
+  import { feedback, lookForFeedback } from './feedback/feedback.svelte';
   import Confirm from './account/Confirm.svelte';
   import { confirmation } from './account/confirmation.svelte';
   import Moved from './account/Moved.svelte';
@@ -11,6 +13,7 @@
   import { settings } from './settings.svelte';
   import type { Map as MapLibre } from 'maplibre-gl';
   import { MediaQuery } from 'svelte/reactivity';
+  import { untrack } from 'svelte';
   import Button from './ui/Button.svelte';
   import { location, navigate, viewFor } from './ui/views.svelte';
 
@@ -37,6 +40,13 @@
     else if (failed) loading = undefined;
   });
 
+  const signedIn = $derived(!!session.me);
+  $effect(() => {
+    // Asked once after signing in, not on every page. What one person typed is not for the next.
+    if (signedIn) untrack(() => void lookForFeedback());
+    else Object.assign(feedback, { ready: false, open: false, draft: '' });
+  });
+
   // Without a connection the map still works; pages that need the account say so themselves.
   if (session.me === undefined) loadSession().catch(() => {});
 </script>
@@ -59,6 +69,7 @@
         {#if hasRides}<Button look="floating" icon="train" label="Deine Ausfahrten" onclick={() => navigate('/ride')} />{/if}
         {#if session.me === null}<Button look="floating" icon="person" label="Anmelden" onclick={() => navigate('/login')} children={roomy.current ? signInText : undefined} />
         {:else}<Button look="floating" icon="folder" label="Deine Routen" onclick={() => navigate('/routes')} children={roomy.current ? routesText : undefined} />{/if}
+        {#if feedback.ready}<Button look="floating" icon="chat" label="Rückmeldung geben" onclick={() => (feedback.open = true)} />{/if}
       </Planner>
     {/if}
     <MapSheet bind:open={choosingMap} />
@@ -88,6 +99,7 @@
 {/if}
 <!-- The page about moving leads over by itself. -->
 {#if session.me?.moved_to && location.path !== '/server/address'}<Moved to={session.me.moved_to} />{/if}
+<FeedbackSheet />
 {#if confirmation.answer}<Confirm answer={confirmation.answer} />{/if}
 
 <style>

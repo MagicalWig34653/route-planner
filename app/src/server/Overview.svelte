@@ -23,6 +23,7 @@
       <ul>
         <Row icon="person" title="Konten" text="{count(data.accounts.total, 'Konto', 'Konten')}, davon {data.accounts.active_30_days.toLocaleString('de-DE')} in den letzten 30 Tagen aktiv" href="/server/accounts" />
         <Row icon="mail" title="Mails" text="Für Einladungen, Codes und Passwörter" href="/server/mail" />
+        <Row icon="chat" title="Rückmeldungen" text="Was Leute schreiben, als Karten in Todolino" href="/server/feedback" />
         <Row icon="server" title="Speicher" text="Karten {size(data.storage.map_bytes)}, Datenbank {size(data.storage.database_bytes)}" href="/server/storage" />
         <Row icon="folder" title="Gesicherte Routen" text="{data.routes.toLocaleString('de-DE')} insgesamt. Welche das sind, sieht nur, wem sie gehören." />
         <Row icon="link" title="Adresse umziehen" text={window.location.host} href="/server/address" />

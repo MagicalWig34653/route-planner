@@ -2,6 +2,7 @@
   // A page over the map. The map stays as it is underneath.
   import { onMount, type Snippet } from 'svelte';
   import { askToSignIn, loadSession, session } from '../account/session.svelte';
+  import { feedback } from '../feedback/feedback.svelte';
   import Button from './Button.svelte';
   import Loaded from './Loaded.svelte';
   import Note from './Note.svelte';
@@ -22,7 +23,10 @@
 
 <div class="page">
   <div class={['inner', { notice: session.me?.moved_to, wide }]}>
-    <nav aria-label="Zurück"><Button look="plain" icon="back" onclick={() => navigate(back.path)}>{back.text}</Button>{#if session.me}{@render corner?.()}{/if}</nav>
+    <nav aria-label="Seite">
+      <Button look="plain" icon="back" onclick={() => navigate(back.path)}>{back.text}</Button>
+      {#if session.me}<div class="right">{@render corner?.()}{#if feedback.ready}<Button look="plain" icon="chat" label="Rückmeldung geben" onclick={() => (feedback.open = true)} />{/if}</div>{/if}
+    </nav>
     <header>
       <div><h1 bind:this={heading} tabindex="-1">{title}</h1>{#if session.me}{@render actions?.()}{/if}</div>
       {#if intro}<p class="soft">{intro}</p>{/if}
@@ -48,7 +52,8 @@
   /* Room for the notice about the new address (Moved.svelte). */
   .notice { padding-bottom: 14rem; }
   .wide { max-width: 78rem; }
-  nav { margin: 0 -1rem; display: flex; justify-content: space-between; }
+  nav { margin: 0 -1rem; display: flex; flex-wrap: wrap; justify-content: space-between; }
+  .right { display: flex; margin-left: auto; }
   header > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; }
   header { display: grid; gap: 0.35rem; }
   h1 { font-size: 1.7rem; outline: none; overflow-wrap: anywhere; }

@@ -23,6 +23,14 @@ Without an account the planner sets, moves and deletes points, keeps or reverses
 downloads GPX, shows surface, heights, big roads and ways out, and searches places. Nothing of that reaches the server;
 only a link for a bike computer stores the route there, for 30 days.
 
+## Feedback
+
+People with an account can send feedback from inside the app; each message becomes a card in a
+[Todolino](https://github.com/MagicalWig34653/todo) project. The person sees beforehand what goes along (name, page,
+version, and unless switched off device and screen), never places or training data. An admin connects it once under
+"Server verwalten" → "Rückmeldungen": enter the address of your Todolino, allow access there, pick one project. Without
+that the app offers no feedback. Assistants can send it too (`feedback_send`), after the person agreed.
+
 ## Riding together
 
 - **Invite by link, no account needed.** Somebody with an account saves a route and hands out a link, optionally with a

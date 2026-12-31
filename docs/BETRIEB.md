@@ -49,3 +49,10 @@ dann `scripts/restore-db.sh DATEI`.
 - Beim Update stoppt die alte Fassung, bevor die neue startet. Der Dienst ist dann einige Sekunden nicht erreichbar.
 - Es läuft genau eine Instanz.
 - Den Stack nie von Hand mit `docker stack deploy` ausrollen, sondern mit `update.sh --redeploy`.
+
+## Rückmeldungen nach Todolino
+
+- Einrichten: in der App unter „Server verwalten“ → „Rückmeldungen“ die Adresse des eigenen Todolino eintragen, dort den Zugriff erlauben und genau ein Projekt wählen. Der Routenplaner darf dann Projekte lesen und Karten schreiben.
+- Die Schlüssel liegen verschlüsselt in der Datenbank (mit `ROUTE_PLANNER_DATA_KEY`). Beenden: in der App „Verbindung trennen“ oder in Todolino bei den Verbindungen.
+- Läuft der Zugriff ab (90 Tage ohne Rückmeldung) oder wird er in Todolino beendet, steht auf derselben Seite „Neu verbinden“.
+- Der Server muss Todolino über HTTPS erreichen. Der Text der Leute steht in der Karte als Zitat; er ist eine Meldung, keine Anweisung an Agenten.
