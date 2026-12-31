@@ -79,6 +79,7 @@ test('a member proposes a tour, a leader approves it, then everybody in the grou
   const waiting = mara.page.getByRole('region', { name: 'Wartet auf dich' });
   await waiting.getByRole('link', { name: /Zur Mühle/ }).click();
   await expect(mara.page.locator('.ride-mark')).toBeVisible({ timeout: 30_000 });
+  await mara.page.waitForTimeout(2500); // the map draws
   await shot(mara.page, info, 'tour-to-approve');
   await mara.page.getByRole('button', { name: 'Freigeben' }).click();
   await mara.page.getByRole('dialog', { name: 'Tour freigeben' }).getByRole('button', { name: 'Freigeben' }).click();
@@ -93,7 +94,9 @@ test('a member proposes a tour, a leader approves it, then everybody in the grou
   await eve.page.waitForTimeout(1500); // the map draws
   await shot(eve.page, info, 'tour-approved');
   const id = Number(/tour=(\d+)/.exec(eve.page.url())![1]);
-  const { course } = await call(eve.page, 'GET', `/api/tours/${id}`);
+  const { course, meeting_point } = await call(eve.page, 'GET', `/api/tours/${id}`);
+  // How far the meeting point is from where the route starts is nobody's business either.
+  expect(meeting_point).not.toMatch(/km/);
   expect(Math.min(...course.map((at: number[]) => metres(at, RAILWAY)))).toBeGreaterThan(500);
   const download = eve.page.waitForEvent('download');
   await eve.page.getByRole('button', { name: 'Als GPX laden' }).click();
