@@ -72,7 +72,7 @@
 </script>
 
 <Page title="Routen" need="account" wide>
-  {#snippet corner()}<Button look="plain" icon="person" onclick={() => navigate('/account')}>Konto</Button>{/snippet}
+  {#snippet corner()}<Button look="plain" icon="group" onclick={() => navigate('/groups')}>Gruppen</Button><Button look="plain" icon="person" onclick={() => navigate('/account')}>Konto</Button>{/snippet}
   {#snippet actions()}<Button look="main" icon="plus" onclick={startNew}>Neue Route</Button>{/snippet}
   <Loaded load={loadShelf}>
     {#snippet children(shelf, reload)}

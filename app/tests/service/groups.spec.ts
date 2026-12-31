@@ -179,7 +179,7 @@ test('asking to join, the invitation link and the last leader', async ({ service
   await expect(eve.page.getByRole('button', { name: 'Beitreten' })).toHaveCount(0);
   await mara.page.getByRole('button', { name: 'Gruppe verwalten' }).click();
   await mara.page.getByRole('dialog').getByRole('button', { name: 'Einladungslink erstellen' }).click();
-  const link = await mara.page.getByRole('dialog').getByLabel('Link').inputValue();
+  const link = await mara.page.getByRole('dialog').getByLabel('Link', { exact: true }).inputValue();
   await shot(mara.page, info, 'group-manage');
   await eve.page.goto('about:blank');
   await eve.page.goto(link);
@@ -187,7 +187,8 @@ test('asking to join, the invitation link and the last leader', async ({ service
   await expect(eve.page.getByRole('list', { name: 'Mitglieder' })).toContainText('Eve');
 
   // The only leader cannot just go.
-  await mara.page.keyboard.press('Escape');
+  // Eve has joined meanwhile; without her the only leader could only delete the group.
+  await mara.page.reload();
   await mara.page.getByRole('button', { name: 'Gruppe verlassen' }).click();
   const leaving = mara.page.getByRole('dialog', { name: 'Gruppe verlassen' });
   await leaving.getByRole('button', { name: 'Verlassen' }).click();

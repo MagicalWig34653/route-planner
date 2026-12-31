@@ -50,8 +50,8 @@ function download(name: string, type: string, content: string) {
 
 const xml = (text: string) => text.replace(/[<>&"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
-export function downloadWay(name: string, way: LonLat[]) {
-  download('weg-zum-treffpunkt.gpx', 'application/gpx+xml', `<?xml version="1.0" encoding="UTF-8"?>
+export function downloadWay(name: string, way: LonLat[], file = 'weg-zum-treffpunkt.gpx') {
+  download(file, 'application/gpx+xml', `<?xml version="1.0" encoding="UTF-8"?>
 <gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="route-planner"><trk><name>${xml(name)}</name><trkseg>
 ${way.map(([lon, lat]) => `<trkpt lat="${lat}" lon="${lon}"/>`).join('\n')}
 </trkseg></trk></gpx>
