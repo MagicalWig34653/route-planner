@@ -145,5 +145,6 @@
 <style>
   .text { white-space: pre-line; overflow-wrap: anywhere; }
   .folders { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .folders > :global(button[aria-pressed='true']), .folders > :global(button[aria-pressed='true']:hover) { background: var(--selected); color: var(--on-selected); }
   .answer { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-left: auto; }
 </style>

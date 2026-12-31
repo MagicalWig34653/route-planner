@@ -84,7 +84,9 @@
   async function send() {
     const spot = spots?.[Number(chosen)];
     if (!spot) throw new ApiError('Wähle zuerst eine Route und einen Treffpunkt.', 'invalid', 400, 'at_m');
-    await api('POST', `/api/groups/${group}/tours`, { route_id: route, name, meeting_point: spotName(spot, spot.at_m), at_m: spot.at_m });
+    // A bare point is shown here by its kilometre; the group would read off it how far away the start is.
+    const meeting_point = spot.kind === 'point' ? 'Punkt an der Strecke' : spotName(spot, spot.at_m);
+    await api('POST', `/api/groups/${group}/tours`, { route_id: route, name, meeting_point, at_m: spot.at_m });
     await done();
     open = false;
   }
