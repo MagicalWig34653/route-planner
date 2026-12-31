@@ -3,6 +3,7 @@
   import { api } from '../account/api';
   import { Task } from '../account/task.svelte';
   import Button from '../ui/Button.svelte';
+  import Form from '../ui/Form.svelte';
   import Loaded from '../ui/Loaded.svelte';
   import Note from '../ui/Note.svelte';
   import Page from '../ui/Page.svelte';
@@ -21,6 +22,8 @@
   let name = $state('Gruppe');
   let folder = $state<number | null>(null);
   let proposing = $state(false), leaving = $state(false), chosen = $state.raw<Member>(), picking = $state(false);
+  /** Removing somebody is asked once more. */
+  let removing = $state(false);
   let managing = $state<Managed | null>(null);
 
   async function load() {
@@ -105,7 +108,7 @@
           <ul aria-label="Mitglieder">
             {#each group.people ?? [] as person (person.id)}
               <Row icon="person" title={person.is_you ? `${person.name} (du)` : person.name} text={person.role === 'leader' ? 'Verantwortlich' : undefined}
-                onclick={leader && !person.is_you ? () => { sheetTask.clear(); chosen = person; picking = true; } : undefined} />
+                onclick={leader && !person.is_you ? () => { sheetTask.clear(); removing = false; chosen = person; picking = true; } : undefined} />
             {/each}
           </ul>
         </Section>
@@ -120,23 +123,27 @@
       <Sheet title={chosen?.name ?? ''} bind:open={picking}>
         {#if chosen}
           {const person = $derived(chosen!)}
-          {#if sheetTask.message}<Note alert>{sheetTask.message}</Note>{/if}
-          <Button disabled={sheetTask.busy} onclick={async () => { if (await act(reload, 'PATCH', `/members/${person.id}`, { role: person.role === 'leader' ? 'member' : 'leader' }, sheetTask)) picking = false; }}>
-            {person.role === 'leader' ? 'Verantwortung nehmen' : 'Verantwortung geben'}
-          </Button>
-          <p class="soft">Wer verantwortlich ist, gibt Touren frei, nimmt Leute auf und kann die Gruppe ändern und löschen.</p>
-          <Button look="danger" icon="trash" disabled={sheetTask.busy} onclick={async () => { if (await act(reload, 'DELETE', `/members/${person.id}`, {}, sheetTask)) picking = false; }}>Aus der Gruppe entfernen</Button>
+          {#if removing}
+            <p>{person.name} sieht die Touren dann nicht mehr. Offene Vorschläge von {person.name} werden gelöscht.</p>
+            <Form task={sheetTask} danger action="Entfernen" submit={async () => { await api('DELETE', `/api/groups/${id}/members/${person.id}`); await reload(); picking = false; }} />
+          {:else}
+            {#if sheetTask.message}<Note alert>{sheetTask.message}</Note>{/if}
+            <Button disabled={sheetTask.busy} onclick={async () => { if (await act(reload, 'PATCH', `/members/${person.id}`, { role: person.role === 'leader' ? 'member' : 'leader' }, sheetTask)) picking = false; }}>
+              {person.role === 'leader' ? 'Verantwortung nehmen' : 'Verantwortung geben'}
+            </Button>
+            <p class="soft">Wer verantwortlich ist, gibt Touren frei, nimmt Leute auf und kann die Gruppe ändern und löschen.</p>
+            <Button look="danger" icon="trash" onclick={() => { sheetTask.clear(); removing = true; }}>Aus der Gruppe entfernen</Button>
+          {/if}
         {/if}
       </Sheet>
 
       <Sheet title="Gruppe verlassen" bind:open={leaving}>
         <p>Du siehst dann die Touren nicht mehr. Deine noch offenen Vorschläge werden gelöscht, freigegebene Touren bleiben in der Gruppe.</p>
-        {#if sheetTask.message}<Note alert>{sheetTask.message}</Note>{/if}
-        <Button look="danger" disabled={sheetTask.busy} onclick={() => sheetTask.run(async () => {
+        <Form task={sheetTask} danger action="Verlassen" submit={async () => {
           await api('POST', `/api/groups/${id}/leave`, {});
           leaving = false;
           navigate('/groups');
-        })}>Verlassen</Button>
+        }} />
       </Sheet>
     {/snippet}
   </Loaded>

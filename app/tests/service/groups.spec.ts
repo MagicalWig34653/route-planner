@@ -32,7 +32,7 @@ async function newGroup(mara: Person, service: Service, name: string, way: RegEx
   const sheet = page.getByRole('dialog', { name: 'Neue Gruppe' });
   await sheet.getByLabel('Name').fill(name);
   await sheet.getByLabel('Beschreibung').fill('Dienstags um sechs, gemütlich.');
-  await sheet.getByRole('radio', { name: way }).check({ force: true });
+  await sheet.getByRole('radio', { name: way }).check();
   await sheet.getByRole('button', { name: 'Gruppe anlegen' }).click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
   return page.url();
@@ -64,7 +64,7 @@ test('a member proposes a tour, a leader approves it, then everybody in the grou
   await sheet.getByLabel('Deine Route').selectOption({ label: 'Zur Mühle' });
   const meeting = sheet.getByRole('group', { name: 'Treffpunkt' });
   await expect(meeting.getByRole('radio').first()).toBeAttached({ timeout: 30_000 });
-  await meeting.getByRole('radio').first().check({ force: true });
+  await meeting.getByRole('radio').first().check();
   await shot(tom.page, info, 'group-propose');
   await sheet.getByRole('button', { name: 'Vorschlagen' }).click();
   await expect(tom.page.getByRole('region', { name: 'Deine Vorschläge' })).toContainText('Wartet auf Freigabe');

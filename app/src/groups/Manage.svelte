@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type Managed = 'group' | 'newFolder' | 'folder' | 'removeFolder' | 'remove';
+  export type Managed = 'group' | 'newFolder' | 'folder' | 'removeFolder' | 'endLink' | 'remove';
 </script>
 
 <script lang="ts">
@@ -18,7 +18,7 @@
   import { WAYS_IN, type Folder, type Group, type Joining } from './api';
 
   let { group, sheet = $bindable(), done }: { group: Group; sheet: Managed | null; done: () => Promise<void> } = $props();
-  const TITLES: Record<Managed, string> = { group: 'Gruppe verwalten', newFolder: 'Neuer Ordner', folder: 'Ordner ändern', removeFolder: 'Ordner löschen', remove: 'Gruppe löschen' };
+  const TITLES: Record<Managed, string> = { group: 'Gruppe verwalten', newFolder: 'Neuer Ordner', folder: 'Ordner ändern', removeFolder: 'Ordner löschen', endLink: 'Link beenden', remove: 'Gruppe löschen' };
   const task = new Task();
   let open = $state(false), name = $state(''), description = $state(''), join = $state<Joining>('open');
   let link = $state(''), folder = $state.raw<Folder>(), folderName = $state('');
@@ -41,11 +41,6 @@
     link = (await api<{ link: string }>('POST', `${path}/link`, {})).link;
     await done();
   });
-  const endLink = () => task.run(async () => {
-    await api('DELETE', `${path}/link`);
-    link = '';
-    await done();
-  });
   async function finish() {
     await done();
     sheet = null;
@@ -62,7 +57,7 @@
     <h3>Einladungslink</h3>
     {#if link}
       <CopyLink {link} hint="Wer ihn hat und ein Konto hier, ist gleich dabei." />
-      <Button look="plain" disabled={task.busy} onclick={endLink}>Link beenden</Button>
+      <Button look="plain" onclick={() => to('endLink')}>Link beenden</Button>
     {:else}
       <Button icon="link" disabled={task.busy} onclick={showLink}>{group.has_link ? 'Einladungslink zeigen' : 'Einladungslink erstellen'}</Button>
     {/if}
@@ -84,6 +79,9 @@
   {:else if sheet === 'removeFolder' && folder}
     <p>Der Ordner „{folder.name}“ verschwindet. Die Touren darin bleiben in der Gruppe.</p>
     <Form {task} danger action="Ordner löschen" submit={async () => { await api('DELETE', `${path}/folders/${folder!.id}`); await finish(); }} />
+  {:else if sheet === 'endLink'}
+    <p>Der Link geht dann nicht mehr. Wer schon dabei ist, bleibt in der Gruppe.</p>
+    <Form {task} danger action="Link beenden" submit={async () => { await api('DELETE', `${path}/link`); link = ''; await finish(); }} />
   {:else if sheet === 'remove'}
     <p>„{group.name}“ wird für alle gelöscht, mit Ordnern und Touren. Die Routen der Einzelnen bleiben. Das lässt sich nicht rückgängig machen.</p>
     <Form {task} danger action="Gruppe löschen" submit={async () => { await api('DELETE', path); sheet = null; navigate('/groups'); }} />
