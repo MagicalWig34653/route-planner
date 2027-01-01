@@ -4,6 +4,10 @@ Neueste oben. Jede Zeile: was gilt, warum, wann.
 
 | Datum | Entscheidung | Grund |
 |---|---|---|
+| 01.01.2027 | Café, Eis oder Wasser bleiben nach „Übernehmen“ am Punkt stehen, mit Name und Öffnungszeit, auch in gesicherten Routen und über MCP. Beim Verschieben des Punkts fallen sie weg. Gespeichert wird das als zweiter Teil hinter der Route | Der Stopp war der Wunsch. Die Fassung davor lehnt unbekannte Felder ab; so öffnet sie die Routen auch nach `--rollback` (ohne den Stopp) |
+| 01.01.2027 | Stopps, die laut OpenStreetMap in diesem Monat nicht offen sind, bleiben in den Vorschlägen und tragen einen Hinweis; Tage und Uhrzeiten werden nicht ausgewertet. Ein Hinweis erscheint auch ab 15 % Steigung und bei mehr als einem Zehntel auf großer Straße | Die Angaben sind von Freiwilligen und oft unvollständig: warnen statt aussortieren |
+| 01.01.2027 | Solange Vorschläge da sind, bedeckt das Blatt am Handy höchstens 58 % und wird dann gescrollt; „Übernehmen“ steht über Belag und Nebenzahlen | Sonst sah man auf kleinen Handys die Runde nicht, bevor man sie übernahm |
+| 01.01.2027 | Eine laufende Suche lässt sich abbrechen; ein KI-Wunsch zählt dann trotzdem | Die KI ist in dem Moment schon gefragt und wird bezahlt |
 | 01.01.2027 | Hinzufügen und Kopieren im Trainingskalender tragen eine Kennung. Kommt die Antwort nicht an, sagt die App, dass es geklappt haben kann; ein neuer Versuch legt nichts doppelt an | Unterwegs reißt die Verbindung oft ab. Wer dann noch einmal tippt, will ein Training und nicht zwei |
 | 01.01.2027 | Was im Trainingsformular steht, liegt auf dem Gerät, bis es gesichert ist; Abmelden löscht es. Ansicht und Tag des Kalenders überstehen das Neuladen | Das Handy beendet Apps im Hintergrund. Niemand soll Schritte zweimal eintippen |
 | 01.01.2027 | Trainings und Vorlagen liegen in einer Tabelle; eine Vorlage ist ein Training ohne Tag. Einplanen heißt kopieren, spätere Änderungen an der Vorlage ändern Geplantes nicht | Gleicher Inhalt, gleiche Seiten, gleiche Regeln. Niemand soll sich durch eine Änderung an der Vorlage die Woche verstellen |

@@ -127,6 +127,8 @@ Bleibt so:
 - Die Grenze gilt je Konto. Wer mehrere Konten hat, hat mehrere Grenzen; ein Gesamtdeckel für den Server fehlt.
 - Der KI-Schlüssel ist eine Umgebungsvariable (`.env`, sichtbar für die, die den Server verwalten), kein Docker-Secret. `ROUTE_PLANNER_AI_KEY_FILE` geht, ist in den Skripten aber nicht verdrahtet.
 
+Nachtrag 01.01.2027: Punkte tragen jetzt Name und Öffnungszeit ihres Stopps. Beides kommt vom Client und wird begrenzt (100 und 300 Zeichen, keine unsichtbaren Zeichen), nur als Text angezeigt und nicht in GPX-Dateien geschrieben. Wer gemeinsam plant, sieht es wie den Rest der Route. Abbrechen in der App setzt keinen Zähler zurück. Der Speicherbedarf je Route bleibt unter derselben Obergrenze.
+
 Nicht geprüft: ein echter Aufruf der Claude API, das Verhalten unter vielen gleichzeitigen Suchen, ein Abgleich der Abhängigkeiten (`cargo audit`, `npm audit`; neue Abhängigkeiten gibt es nicht).
 
 ## Nachtrag 01.01.2027: Trainingskalender
