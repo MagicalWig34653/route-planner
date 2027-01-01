@@ -39,6 +39,9 @@ valid() { # KEY VALUE
       [[ $2 =~ ^[^:\$\"\'\#\ ]+$ ]] || { echo "Trage einen Ordner ohne Leerzeichen und Sonderzeichen ein."; return 1; } ;;
     ROUTE_PLANNER_TRUSTED_PROXIES)
       [[ $2 =~ ^[0-9A-Fa-f:.,\ ]*$ ]] || { echo "Trage einzelne IP-Adressen ein, durch Komma getrennt."; return 1; } ;;
+    ROUTE_PLANNER_CHANNEL)
+      # Installations from before this setting have none and stay rolling.
+      [[ $2 =~ ^(stable|rolling)?$ ]] || { echo "Der Stand ist stable (stabil) oder rolling (fortlaufend)."; return 1; } ;;
     ROUTE_PLANNER_NODE)
       docker node inspect "$2" >/dev/null 2>&1 || { echo "Diesen Node gibt es im Swarm nicht: $2 (Liste: docker node ls)"; return 1; } ;;
     DB_HOST)
@@ -53,13 +56,45 @@ valid() { # KEY VALUE
 
 image_name() { local name; name="$(env_value ROUTE_PLANNER_IMAGE)"; echo "${name:-$DEFAULT_IMAGE}"; }
 
-newest_tag() {
-  local image revision
-  image="$(image_name)"
-  docker pull -q "$image:latest" >/dev/null || fail "Die neueste Fassung ($image:latest) ließ sich nicht holen. Es wurde nichts geändert."
-  revision="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image:latest")"
-  [[ $revision =~ ^[0-9a-f]{7,40}$ ]] || fail "$image:latest nennt keine Fassung. Es wurde nichts geändert."
+# Channels: `stable` follows the image tag a release sets, `rolling` every tested state of main (`latest`).
+# shortcut: both channels take the newest operating files of the branch deploy; if a release must pin them, tag
+# the branch per release as newsletter-rs does.
+channel_tag() { [ "$(env_value ROUTE_PLANNER_CHANNEL)" = stable ] && echo stable || echo latest; }
+
+# For setup.sh, before anything is written: asks in a terminal, sets CHANNEL, refuses stable without a release.
+choose_channel() { # YES
+  local image="${ROUTE_PLANNER_IMAGE:-$DEFAULT_IMAGE}"
+  if [ -z "$CHANNEL" ] && [ "$1" = 0 ] && [ -t 0 ]; then
+    echo "Welcher Stand? fortlaufend: jede geprüfte Neuerung. stabil: nur Veröffentlichungen."
+    read -r -p "Stand (fortlaufend/stabil) [fortlaufend]: " CHANNEL
+  fi
+  case "$CHANNEL" in
+    ''|rolling|fortlaufend) CHANNEL=rolling ;;
+    stable|stabil) CHANNEL=stable ;;
+    *) fail "Diesen Stand gibt es nicht ($CHANNEL): stable (stabil) oder rolling (fortlaufend). Es wurde nichts geändert." ;;
+  esac
+  [ "$CHANNEL" != stable ] || docker pull -q "$image:stable" >/dev/null 2>&1 ||
+    fail "Es gibt noch keine stabile Fassung ($image:stable). Nimm --channel rolling. Es wurde nichts geändert."
+}
+
+newest_tag() { # IMAGE_TAG (latest or stable)
+  local ref revision
+  ref="$(image_name):$1"
+  docker pull -q "$ref" >/dev/null || fail "Die neueste Fassung ($ref) ließ sich nicht holen. Es wurde nichts geändert."
+  revision="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$ref")"
+  [[ $revision =~ ^[0-9a-f]{7,40}$ ]] || fail "$ref nennt keine Fassung. Es wurde nichts geändert."
   echo "${revision:0:7}"
+}
+
+built_at() { docker image inspect --format '{{.Created}}' "$(image_name):$1" 2>/dev/null; }
+# A change to stable, or a release moved back, never downgrades unasked (--tag and --rollback do).
+keep_newer_than_release() {
+  local running
+  [ "$(channel_tag)" = stable ] && switching || return 0
+  running="$(built_at "$CURRENT")" || return 0
+  [[ $(built_at stable) < $running ]] || return 0
+  dc_note "Die stabile Fassung $TAG ist älter als die laufende $CURRENT. Es bleibt bei $CURRENT, bis eine neuere erscheint."
+  TAG="$CURRENT"
 }
 
 # A version this server built itself, before there were published images, gets the name compose asks for.
@@ -97,8 +132,11 @@ choose_version() {
   elif [ -n "$DC_TAG" ] && [ "$DC_TAG" != latest ]; then
     TAG="$DC_TAG"
     [[ ! $TAG =~ ^[0-9a-f]{8,40}$ ]] || TAG="${TAG:0:7}"
+  elif [ "$DC_TAG" = latest ]; then
+    TAG="$(newest_tag latest)"
   else
-    TAG="$(newest_tag)"
+    TAG="$(newest_tag "$(channel_tag)")"
+    keep_newer_than_release
   fi
 }
 switching() { [ -n "$CURRENT" ] && [ "$CURRENT" != "$TAG" ]; }
@@ -131,7 +169,11 @@ apply_settings() { # CHECK APPLY CHANGE...
     cp "$ENV_FILE" "$backup"
     for change in "$@"; do set_env "${change%%=*}" "${change#*=}"; done
     echo "Gespeichert. Die bisherigen Werte stehen in $backup."
-    [ "$apply" = 1 ] || echo "Damit es gilt: $UPDATE_SCRIPT --redeploy"
+    if [[ "$*" == ROUTE_PLANNER_CHANNEL=* && $# = 1 ]]; then
+      echo "Der gewählte Stand gilt ab dem nächsten $UPDATE_SCRIPT."
+    else
+      [ "$apply" = 1 ] || echo "Damit es gilt: $UPDATE_SCRIPT --redeploy"
+    fi
   elif [ "$check$apply" = 00 ]; then
     for key in $KEYS; do echo "$key=$(env_value "$key")"; done
   fi

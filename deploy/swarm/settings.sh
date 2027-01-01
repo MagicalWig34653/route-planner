@@ -15,13 +15,15 @@
 #   ROUTE_PLANNER_CACHE_MB          Obergrenze des Zwischenspeichers für Karten aus S3, in Megabyte
 #   ROUTE_PLANNER_ACCOUNT_MB        Platz für die Routen eines Kontos, in Megabyte
 #   ROUTE_PLANNER_TRUSTED_PROXIES   Proxys mit öffentlicher Adresse, durch Komma getrennt; darf leer sein
+#   ROUTE_PLANNER_CHANNEL           stable (nur Veröffentlichungen) oder rolling (jede geprüfte Neuerung);
+#                                   gilt ab dem nächsten update.sh
 #   ROUTE_PLANNER_NODE              Node, auf dem der Routenplaner läuft (ID aus docker node ls)
 #   DB_HOST DB_PORT DB_NAME DB_USER vorhandene MariaDB
 set -euo pipefail
 # shellcheck source=deploy/swarm/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-KEYS="ROUTE_PLANNER_PUBLIC_URL ROUTE_PLANNER_PORT ROUTE_PLANNER_MAP_DIR ROUTE_PLANNER_CACHE_MB ROUTE_PLANNER_ACCOUNT_MB ROUTE_PLANNER_TRUSTED_PROXIES ROUTE_PLANNER_NODE DB_HOST DB_PORT DB_NAME DB_USER"
+KEYS="ROUTE_PLANNER_PUBLIC_URL ROUTE_PLANNER_PORT ROUTE_PLANNER_MAP_DIR ROUTE_PLANNER_CACHE_MB ROUTE_PLANNER_ACCOUNT_MB ROUTE_PLANNER_TRUSTED_PROXIES ROUTE_PLANNER_NODE DB_HOST DB_PORT DB_NAME DB_USER ROUTE_PLANNER_CHANNEL"
 UPDATE_SCRIPT=deploy/swarm/update.sh
 CHECK=0 APPLY=0 CHANGES=() PW_FILE=""
 while [ $# -gt 0 ]; do
