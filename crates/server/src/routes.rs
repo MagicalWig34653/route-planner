@@ -48,7 +48,9 @@ fn done() -> Json<Value> {
 }
 
 /// Tells "leave the folder as it is" (missing) from "no folder" (null).
-fn given<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<Option<Option<u64>>, D::Error> {
+pub fn given<'de, D: Deserializer<'de>>(
+    d: D,
+) -> std::result::Result<Option<Option<u64>>, D::Error> {
     Option::deserialize(d).map(Some)
 }
 
@@ -112,7 +114,7 @@ const SUMMARY: &str = "id, IF(routes.user_id = ?, folder_id, NULL) AS folder_id,
 const MINE: &str = "(routes.user_id = ? OR EXISTS (SELECT 1 FROM route_editors e JOIN users o ON o.id = routes.user_id \
     AND NOT o.is_blocked WHERE e.route_id = routes.id AND e.user_id = ?))";
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct Surfaces {
     asphalt: u32,
     rough: u32,
@@ -121,7 +123,7 @@ pub struct Surfaces {
 }
 
 /// What a list shows of a route.
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct Summary {
     pub id: u64,
     pub folder_id: Option<u64>,
@@ -216,6 +218,28 @@ pub async fn list(db: &MySqlPool, user_id: u64) -> Result<Vec<Summary>> {
     Ok(routes)
 }
 
+/// Those of these routes the person owns or plans along with.
+pub async fn some(db: &MySqlPool, user_id: u64, ids: &HashSet<u64>) -> Result<Vec<Summary>> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let marks = vec!["?"; ids.len()].join(", ");
+    let mut q = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "SELECT {SUMMARY} FROM routes WHERE {MINE} AND id IN ({marks})"
+    )));
+    for _ in 0..4 {
+        q = q.bind(user_id);
+    }
+    for id in ids {
+        q = q.bind(*id);
+    }
+    q.fetch_all(db)
+        .await?
+        .into_iter()
+        .map(Summary::try_from)
+        .collect()
+}
+
 #[derive(Serialize, sqlx::FromRow)]
 pub struct Folder {
     pub id: u64,
@@ -276,7 +300,7 @@ async fn own_folder(db: &mut MySqlConnection, user_id: u64, folder: Option<u64>)
 }
 
 /// One after the other, so that nobody gets past the limits.
-async fn lock_account(db: &mut MySqlConnection, user_id: u64) -> Result<()> {
+pub async fn lock_account(db: &mut MySqlConnection, user_id: u64) -> Result<()> {
     sqlx::query("SELECT id FROM users WHERE id = ? FOR UPDATE")
         .bind(user_id)
         .execute(db)
@@ -480,7 +504,7 @@ async fn lock_own(db: &mut MySqlConnection, user_id: u64, ids: &[u64]) -> Result
     }
 }
 
-fn among(q: &mut QueryBuilder<sqlx::MySql>, ids: &[u64]) {
+pub fn among(q: &mut QueryBuilder<sqlx::MySql>, ids: &[u64]) {
     q.push(" AND id IN (");
     let mut list = q.separated(", ");
     for id in ids {

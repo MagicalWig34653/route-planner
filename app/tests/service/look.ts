@@ -13,7 +13,7 @@ export async function look(person: Person, name: string, within?: string) {
     await page.evaluate((zoom) => (document.documentElement.style.fontSize = zoom === 1 ? '' : `${zoom * 106.25}%`), zoom);
     await page.evaluate(() => new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next)))); // the layout follows
     // (A switch is drawn small but hit all around it.)
-    const found = await page.evaluate((within) => {
+    const measure = () => page.evaluate((within) => {
       const layer = (within ? document.querySelector(within) : null) ?? document.querySelector('dialog[open]') ?? [...document.querySelectorAll('.page')].at(-1) ?? document.body;
       const parts = (what: string) => [...layer.querySelectorAll<HTMLInputElement>(what)].filter((e) => !e.disabled && e.checkVisibility({ visibilityProperty: true }));
       return {
@@ -23,7 +23,8 @@ export async function look(person: Person, name: string, within?: string) {
         nameless: parts('button, input:not([aria-hidden])').filter((e) => !e.textContent && !e.getAttribute('aria-label') && !e.labels?.length).length,
       };
     }, within);
-    expect(found, `${name} at ${width}${zoom === 1 ? '' : ', large text'}`).toEqual({ sticksOut: false, small: [], squeezed: [], nameless: 0 });
+    // A page that is built differently on phones follows its new width a moment later on a busy computer.
+    await expect.poll(measure, `${name} at ${width}${zoom === 1 ? '' : ', large text'}`).toEqual({ sticksOut: false, small: [], squeezed: [], nameless: 0 });
     if (!process.env.SHOTS || test.info().project.name !== 'desktop' || width === 320 || zoom !== 1) continue;
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme });

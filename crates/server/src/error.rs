@@ -59,7 +59,7 @@ impl Error {
             Error::Forbidden(m) | Error::TooLarge(m) => (*m).into(),
             Error::NotFound => "Das gibt es hier nicht (mehr).".into(),
             Error::ChangedElsewhere => {
-                "Diese Route wurde inzwischen auf einem anderen Gerät geändert.".into()
+                "Das wurde inzwischen auf einem anderen Gerät geändert.".into()
             }
             Error::TooMany { seconds } if *seconds < 90 => {
                 format!("Das waren viele Versuche. Bitte warte {seconds} Sekunden.").into()

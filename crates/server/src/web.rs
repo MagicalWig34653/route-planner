@@ -13,7 +13,7 @@ use crate::storage::Storage;
 use crate::traffic::{Counted, Traffic};
 use crate::{
     account, admin, connections, export, loops, mcp, moving, operator, planning, register, rides,
-    routes, signin, together, wishes,
+    routes, signin, together, training, wishes,
 };
 use axum::body::Body;
 use axum::extract::{
@@ -366,6 +366,7 @@ pub fn api(app: App) -> Router<App> {
         .merge(rides::routes())
         .merge(together::routes())
         .merge(feedback::routes())
+        .merge(training::routes())
         .merge(operator::routes())
         .nest("/admin", admins)
         .route(

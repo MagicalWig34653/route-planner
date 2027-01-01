@@ -2,7 +2,8 @@
 import { navigate } from '../ui/views.svelte';
 import { api, ApiError } from './api';
 import { forgetPersonal } from '../offline/store';
-import { dropDraft } from '../feedback/feedback.svelte';
+import { dropDraft as dropFeedback } from '../feedback/feedback.svelte';
+import { dropDraft as dropWorkout } from '../training/draft';
 
 interface User { name: string; email: string; is_admin: boolean }
 /** moved_to: the service has a new address and this is the old one. */
@@ -61,7 +62,10 @@ export async function loadSession() {
     session.me = await api<Me>('GET', '/api/me');
     remember(true);
     // Somebody else signed in without the one before signing out.
-    if (before && before.user.email !== session.me.user.email) forget();
+    if (before && before.user.email !== session.me.user.email) {
+      forget();
+      dropWorkout();
+    }
     try {
       localStorage.setItem(LAST, JSON.stringify(session.me));
     } catch { /* no storage: without network the pages ask to try again */ }
@@ -73,7 +77,8 @@ export async function loadSession() {
 
 export async function signOut() {
   await api('POST', '/api/logout', {});
-  dropDraft();
+  dropFeedback();
+  dropWorkout();
   signedOut();
   navigate('/');
 }

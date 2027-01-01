@@ -1,8 +1,9 @@
-//! Everything of an account to take along: each route as a GPX file in its folder, and what is known about the person.
+//! Everything of an account to take along: each route as a GPX file in its folder, the training, and what is known about the person.
 
 use crate::error::{Error, Result};
 use crate::routes;
 use crate::sessions::SignedIn;
+use crate::training;
 use crate::web::App;
 use axum::Router;
 use axum::body::Body;
@@ -122,6 +123,10 @@ async fn write(
         folders.len()
     )
     .map_err(failed)?;
+    if let Some(text) = training::as_text(&app.db, user.id).await? {
+        zip.start_file("Training.txt", options).map_err(failed)?;
+        zip.write_all(text.as_bytes()).map_err(failed)?;
+    }
     let folders: HashMap<u64, String> = folders
         .into_iter()
         .map(|f| (f.id, file_name(&f.name)))

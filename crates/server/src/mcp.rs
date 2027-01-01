@@ -12,6 +12,7 @@ use crate::planning;
 use crate::rides;
 use crate::routes;
 use crate::sessions::SignedIn;
+use crate::training;
 use crate::web::{self, App, Caller};
 use crate::wishes::{self, Wish};
 use axum::body::Body;
@@ -43,6 +44,8 @@ enum Does {
     ShareLink,
     SendFeedback,
     ReadRide,
+    ReadTraining,
+    ReadTemplates,
 }
 
 struct Tool {
@@ -70,6 +73,42 @@ fn name() -> Value {
 }
 fn id_and_name() -> Value {
     json!({"id": {"type": "integer"}, "name": {"type": "string"}})
+}
+
+/// What a workout consists of; `all` of it has to be there for a new one.
+fn workout(all: bool) -> Value {
+    let step = json!({
+        "type": "object",
+        "properties": {
+            "name": {"type": "string", "maxLength": 60, "description": "What to do, like Einfahren"},
+            "seconds": {"type": "integer", "minimum": 1},
+            "zone": {"type": "integer", "minimum": 1, "maximum": 5,
+                "description": "1 very easy, 2 easy (can talk), 3 moderate, 4 fast, 5 hard"},
+        },
+        "required": ["seconds", "zone"],
+    });
+    let repeated = json!({
+        "type": "object",
+        "description": "These steps one after the other, so many times",
+        "properties": {
+            "times": {"type": "integer", "minimum": 2, "maximum": 50},
+            "steps": {"type": "array", "items": step, "minItems": 1, "maxItems": 10},
+        },
+        "required": ["times", "steps"],
+    });
+    let mut a = json!({
+        "name": {"type": "string", "maxLength": 100},
+        "notes": {"type": "string", "maxLength": 2000, "optional": true},
+        "steps": {"type": "array", "items": {"anyOf": [step, repeated]}, "maxItems": 50, "optional": true},
+        "route_id": {"type": ["integer", "null"], "optional": true},
+    });
+    if !all {
+        a["name"]["optional"] = json!(true);
+    }
+    a
+}
+fn day() -> Value {
+    json!({"type": "string", "format": "date"})
 }
 
 const TOOLS: &[Tool] = &[
@@ -315,6 +354,82 @@ const TOOLS: &[Tool] = &[
         arguments: nothing,
     },
     Tool {
+        name: "training_read",
+        needs: Access::Read,
+        does: Does::ReadTraining,
+        is_grave: false,
+        description: "The training calendar between two days (like 2027-01-04, at most 100 days): workouts with their steps, \
+            minutes, load (minutes times zone) and route. A workout without steps takes as long as its route.",
+        arguments: || json!({"from": day(), "to": day()}),
+    },
+    Tool {
+        name: "training_templates",
+        needs: Access::Read,
+        does: Does::ReadTemplates,
+        is_grave: false,
+        description: "The person's own workout templates, and starters everybody has. Plan an own one with workout_copy, a \
+            starter by handing its content to workout_create.",
+        arguments: nothing,
+    },
+    Tool {
+        name: "workout_create",
+        needs: Access::Write,
+        does: Does::Ask(Method::POST, "/training/workouts"),
+        is_grave: false,
+        description: "Plan a workout on a day, or with day null keep it as a template. Needs steps, a route, or both.",
+        arguments: || {
+            let mut a = workout(true);
+            a["day"] = json!({"type": ["string", "null"], "format": "date"});
+            a
+        },
+    },
+    Tool {
+        name: "workout_change",
+        needs: Access::Write,
+        does: Does::Ask(Method::PATCH, "/training/workouts/{id}"),
+        is_grave: false,
+        description: "Move a workout to another day, or change its content. Only what is given changes; steps are replaced as \
+            a whole. version as training_read gave it, needed for everything but the day.",
+        arguments: || {
+            let mut a = workout(false);
+            a["id"] = json!({"type": "integer"});
+            a["day"] = json!({"type": "string", "format": "date", "optional": true});
+            a["version"] = json!({"type": "integer", "optional": true});
+            a
+        },
+    },
+    Tool {
+        name: "workout_copy",
+        needs: Access::Write,
+        does: Does::Ask(Method::POST, "/training/workouts/{id}/copy"),
+        is_grave: false,
+        description: "The same workout, or a template, on further days; template true also keeps it as a template.",
+        arguments: || {
+            json!({
+                "id": {"type": "integer"},
+                "days": {"type": "array", "items": day(), "maxItems": 60, "optional": true},
+                "template": {"type": "boolean", "default": false, "optional": true},
+            })
+        },
+    },
+    Tool {
+        name: "week_copy",
+        needs: Access::Write,
+        does: Does::Ask(Method::POST, "/training/weeks/copy"),
+        is_grave: false,
+        description: "All workouts of the seven days from \"from\" on once more, from \"to\" on. Weeks start on Monday. What \
+            is planned there already stays.",
+        arguments: || json!({"from": day(), "to": day()}),
+    },
+    Tool {
+        name: "workouts_delete",
+        needs: Access::Write,
+        does: Does::Ask(Method::DELETE, "/training/workouts"),
+        is_grave: true,
+        description: "Delete workouts or templates for good.",
+        arguments: ids,
+    },
+    Tool {
         name: "feedback_send",
         needs: Access::Write,
         does: Does::SendFeedback,
@@ -430,6 +545,8 @@ fn described(tool: &Tool) -> Value {
             | Does::ListRoutes
             | Does::ReadRoute
             | Does::ReadRide
+            | Does::ReadTraining
+            | Does::ReadTemplates
             | Does::WriteGpx
             | Does::FindRounds
     );
@@ -500,7 +617,7 @@ async fn receive(
                 "protocolVersion": version,
                 "capabilities": {"tools": {}},
                 "serverInfo": {"name": "route-planner", "title": "Routenplaner", "version": env!("CARGO_PKG_VERSION")},
-                "instructions": "Bike routes of one person. Answer in their language; metres become kilometres, minutes hours.",
+                "instructions": "Bike routes and planned training of one person. Answer in their language; metres become kilometres, minutes hours.",
             }))
         }
         "ping" => Ok(json!({})),
@@ -599,6 +716,14 @@ async fn call(
             }
             Ok(ride)
         }
+        Does::ReadTraining => {
+            let text = |name: &str| arguments[name].as_str().unwrap_or_default();
+            let workouts = training::plan(&app.db, user_id, text("from"), text("to")).await?;
+            Ok(training::without_pictures(json!({"workouts": workouts})))
+        }
+        Does::ReadTemplates => Ok(training::without_pictures(
+            training::templates(&app.db, user_id).await?,
+        )),
         Does::PlanRoute => {
             let id = planning::plan(app, user_id, arguments).await?;
             read_route(app, user_id, id).await

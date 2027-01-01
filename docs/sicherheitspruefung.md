@@ -128,3 +128,12 @@ Bleibt so:
 - Der KI-Schlüssel ist eine Umgebungsvariable (`.env`, sichtbar für die, die den Server verwalten), kein Docker-Secret. `ROUTE_PLANNER_AI_KEY_FILE` geht, ist in den Skripten aber nicht verdrahtet.
 
 Nicht geprüft: ein echter Aufruf der Claude API, das Verhalten unter vielen gleichzeitigen Suchen, ein Abgleich der Abhängigkeiten (`cargo audit`, `npm audit`; neue Abhängigkeiten gibt es nicht).
+
+## Nachtrag 01.01.2027: Trainingskalender
+
+Am Quelltext geprüft: Anfragen der App und Werkzeuge für KI rund um Trainings und Vorlagen. Keine Funde.
+
+- Jede Abfrage ist an das angemeldete Konto gebunden. Fremde Trainings und fremde Routen gelten als „gibt es nicht“ (`crates/server/tests/training.rs`, `nobody_gets_to_the_training_of_somebody_else`).
+- Eine KI, die nur ansehen darf, kann nichts anlegen, ändern oder löschen (`an_assistant_reads_and_changes_the_plan`).
+- Anzahl, Länge und Inhalt sind begrenzt; gleichzeitige Anfragen eines Kontos warten aufeinander, sodass die Grenzen halten.
+- Mit dem Konto verschwinden auch Trainings und Vorlagen. Wer alles mitnimmt, bekommt sie als Textdatei.
