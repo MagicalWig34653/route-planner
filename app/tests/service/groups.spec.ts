@@ -307,7 +307,7 @@ test('from a group the data protection page says what groups keep, and leads bac
   await expect(page.getByText('Freigegebene Touren bleiben in der Gruppe')).toBeVisible();
   await groups.scrollIntoViewIfNeeded();
   await shot(page, info, 'group-privacy');
-  await page.getByRole('button', { name: 'Feierabendrunde', exact: true }).last().click();
+  await page.getByRole('button', { name: 'Gruppe', exact: true }).last().click(); // the way back keeps the name of the view
   await expect(page.getByRole('heading', { level: 1, name: 'Feierabendrunde' })).toBeVisible();
   expect(page.url()).toBe(group);
 });
