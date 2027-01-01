@@ -52,8 +52,8 @@
       <Note icon="warning">{#if steep}Steil: bis {round.steepest_percent} %.{/if} {#if busyRoad}{length(round.big_road_m)} auf großer Straße.{/if}</Note>
     {/if}
     {#if round.passes.length}<Note icon="warning">Über {round.passes.join(' und ')}: Pässe können im Winter gesperrt sein.</Note>{/if}
-    <!-- Right after what to know, so that a small phone shows it without a pull. -->
-    <Button look="main" icon="check" disabled={rounds.busy} onclick={ontake}>Übernehmen</Button>
+    <!-- Stays at the lower edge while its place is further down, however much there is to read above. -->
+    <div class="take"><Button look="main" icon="check" disabled={rounds.busy} onclick={ontake}>Übernehmen</Button></div>
     <SurfaceBar shares={round.surfaces} />
     {#if (!steep && round.steepest_percent !== null) || (!busyRoad && round.big_road_m > 0)}
       <p class="soft">
@@ -80,7 +80,11 @@
 </section>
 
 <style>
-  section, .round { display: grid; gap: 0.6rem; }
+  section { display: grid; gap: 0.6rem; }
+  /* not a grid: what sticks may travel over all of it */
+  .round { display: flex; flex-direction: column; gap: 0.6rem; }
+  .take { display: grid; position: sticky; bottom: env(safe-area-inset-bottom); padding-block: 0.25rem; background: var(--surface); }
+  header :global(button) { flex: none; white-space: nowrap; }
   header { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
   .name { font-weight: 700; }
   .figures { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 1rem; }
