@@ -608,13 +608,17 @@ fn length(seconds: u32) -> String {
     .join(" ")
 }
 
-/// Plan and templates as a text people can read.
-pub async fn as_text(db: &MySqlPool, user_id: u64) -> Result<String> {
+/// Plan and templates as a text people can read, if there are any.
+pub async fn as_text(db: &MySqlPool, user_id: u64) -> Result<Option<String>> {
+    let workouts = all(db, user_id).await?;
+    if workouts.is_empty() {
+        return Ok(None);
+    }
     let mut text = String::from("Dein Training\r\n");
     let mut line = |indent: &str, content: std::fmt::Arguments| {
         let _ = write!(text, "{indent}{content}\r\n");
     };
-    for w in all(db, user_id).await? {
+    for w in workouts {
         let day = match &w.day {
             Some(day) => date(day)?.strftime("%d.%m.%Y").to_string(),
             None => "Vorlage".into(),
@@ -645,7 +649,7 @@ pub async fn as_text(db: &MySqlPool, user_id: u64) -> Result<String> {
             line("  ", format_args!("{note}"));
         }
     }
-    Ok(text)
+    Ok(Some(text))
 }
 
 // ---- requests of the app ----

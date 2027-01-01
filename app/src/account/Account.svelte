@@ -144,7 +144,7 @@
         {/if}
       </Section>
 
-      <Section title="Verbundene KI" hint="Claude, ChatGPT und andere können deine Routen nachschlagen und ordnen, wenn du sie lässt.">
+      <Section title="Verbundene KI" hint="Claude, ChatGPT und andere können deine Routen und dein Training nachschlagen und ändern, wenn du sie lässt.">
         {#if security.connections.length}
           <ul>
             {#each security.connections as connection (connection.id)}
@@ -157,7 +157,7 @@
         <Button icon="spark" onclick={() => show('connect')}>KI verbinden</Button>
       </Section>
 
-      <Section title="Alles mitnehmen" hint="Alle Routen als GPX-Dateien in ihren Ordnern, dazu deine Kontodaten.">
+      <Section title="Alles mitnehmen" hint="Alle Routen als GPX-Dateien in ihren Ordnern, dazu dein Training und deine Kontodaten.">
         <Button icon="download" onclick={() => window.location.assign('/api/account/export')}>Alles herunterladen</Button>
       </Section>
 
@@ -216,7 +216,7 @@
           <p>Trage diesen Link in den Einstellungen deiner KI als neuen Konnektor ein. Danach öffnet sich diese App, und du entscheidest, was die KI darf.</p>
           <CopyLink link="{window.location.origin}/mcp" hint="Er enthält nichts Geheimes. Ohne deine Zustimmung kommt niemand hinein." />
         {:else if sheet === 'remove'}
-          <p>Dein Konto und alles darin wird sofort gelöscht, auch deine gesicherten Routen. Das lässt sich nicht rückgängig machen.</p>
+          <p>Dein Konto und alles darin wird sofort gelöscht, auch deine gesicherten Routen und dein Training. Das lässt sich nicht rückgängig machen.</p>
           <Form {task} danger action="Endgültig löschen" submit={remove} />
         {/if}
       </Sheet>

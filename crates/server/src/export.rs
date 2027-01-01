@@ -119,9 +119,10 @@ async fn write(
         folders.len()
     )
     .map_err(failed)?;
-    zip.start_file("Training.txt", options).map_err(failed)?;
-    zip.write_all(training::as_text(&app.db, user.id).await?.as_bytes())
-        .map_err(failed)?;
+    if let Some(text) = training::as_text(&app.db, user.id).await? {
+        zip.start_file("Training.txt", options).map_err(failed)?;
+        zip.write_all(text.as_bytes()).map_err(failed)?;
+    }
     let folders: HashMap<u64, String> = folders
         .into_iter()
         .map(|f| (f.id, file_name(&f.name)))
