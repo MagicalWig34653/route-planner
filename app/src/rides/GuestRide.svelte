@@ -16,6 +16,7 @@
   import Form from '../ui/Form.svelte';
   import Note from '../ui/Note.svelte';
   import Segmented from '../ui/Segmented.svelte';
+  import { follow } from '../ui/views.svelte';
   import { connect, stop } from '../workers/rpc';
   import type { RouterActions } from '../workers/router.worker';
   import type { Bounds, SearchActions } from '../workers/search.worker';
@@ -258,6 +259,7 @@
         {#if task.field('start')}<p class="error" role="alert">{task.field('start')}</p>{/if}
       </div>
       <Note icon="lock" title="Dein Start bleibt geheim">Er bleibt auf deinem Gerät. Die anderen sehen nur den Treffpunkt.</Note>
+      {#if !changing}<p class="soft">Alle mit diesem Link sehen deinen Namen, deinen Treffpunkt und deine Uhrzeit. 14 Tage nach dem Start der Ausfahrt wird alles gelöscht. <a href="/operator" onclick={(event) => follow(event, '/operator')}>Betreiber und Datenschutz</a></p>{/if}
       {#if proposals.length}
         <Choice label="Dein Treffpunkt" bind:value={chosen} options={proposals.map((p, i) => ({
           value: String(i),

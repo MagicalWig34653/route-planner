@@ -1,7 +1,7 @@
 <script lang="ts">
   // The main pages: at the bottom of a phone, at the top on wider screens.
   import Icon, { type IconName } from './Icon.svelte';
-  import { location, navigate } from './views.svelte';
+  import { follow, location } from './views.svelte';
 
   /** docked: at the bottom of a phone. Something else may lie there. */
   let { docked }: { docked: boolean } = $props();
@@ -14,7 +14,7 @@
 
 <ul class={{ docked }}>
   {#each TABS as { path, text, icon } (path)}
-    <li><a href={path} aria-current={location.path === path ? 'page' : undefined} onclick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); if (location.path !== path) navigate(path); }}><Icon name={icon} /><span>{text}</span></a></li>
+    <li><a href={path} aria-current={location.path === path ? 'page' : undefined} onclick={(event) => follow(event, path)}><Icon name={icon} /><span>{text}</span></a></li>
   {/each}
 </ul>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CountryCredit from '../legal/CountryCredit.svelte';
   import Button from '../ui/Button.svelte';
   import Field from '../ui/Field.svelte';
   import Form from '../ui/Form.svelte';
@@ -126,6 +127,7 @@
       {/snippet}
     </Form>
     <Note icon="lock" title="Nicht du?">Dann kennt jemand dein Passwort. In der Mail steht, wie du es sofort änderst.</Note>
+    {#if sent.reason === 'country'}<CountryCredit />{/if}
   {:else if step === 'recovery'}
     <Form {task} submit={() => api('POST', '/api/login/recovery', { email, code }).then(() => signedIn('/account'))} action="Anmelden">
       <Field label="E-Mail" type="email" autocomplete="username" bind:value={email} />

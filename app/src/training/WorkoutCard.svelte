@@ -1,7 +1,7 @@
 <script lang="ts">
   // One workout on its day. Leads to its page; on wide screens it can also be dragged to another day.
   import { length } from '../planner/words';
-  import { navigate } from '../ui/views.svelte';
+  import { follow } from '../ui/views.svelte';
   import { minutesText, type Workout } from './plan';
   import Shape from './Shape.svelte';
 
@@ -11,7 +11,7 @@
 </script>
 
 <a {href} class={{ narrow }} draggable={!!onpick} ondragstart={(event) => { event.dataTransfer!.effectAllowed = 'move'; event.dataTransfer!.setData('text/plain', workout.name); onpick?.(workout); }}
-  onclick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); navigate(href); }}>
+  onclick={(event) => follow(event, href)}>
   <span class="text"><b>{workout.name}</b><small>{facts}</small></span>
   {#if workout.steps.length}<Shape steps={workout.steps} />{/if}
 </a>

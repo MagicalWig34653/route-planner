@@ -128,6 +128,13 @@ Mails, S3 storage, registration and moving to another domain are settings in the
 
 Operating notes (in German): [docs/BETRIEB.md](docs/BETRIEB.md).
 
+### Say who runs it
+
+Under "Server verwalten" → "Betreiber und Datenschutz" an admin enters who runs the server, who hosts it and how long logs
+and backups are kept. Everybody can read the finished page, also without an account; what is still empty is listed for
+admins. "Über diese App" shows version, licence, source and where the map data comes from; run a changed version, enter
+the address of its source there.
+
 ### Connect an assistant
 
 Claude, ChatGPT and other programs that speak MCP over HTTP can look at your routes, sort them, plan new ones, share a route

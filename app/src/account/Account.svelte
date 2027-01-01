@@ -1,5 +1,6 @@
 <script lang="ts">
   import { dropDraft } from '../feedback/feedback.svelte';
+  import CountryCredit from '../legal/CountryCredit.svelte';
   import Button from '../ui/Button.svelte';
   import Field from '../ui/Field.svelte';
   import Form from '../ui/Form.svelte';
@@ -139,6 +140,7 @@
             </Row>
           {/each}
         </ul>
+        <CountryCredit />
         {#if security.sessions.length > 1}
           <Button disabled={page.busy} onclick={() => page.run(async () => { await api('POST', '/api/account/sessions/end-others', {}); await reload(); })}>Alle anderen abmelden</Button>
         {/if}

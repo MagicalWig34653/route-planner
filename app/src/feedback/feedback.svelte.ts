@@ -34,7 +34,7 @@ export function dropDraft() {
 
 /** The page and screen a message is sent from. */
 export function surroundings() {
-  return { page: location.path, width: window.innerWidth, height: window.innerHeight, theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' };
+  return { page: location.over || location.path, width: window.innerWidth, height: window.innerHeight, theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' };
 }
 
 export const preview = (at = surroundings()) => api<Preview>('GET', `/api/feedback?${new URLSearchParams(Object.entries(at).map(([k, v]) => [k, String(v)]))}`);
