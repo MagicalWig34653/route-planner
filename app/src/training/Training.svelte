@@ -162,7 +162,7 @@
 <style>
   .modes { max-width: 30rem; width: 100%; }
   .turn { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.4rem; margin: 0 -0.6rem; }
-  h2 { font-size: 1.15rem; min-width: min(11.5rem, 50vw); text-align: center; }
+  h2 { flex: 1 1 8rem; max-width: 14rem; font-size: 1.15rem; text-align: center; }
   .news { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.5rem 0.6rem 0.5rem 1rem; border-radius: var(--radius); border: 2px solid var(--zone-2); }
   .news span { flex: 1 1 12rem; overflow-wrap: anywhere; }
 
@@ -172,7 +172,7 @@
   .date b { font-size: 1.15rem; }
   .date small { color: var(--ink-soft); }
   .workouts { flex: 1; display: grid; gap: 0.4rem; }
-  b.now, .now b { display: grid; place-items: center; min-width: 1.9rem; height: 1.9rem; padding: 0 0.3rem; border-radius: 1rem; background: var(--selected); color: var(--on-selected); }
+  b.now, .now b { display: grid; place-items: center; min-width: min(1.9rem, 100%); height: 1.9rem; padding: 0 0.2rem; border-radius: 1rem; background: var(--selected); color: var(--on-selected); }
 
   .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.5rem; }
   .head { text-align: center; font-size: 0.85rem; font-weight: 700; color: var(--ink-soft); }
@@ -186,8 +186,8 @@
   .pick { display: grid; justify-items: center; align-content: start; gap: 0.15rem; min-height: 3.2rem; padding: 0.3rem 0; border: 0; border-radius: 0.8rem; background: none; cursor: pointer; }
   .pick b { display: grid; place-items: center; height: 1.9rem; }
   .pick[aria-pressed='true'] { background: var(--fill-pressed); }
-  .dots { display: flex; gap: 0.2rem; height: 0.4rem; }
-  .dots i { width: 0.4rem; height: 0.4rem; border-radius: 50%; background: var(--zone-2); }
+  .dots { display: flex; justify-content: center; gap: 0.2rem; width: 100%; height: 0.4rem; }
+  .dots i { flex: 0 1 0.4rem; height: 0.4rem; border-radius: 50%; background: var(--zone-2); }
   .more { display: grid; justify-content: start; }
 
   .field { display: grid; gap: 0.35rem; }

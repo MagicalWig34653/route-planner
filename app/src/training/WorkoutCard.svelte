@@ -24,4 +24,5 @@
   b { display: block; line-height: 1.2; }
   small { color: var(--ink-soft); font-size: 0.85rem; }
   .narrow { flex-direction: column; align-items: stretch; gap: 0.4rem; padding: 0.5rem 0.6rem; font-size: 0.92rem; }
+  .narrow > :global(span[aria-hidden]) { width: 100%; }
 </style>

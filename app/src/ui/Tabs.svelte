@@ -20,12 +20,13 @@
 
 <style>
   ul { display: flex; gap: 0.2rem; }
-  li { flex: 1; }
+  li { flex: none; }
   a { display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: var(--tap); padding: 0.3rem 0.9rem; border-radius: var(--radius-pill); text-decoration: none; font-weight: 700; color: var(--ink-soft); }
   [aria-current] { color: var(--ink); background: var(--fill); }
   @media (hover: hover) { a:not([aria-current]):hover { background: var(--fill); } }
   @media (max-width: 759px) {
     .docked { position: fixed; z-index: 2; inset: auto 0 0; gap: 0; padding: 0.3rem 0.5rem calc(0.3rem + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); }
+    .docked li { flex: 1; }
     .docked a { flex-direction: column; gap: 0.1rem; font-size: min(0.8rem, 20px); padding: 0.3rem; }
     .docked [aria-current] { background: none; color: var(--accent-text); }
   }
