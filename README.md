@@ -62,13 +62,16 @@ Addresses the app asks for, all plain files with byte ranges: `/data/manifest.js
 
 A server checks out the branch [`deploy`](https://github.com/MagicalWig34653/route-planner/tree/deploy): operating
 files only, kept in step with `main` by CI. The image `ghcr.io/magicalwig34653/route-planner` is built for linux/amd64
-and linux/arm64, tagged with the short commit and `latest`. You need git, a domain and a reverse proxy with HTTPS
+and linux/arm64, tagged with the short commit and `latest`; a GitHub release also tags its image `stable`. You need git, a domain and a reverse proxy with HTTPS
 ([example for nginx](deploy/proxy/nginx.conf.example)). The scripts speak German.
 
 ```sh
 git clone --depth 1 --single-branch -b deploy https://github.com/MagicalWig34653/route-planner.git
 cd route-planner
 ```
+
+`setup.sh` asks whether to follow every tested state of `main` (`--channel rolling`, the default) or releases only
+(`--channel stable`, refused as long as there is none). Change it with `settings.sh --set ROUTE_PLANNER_CHANNEL=…`.
 
 **Installed from a clone of `main` before?** That server built the image itself. Run `deploy/compose/update.sh` as
 usual, then switch the folder to `deploy` once, so the scripts keep updating (`.env`, `data/` and `backups/` stay):
@@ -110,8 +113,8 @@ Mails, S3 storage, registration and moving to another domain are settings in the
 
 | Command (`swarm` instead of `compose` for Swarm) | Purpose |
 |---|---|
-| `deploy/compose/update.sh` | Newest scripts and version; checks it and backs up the database first. `--rollback` goes back, `--dry-run` only checks, `--tag` takes a version, `--redeploy` restarts with `.env`, `--yes` does not ask |
-| `deploy/compose/settings.sh` | Address, port, map folder, cache, room per account, trusted proxies; for Swarm also the database |
+| `deploy/compose/update.sh` | Newest scripts and the newest version of your channel; checks it and backs up the database first. `--rollback` goes back, `--dry-run` only checks, `--tag` takes a version, `--redeploy` restarts with `.env`, `--yes` does not ask |
+| `deploy/compose/settings.sh` | Address, port, map folder, cache, room per account, trusted proxies, stable or rolling; for Swarm also the database |
 | `deploy/compose/admin.sh` | New link for the first admin, or with `--email` for an admin who lost every passkey |
 | `deploy/compose/healthcheck.sh` | Whether everything runs |
 | `deploy/compose/backup.sh`, `restore.sh` | Database. Swarm: `scripts/backup-db.sh`, `scripts/restore-db.sh`. Keep the data key apart from the backups |

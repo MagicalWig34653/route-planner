@@ -7,22 +7,24 @@
 #   --public-url ADRESSE   öffentliche Adresse, zum Beispiel https://routen.example.org
 #   --port PORT            Port auf diesem Server, auf den dein TLS-Proxy zeigt (Standard 8080)
 #   --map-dir ORDNER       Ordner mit den Kartendaten (Standard: data in diesem Projektordner)
+#   --channel STAND        rolling/fortlaufend: jede geprüfte Neuerung (Standard); stable/stabil: nur Veröffentlichungen
 #   --yes                  nicht nachfragen
 set -euo pipefail
 # shellcheck source=deploy/compose/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-PUBLIC_URL="" PORT=8080 MAP_DIR=../../data YES=0
+PUBLIC_URL="" PORT=8080 MAP_DIR=../../data CHANNEL="" YES=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --yes) YES=1; shift; continue ;;
     -h|--help) usage ;;
-    --public-url|--port|--map-dir) [ $# -ge 2 ] || fail "Nach $1 fehlt der Wert." ;;
+    --public-url|--port|--map-dir|--channel) [ $# -ge 2 ] || fail "Nach $1 fehlt der Wert." ;;
     *) fail "Diese Option gibt es nicht: $1 (Hilfe: --help)" ;;
   esac
   case "$1" in
     --public-url) PUBLIC_URL="$2" ;;
     --port) PORT="$2" ;;
+    --channel) CHANNEL="$2" ;;
     --map-dir) MAP_DIR="$(cd "$2" 2>/dev/null && pwd)" || fail "Den Ordner $2 gibt es nicht." ;;
   esac
   shift 2
@@ -44,11 +46,13 @@ valid ROUTE_PLANNER_PORT "$PORT" || fail "Es wurde nichts geändert."
 if port_taken "$PORT"; then
   fail "Port $PORT ist auf diesem Server schon belegt. Nimm mit --port einen anderen."
 fi
+choose_channel "$YES"
 
 step "$ENV_FILE anlegen"
 (umask 077; cp "$ROOT/.env.example" "$ENV_FILE")
 set_env ROUTE_PLANNER_PUBLIC_URL "$PUBLIC_URL"
 set_env ROUTE_PLANNER_PORT "$PORT"
+set_env ROUTE_PLANNER_CHANNEL "$CHANNEL"
 set_env ROUTE_PLANNER_MAP_DIR "$MAP_DIR"
 set_env ROUTE_PLANNER_DATA_KEY "$(random_hex 32)"
 set_env MARIADB_PASSWORD "$(random_hex 24)"
