@@ -184,7 +184,8 @@
   .other > header, .other > b { opacity: 0.6; }
   .small { gap: 0.15rem; }
   .pick { display: grid; justify-items: center; align-content: start; gap: 0.15rem; min-height: 3.2rem; padding: 0.3rem 0; border: 0; border-radius: 0.8rem; background: none; cursor: pointer; }
-  .pick b { display: grid; place-items: center; height: 1.9rem; }
+  /* Two digits fit into a seventh of a phone, also with large text. */
+  .pick b { display: grid; place-items: center; height: 1.9rem; font-size: min(1rem, 6vw); }
   .pick b.now { min-width: min(1.9rem, 100%); }
   .pick[aria-pressed='true'] { background: var(--fill-pressed); }
   .dots { display: flex; justify-content: center; gap: 0.2rem; width: 100%; height: 0.4rem; }
