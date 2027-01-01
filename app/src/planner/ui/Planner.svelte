@@ -79,7 +79,7 @@
   });
   function takeRound() {
     rounds.take(planner);
-    message = 'Übernommen. Du kannst die Runde jetzt ändern und sichern.';
+    message = 'Runde übernommen.';
     justOpened = true;
   }
   onMount(() => {
@@ -287,6 +287,7 @@
   @container (max-height: 30rem) { .bottom { z-index: 3; } } /* very large text: the message matters more than the buttons */
   /* beside the column of map buttons, which reaches down this far when the sheet below is tall */
   .notice { padding: 0 4.8rem 0.7rem 0.8rem; }
+  @container (max-height: 44.7rem) { .notice { padding-right: 8.2rem; } } /* two columns of buttons there */
   .over > :global(*) { pointer-events: auto; }
   .bottom > :global(.card) { border-radius: 1.8rem 1.8rem 0 0; padding-bottom: calc(1.2rem + env(safe-area-inset-bottom)); }
   aside { position: absolute; left: 1rem; top: 1rem; bottom: 1rem; width: min(23rem, 44vw); background: var(--surface); border-radius: 1.6rem; box-shadow: 0 2px 18px light-dark(#0d3b4530, #000000a0); padding: 1rem 0 0; display: flex; flex-direction: column; --search-fill: var(--fill); --search-shadow: none; }

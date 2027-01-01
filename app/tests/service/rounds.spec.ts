@@ -62,7 +62,7 @@ test('"2 Stunden mit Kaffee" becomes a round that is taken over into the plannin
   // Nothing lies over the way to close the message.
   await page.getByRole('button', { name: 'Hinweis schließen' }).click({ trial: true });
   // No map button lies over the card of the message.
-  const note = (await page.getByText('Übernommen. Du kannst').locator('xpath=..').boundingBox())!;
+  const note = (await page.getByText('Runde übernommen.').locator('xpath=..').boundingBox())!;
   const routes = (await page.getByRole('button', { name: 'Deine Routen' }).boundingBox())!;
   expect(routes.x >= note.x + note.width || routes.x + routes.width <= note.x || routes.y >= note.y + note.height || routes.y + routes.height <= note.y).toBe(true);
   // It is the planning, not a picture of it: it stays, and one step back removes it.
