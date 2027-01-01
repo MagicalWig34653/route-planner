@@ -170,6 +170,11 @@
   @media (min-width: 900px) { .columns { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 2.5rem; } }
   .text { white-space: pre-line; overflow-wrap: anywhere; }
   .folders { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  /* On a phone one row that scrolls, as in the overview of routes. The padding keeps the focus ring whole. */
+  @media (max-width: 759px) {
+    .folders { flex-wrap: nowrap; overflow-x: auto; min-width: 0; padding: 5px; margin: -5px; scrollbar-width: none; }
+    .folders > :global(button) { flex: none; white-space: nowrap; }
+  }
   .folders > :global(button[aria-pressed='true']), .folders > :global(button[aria-pressed='true']:hover) { background: var(--selected); color: var(--on-selected); }
   .answer { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-left: auto; }
 </style>

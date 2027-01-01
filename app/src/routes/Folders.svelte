@@ -4,8 +4,8 @@
   import Icon from '../ui/Icon.svelte';
   import type { Shelf } from './kept.svelte';
 
-  interface Props { shelf: Shelf; chosen: number | null; onchoose: (folder: number | null) => void; oncreate: () => void }
-  let { shelf, chosen, onchoose, oncreate }: Props = $props();
+  interface Props { shelf: Shelf; chosen: number | null; onchoose: (folder: number | null) => void; oncreate: () => void; /** tours of groups that are listed with all routes */ tours?: number }
+  let { shelf, chosen, onchoose, oncreate, tours = 0 }: Props = $props();
   const held = (folder: number) => shelf.routes.filter((route) => route.folder_id === folder).length;
 </script>
 
@@ -18,7 +18,7 @@
 {/snippet}
 
 <ul>
-  {@render entry(null, 'Alle Routen', shelf.routes.length)}
+  {@render entry(null, 'Alle Routen', shelf.routes.length + tours)}
   {#each shelf.folders as folder (folder.id)}{@render entry(folder.id, folder.name, held(folder.id))}{/each}
 </ul>
 <Button look="plain" icon="plus" onclick={oncreate}>Neuer Ordner</Button>

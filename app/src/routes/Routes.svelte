@@ -126,7 +126,7 @@
         {/snippet}
         {#if wide.current}<nav aria-label="Ordner">
           {#if groups.groups.length}<h2>Gehört zu</h2>{@render belonging()}<h2>Ordner</h2>{/if}
-          <Folders {shelf} chosen={folder} onchoose={choose} oncreate={() => show('newFolder')} />
+          <Folders {shelf} tours={owner === 'own' ? 0 : groups.tours.length} chosen={folder} onchoose={choose} oncreate={() => show('newFolder')} />
         </nav>{/if}
         <section aria-label={title}>
           {#if !wide.current && groups.groups.length}{@render belonging()}{/if}
@@ -187,7 +187,7 @@
 
       <Sheet title={TITLES[sheet]} bind:open>
         {#if sheet === 'folders'}
-          <Folders {shelf} chosen={folder} onchoose={choose} oncreate={() => show('newFolder')} />
+          <Folders {shelf} tours={owner === 'own' ? 0 : groups.tours.length} chosen={folder} onchoose={choose} oncreate={() => show('newFolder')} />
         {:else if sheet === 'newFolder'}
           <Form {task} action="Anlegen" submit={async () => {
             const { id } = await api<{ id: number }>('POST', '/api/folders', { name });
