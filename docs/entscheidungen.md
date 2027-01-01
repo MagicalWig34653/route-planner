@@ -4,6 +4,7 @@ Neueste oben. Jede Zeile: was gilt, warum, wann.
 
 | Datum | Entscheidung | Grund |
 |---|---|---|
+| 01.01.2027 | Die Lizenztexte aller fremden Teile entstehen beim Bau als eine Seite `/licenses.html` (eigenes Skript `tools/licenses/collect.py`), verlinkt auf „Über diese App“. Fehlt zu einem Paket ein Text, scheitert der Bau | Das Image ist öffentlich und muss die Vermerke mitliefern. Die Seite sieht jede Person, auch ohne Konto, und der Link steht genau einmal |
 | 01.01.2027 | Hinzufügen und Kopieren im Trainingskalender tragen eine Kennung. Kommt die Antwort nicht an, sagt die App, dass es geklappt haben kann; ein neuer Versuch legt nichts doppelt an | Unterwegs reißt die Verbindung oft ab. Wer dann noch einmal tippt, will ein Training und nicht zwei |
 | 01.01.2027 | Was im Trainingsformular steht, liegt auf dem Gerät, bis es gesichert ist; Abmelden löscht es. Ansicht und Tag des Kalenders überstehen das Neuladen | Das Handy beendet Apps im Hintergrund. Niemand soll Schritte zweimal eintippen |
 | 01.01.2027 | Trainings und Vorlagen liegen in einer Tabelle; eine Vorlage ist ein Training ohne Tag. Einplanen heißt kopieren, spätere Änderungen an der Vorlage ändern Geplantes nicht | Gleicher Inhalt, gleiche Seiten, gleiche Regeln. Niemand soll sich durch eine Änderung an der Vorlage die Woche verstellen |
