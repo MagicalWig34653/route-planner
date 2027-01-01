@@ -36,6 +36,8 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
   if (url.pathname === MANIFEST) event.respondWith(newest(request, MANIFEST));
   else if (/^\/(data|api|l|mcp|oauth|todolino|\.well-known)(\/|$)/.test(url.pathname) && url.pathname !== '/oauth/authorize') return;
+  // Pages of their own, not the app: kept under its name they would replace it.
+  else if (url.pathname.startsWith('/licenses')) return;
   else if (request.mode === 'navigate') event.respondWith(newest(request, '/index.html'));
   else event.respondWith(caches.match(request, { ignoreSearch: true, ignoreVary: true }).then((found) => found ?? fetch(request)));
 });

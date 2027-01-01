@@ -52,6 +52,11 @@ link="$(grep -E "^$URL/setup#" <<<"$out")" || die "no link for the first admin"
 ok "the newest version runs" runs "$A"
 ok "by default it follows the rolling state" grep -qx "ROUTE_PLANNER_CHANNEL=rolling" "$HERE/.env"
 ok "the app opens" curl -fsS "$URL/"
+licenses="$(curl -fsS "$URL/licenses.html")" || die "the page with the license texts is missing"
+for part in maplibre-gl svelte pmtiles brouter-core tokio aws-lc-sys "BRouter:" "Noto Sans" "DB-IP"; do
+  ok "the license texts include $part" grep -q "$part" <<<"$licenses"
+done
+ok "with the notices of the standard library" curl -fsS -o /dev/null "$URL/licenses-rust.html"
 ok "the link is good for the first admin" grep -q first_admin <<<"$(curl -fsS "$URL/api/links/check" -H "origin: $URL" -H 'content-type: application/json' -d "{\"token\":\"${link#*#}\"}")"
 ok ".env is private" test -z "$(find "$HERE/.env" -perm -044)"
 if run deploy/compose/setup.sh --yes --public-url "$URL" 2>/dev/null; then die "a second setup went through"; fi

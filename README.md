@@ -160,6 +160,10 @@ The measurements need large downloads, see [docs/measurements/stage-0.md](docs/m
 
 ## Data and licences
 
+The image brings the license texts of everything in it: `/licenses.html`, linked in the app on the page "Über diese App".
+`tools/licenses/collect.py` writes the page while the image is built and fails when a package has no text;
+for a package that ships none, check one in as `tools/licenses/texts/<name>.txt`.
+
 - Code: [AGPL-3.0](LICENSE)
 - Map, road network and place names: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL
 - Road network files and routing profiles: [BRouter](https://github.com/abrensch/brouter), MIT, see
