@@ -1,6 +1,7 @@
 // Every page of accounts and server, in its states: nothing sticks out, everything can be hit with a finger.
 // SHOTS=folder saves pictures as well; every run on GitHub keeps them as review-pictures.
 import { createHash, randomBytes } from 'node:crypto';
+import type { Page } from '@playwright/test';
 import { look } from './look';
 import { openMap, plan, RAILWAY, REDDEBER } from './planning';
 import { S3 } from './s3';
@@ -329,6 +330,88 @@ test('rides and planning together', async ({ service, mara, person }) => {
   await page.goto(`${service.url}/routes`);
   await expect(page.getByRole('region', { name: 'Deine Ausfahrten' })).toBeVisible();
   await look(mara, '73-routes-with-ride');
+});
+
+/** Two weeks of somebody who trains on their own, from Monday, 4 January 2027. */
+async function trainingPlan(page: Page, url: string) {
+  await page.clock.setFixedTime(new Date('2027-01-06T09:00:00+01:00'));
+  await page.goto(`${url}/routes`);
+  const routes: number[] = [];
+  for (const [i, name] of ['Brockenrunde', 'Flach nach Heudeber', 'Über Hasserode nach Veckenstedt'].entries()) routes.push((await call(page, 'POST', '/api/routes', drawing(i, name))).id);
+  const { starters } = await call(page, 'GET', '/api/training/templates');
+  const [easy, loose, long, middle, brisk, hard] = starters;
+  const hills = { name: 'Kurze Berge am Steinberg', notes: 'Oben umdrehen und ganz locker zurückrollen.', steps: [{ name: 'Einfahren', seconds: 1200, zone: 2 }, { times: 5, steps: [{ name: 'Bergauf', seconds: 150, zone: 5 }, { name: 'Zurückrollen', seconds: 210, zone: 1 }] }, { name: '', seconds: 900, zone: 3 }, { name: 'Ausfahren', seconds: 600, zone: 1 }] };
+  const plan: [string, { name: string; notes: string; steps: unknown[] }, number?][] = [['05', hills, routes[0]], ['05', easy], ['07', brisk], ['09', loose, routes[1]], ['10', long, routes[2]], ['12', middle], ['14', hard], ['16', easy], ['17', long, routes[0]], ['20', brisk], ['23', loose]];
+  const ids: number[] = [];
+  for (const [day, { name, notes, steps }, route_id] of plan) ids.push((await call(page, 'POST', '/api/training/workouts', { day: `2027-01-${day}`, name, notes, steps, route_id })).id);
+  for (const { name, notes, steps } of [hills, loose]) await call(page, 'POST', '/api/training/workouts', { day: null, name, notes, steps });
+  return ids;
+}
+
+test('training: week, month, templates', async ({ service, mara, person }) => {
+  test.setTimeout(480_000);
+  const { page } = mara, guest = await person();
+  await guest.page.goto(`${service.url}/training`);
+  await expect(guest.page.getByText('brauchst du ein Konto')).toBeVisible();
+  await look(guest, '80-training-signed-out');
+  await page.clock.setFixedTime(new Date('2027-01-06T09:00:00+01:00'));
+  await page.goto(`${service.url}/training`);
+  await expect(page.getByText('In dieser Woche ist noch nichts geplant')).toBeVisible();
+  await look(mara, '81-training-empty');
+  await page.getByRole('radio', { name: 'Vorlagen' }).check();
+  await expect(page.getByText('Noch keine eigene Vorlage')).toBeVisible();
+  await look(mara, '82-templates-empty');
+  await trainingPlan(page, service.url);
+  await page.goto(`${service.url}/training`);
+  await expect(page.getByText(/^5 Trainings, /)).toBeVisible();
+  await look(mara, '83-training-week');
+  await page.getByRole('button', { name: 'Training am Freitag, 8. Januar hinzufügen' }).click();
+  await expect(page.getByRole('list', { name: 'Deine Vorlagen' })).toBeVisible();
+  await look(mara, '84-training-add');
+  await page.getByRole('button', { name: 'Route fahren' }).click();
+  await expect(page.getByRole('button', { name: /Brockenrunde/ })).toBeVisible();
+  await look(mara, '85-training-add-route');
+  await page.getByRole('button', { name: 'Schließen' }).click();
+  await page.getByRole('button', { name: 'Woche kopieren' }).click();
+  await look(mara, '86-week-copy');
+  await page.getByRole('dialog').getByRole('button', { name: 'Kopieren' }).click();
+  await expect(page.getByRole('button', { name: 'Rückgängig' })).toBeVisible();
+  await look(mara, '87-week-copied');
+  await page.getByRole('radio', { name: 'Monat' }).check();
+  await expect(page.getByText(/^16 Trainings, /)).toBeVisible();
+  await look(mara, '88-training-month');
+  await page.getByRole('radio', { name: 'Vorlagen' }).check();
+  await expect(page.getByRole('list', { name: 'Deine Vorlagen' })).toBeVisible();
+  await look(mara, '89-templates');
+  await page.route('**/api/training?*', (route) => route.abort());
+  await page.getByRole('radio', { name: 'Woche' }).check();
+  await expect(page.getByRole('button', { name: 'Erneut versuchen' })).toBeVisible();
+  await look(mara, '90-training-no-connection');
+});
+
+test('training: one workout and its form', async ({ service, mara }) => {
+  test.setTimeout(480_000);
+  const { page } = mara;
+  const [hills] = await trainingPlan(page, service.url);
+  await page.goto(`${service.url}/training/workout#id=${hills}`);
+  await expect(page.getByRole('region', { name: 'Route' })).toBeVisible();
+  await look(mara, '91-workout');
+  for (const [button, name] of [['Verschieben', '92-workout-move'], ['Kopieren', '93-workout-copy'], ['Training löschen', '94-workout-delete']]) {
+    await page.getByRole('button', { name: button }).click();
+    await look(mara, name);
+    await page.getByRole('button', { name: 'Schließen' }).click();
+  }
+  await page.getByRole('button', { name: 'Bearbeiten' }).click();
+  await expect(page.getByLabel('Name')).toHaveValue(/Kurze Berge/);
+  await page.getByText('Was bedeuten die Bereiche?').click();
+  await look(mara, '95-workout-form');
+  await page.getByLabel('Name').fill('');
+  await page.getByRole('button', { name: 'Änderungen sichern' }).click();
+  await expect(page.getByLabel('Name')).toHaveAccessibleDescription(/einen Namen/);
+  await look(mara, '96-workout-form-wrong');
+  await page.goto(`${service.url}/training/workout#id=999999`);
+  await expect(page.getByRole('alert')).toBeVisible();
+  await look(mara, '97-workout-gone');
 });
 
 test.describe('a fresh server without map data', () => {

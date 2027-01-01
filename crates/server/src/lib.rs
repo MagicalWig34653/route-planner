@@ -41,4 +41,5 @@ pub mod storage_admin;
 pub mod storage_use;
 pub mod together;
 pub mod traffic;
+pub mod training;
 pub mod web;

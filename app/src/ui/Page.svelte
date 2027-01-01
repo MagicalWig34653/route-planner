@@ -7,13 +7,14 @@
   import Loaded from './Loaded.svelte';
   import Note from './Note.svelte';
   import LegalLinks from '../legal/LegalLinks.svelte';
+  import Tabs from './Tabs.svelte';
   import { location, navigate, viewFor } from './views.svelte';
 
-  /** back: where the button at the top leads; need: who may see the page; corner: opposite the button; actions: beside the title. */
-  interface Props { title: string; intro?: string; back?: { path: string; text: string }; need?: 'account' | 'admin'; wide?: boolean; corner?: Snippet; actions?: Snippet; children: Snippet }
+  /** back: where the button at the top leads; need: who may see the page; corner: opposite the button; actions: beside the title; tabs: one of the main pages, which are reached from each other instead of a way back. */
+  interface Props { title: string; intro?: string; back?: { path: string; text: string }; need?: 'account' | 'admin'; wide?: boolean; tabs?: boolean; corner?: Snippet; actions?: Snippet; children: Snippet }
   /** Back to what this page lies on, otherwise to the map. Fixed when it opens: another page may come to lie on this one. */
   const under = { path: location.over ? location.path + location.search + location.hash : '/', text: (location.over && viewFor(location.path)?.title) || 'Karte' };
-  let { title, intro, back = under, need, wide = false, corner, actions, children }: Props = $props();
+  let { title, intro, back = under, need, wide = false, tabs = false, corner, actions, children }: Props = $props();
   let heading: HTMLHeadingElement;
   const before = location.over ? document.title : 'Routenplaner';
 
@@ -26,9 +27,9 @@
 </script>
 
 <div class="page">
-  <div class={['inner', { notice: session.me?.moved_to, wide }]}>
+  <div class={['inner', { notice: session.me?.moved_to, wide, tabs }]}>
     <nav aria-label="Seite">
-      <Button look="plain" icon="back" onclick={() => navigate(back.path)}>{back.text}</Button>
+      {#if tabs}<Tabs docked={!session.me?.moved_to} />{:else}<Button look="plain" icon="back" onclick={() => navigate(back.path)}>{back.text}</Button>{/if}
       {#if session.me}<div class="right">{@render corner?.()}{#if feedback.ready}<Button look="plain" icon="chat" label="Rückmeldung geben" onclick={() => (feedback.open = true)} />{/if}</div>{/if}
     </nav>
     <header>
@@ -57,6 +58,10 @@
   /* Room for the notice about the new address (Moved.svelte). */
   .notice { padding-bottom: 14rem; }
   .wide { max-width: 78rem; }
+  /* Room for the tabs at the bottom of a phone. */
+  .tabs { --docked: 4.2rem; }
+  .tabs:not(.notice) { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
+  @media (min-width: 760px) { .tabs { --docked: 0rem; } .tabs:not(.notice) { padding-bottom: 2.5rem; } }
   nav { margin: 0 -1rem; display: flex; flex-wrap: wrap; justify-content: space-between; }
   .right { display: flex; margin-left: auto; }
   header > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; }

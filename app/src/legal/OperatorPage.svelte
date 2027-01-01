@@ -50,8 +50,8 @@
       </Section>
 
       <Section title="Mit Konto">
-        <p>Gespeichert werden dein Name, deine E-Mail-Adresse, deine Anmeldedaten (Passkeys oder ein verschlüsselt abgelegter Prüfwert deines Passworts), deine Routen mit Bildern und Ordnern, deine Ausfahrten, der Tag deines letzten Besuchs, deine angemeldeten Geräte mit Gerätetyp und Land und die Länder, aus denen du dich angemeldet hast. Das Land hilft, fremde Anmeldungen zu erkennen. Es wird auf diesem Server aus der Internetadresse bestimmt. Bei langen Strecken berechnet der Server die Route und bekommt dafür die Punkte.</p>
-        <p>Wer den Server verwaltet, sieht in der App deinen Namen, deine E-Mail-Adresse und den Tag deines letzten Besuchs, aber nicht deine Routen.</p>
+        <p>Gespeichert werden dein Name, deine E-Mail-Adresse, deine Anmeldedaten (Passkeys oder ein verschlüsselt abgelegter Prüfwert deines Passworts), deine Routen mit Bildern und Ordnern, deine Ausfahrten, deine geplanten Trainings und Vorlagen mit deinen Notizen, der Tag deines letzten Besuchs, deine angemeldeten Geräte mit Gerätetyp und Land und die Länder, aus denen du dich angemeldet hast. Das Land hilft, fremde Anmeldungen zu erkennen. Es wird auf diesem Server aus der Internetadresse bestimmt. Bei langen Strecken berechnet der Server die Route und bekommt dafür die Punkte.</p>
+        <p>Wer den Server verwaltet, sieht in der App deinen Namen, deine E-Mail-Adresse und den Tag deines letzten Besuchs, aber weder deine Routen noch dein Training.</p>
         <p>Planst du eine Route mit anderen, sehen sie deinen Namen und die ganze Strecke.</p>
       </Section>
 
@@ -64,7 +64,7 @@
       </Section>
 
       <Section title="Warum wir das dürfen">
-        <p>Konto, Routen, Links und Ausfahrten: damit du die Funktionen nutzen kannst, die du selbst auswählst (Art. 6 Abs. 1 Buchst. b DSGVO).</p>
+        <p>Konto, Routen, Training, Links und Ausfahrten: damit du die Funktionen nutzen kannst, die du selbst auswählst (Art. 6 Abs. 1 Buchst. b DSGVO).</p>
         <p>Schutz vor Missbrauch, Hinweise auf fremde Anmeldungen{server.has_feedback ? ', Sicherungen und Rückmeldungen' : ' und Sicherungen'}: unser berechtigtes Interesse an einem sicheren Dienst, der besser wird (Art. 6 Abs. 1 Buchst. f DSGVO).</p>
         <p>Name und E-Mail-Adresse brauchst du für ein Konto, sonst nichts. Ohne Konto kannst du trotzdem planen.</p>
       </Section>
