@@ -24,6 +24,8 @@
       <p>{@render out(operator.source_url || PROJECT, 'Quellcode ansehen')}</p>
     {/snippet}
   </Loaded>
+  <!-- A file of the image, there also when the server cannot be asked. -->
+  <p class="licenses"><a href="/licenses.html" target="_blank">Lizenztexte aller eingebauten Programme</a></p>
   <Section title="Karten und Daten">
     <dl>
       {#each SOURCES as { what, by, href, licence, licenceAt } (what)}
@@ -39,6 +41,7 @@
 
 <style>
   p { overflow-wrap: anywhere; }
+  .licenses { margin-top: -0.75rem; }
   dl { margin: 0; display: grid; }
   dl > div { padding: 0.6rem 0; }
   dl > div + div { border-top: 1px solid var(--line); }

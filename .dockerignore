@@ -4,6 +4,7 @@ backups
 **/node_modules
 **/target
 **/dist
+app/bundled-packages.json
 **/pkg
 app/tests
 bench

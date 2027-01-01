@@ -135,6 +135,8 @@ jobs:
           mkdir -p ~/apt/partial
           echo "Dir::Cache::Archives \"$HOME/apt\"; APT::Keep-Downloaded-Packages \"true\";" | sudo tee /etc/apt/apt.conf.d/99-keep
           npx playwright install --with-deps chromium webkit
+      # The same page as in the image. It fails when a package comes without a license text.
+      - run: python3 ../tools/licenses/collect.py dist
       - run: npm run test:e2e
         env:
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/app
