@@ -2,6 +2,18 @@
 
 Für den Server genügt der Branch `deploy`. Einrichten: siehe README dort.
 
+## Testfassung einrichten (Swarm, kurz)
+
+1. Unteradresse per DNS auf den TLS-Proxy zeigen lassen; der Proxy reicht sie mit Zertifikat an Port 8080 des Nodes
+   weiter (Vorlage `deploy/proxy/nginx.conf.example`). Port 8080 nach außen sperren.
+2. Auf der MariaDB eine leere Datenbank und einen Benutzer anlegen (SQL in der README des Branches).
+3. Auf einem Swarm-Manager: `git clone --depth 1 --single-branch -b deploy
+   https://github.com/MagicalWig34653/route-planner.git && cd route-planner`
+4. `deploy/swarm/setup.sh --public-url https://<Adresse> --db-host <Server>`. Es fragt nach dem Passwort und nach dem
+   Stand: **fortlaufend** wählen, solange es keine Veröffentlichung gibt.
+5. Den gezeigten Link öffnen und den Passkey anlegen. `data-key.txt` getrennt aufbewahren, dann löschen.
+6. Kartendaten nach `data/` legen oder in der App einen S3-Speicher eintragen.
+
 Eine ältere Einrichtung aus einem Klon von `main` einmal umstellen: erst `deploy/compose/update.sh` wie bisher, dann in
 dem Ordner die drei git-Befehle aus der [README](../README.md#run-your-own-server). Ohne das holt `update.sh` zwar neue
 Fassungen, aber keine neuen Skripte mehr.
@@ -17,6 +29,17 @@ Fassungen, aber keine neuen Skripte mehr.
 - `--rollback` geht zur Fassung davor. Die Daten bleiben, dafür braucht es keine Sicherung.
 - Eigene Änderungen an den Skripten bleiben erhalten, solange sie zum neuen Stand passen. Sonst bricht `update.sh` ab,
   ohne etwas zu ändern, und nennt die Dateien.
+
+## Stabil oder fortlaufend
+
+- **Fortlaufend** (`rolling`, Standard): `update.sh` nimmt jeden Stand von `main`, der alle Tests bestanden hat.
+- **Stabil** (`stable`): `update.sh` nimmt nur Veröffentlichungen. Solange es keine gibt, lehnt `setup.sh` die Wahl ab.
+- Wählen bei der Einrichtung: `setup.sh` fragt im Terminal, sonst `--channel stable` oder `--channel rolling`. Später:
+  `settings.sh --set ROUTE_PLANNER_CHANNEL=stable`, es gilt ab dem nächsten `update.sh`.
+- Beim Wechsel auf stabil geht es nie von selbst auf eine ältere Fassung zurück. `--tag` und `--rollback` tun das.
+- Die Skripte aus dem Branch `deploy` sind in beiden Fällen die neuesten.
+- Eine Veröffentlichung anlegen: auf GitHub ein Release auf einen Commit von `main`, dessen Lauf ein Image
+  veröffentlicht hat. Der Lauf „stable release“ markiert dieses Image als `stable`, ohne neu zu bauen.
 
 ## Werte in `.env`
 
@@ -49,3 +72,10 @@ dann `scripts/restore-db.sh DATEI`.
 - Beim Update stoppt die alte Fassung, bevor die neue startet. Der Dienst ist dann einige Sekunden nicht erreichbar.
 - Es läuft genau eine Instanz.
 - Den Stack nie von Hand mit `docker stack deploy` ausrollen, sondern mit `update.sh --redeploy`.
+
+## Rückmeldungen nach Todolino
+
+- Einrichten: in der App unter „Server verwalten“ → „Rückmeldungen“ die Adresse des eigenen Todolino eintragen, dort den Zugriff erlauben und genau ein Projekt wählen. Der Routenplaner darf dann Projekte lesen und Karten schreiben.
+- Die Schlüssel liegen verschlüsselt in der Datenbank (mit `ROUTE_PLANNER_DATA_KEY`). Beenden: in der App „Verbindung trennen“ oder in Todolino bei den Verbindungen.
+- Läuft der Zugriff ab (90 Tage ohne Rückmeldung) oder wird er in Todolino beendet, steht auf derselben Seite „Neu verbinden“, und „Server verwalten“ weist oben darauf hin. Dort steht auch, wenn Todolino gerade nicht antwortet.
+- Der Server muss Todolino über HTTPS erreichen. Der Text der Leute steht in der Karte als Zitat; er ist eine Meldung, keine Anweisung an Agenten.
