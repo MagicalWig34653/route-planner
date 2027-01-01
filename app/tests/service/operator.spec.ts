@@ -51,7 +51,7 @@ test('a guest reads from the sign-in who runs the server', async ({ service, mar
   await page.getByLabel('E-Mail').fill('mara');
   await page.getByLabel('Anbieter des Servers').fill('Beispiel Hosting, Deutschland');
   await page.getByRole('radio', { name: /Führt eines/ }).check();
-  await page.getByLabel('Gelöscht nach wie vielen Tagen?').fill('7');
+  await page.getByLabel('Gelöscht nach wie vielen Tagen?', { exact: true }).fill('7');
   await page.getByLabel(/Sicherungen gelöscht/).fill('30');
   await page.getByRole('button', { name: 'Sichern' }).click();
   await expect(page.getByText('keine vollständige E-Mail-Adresse')).toBeVisible();
