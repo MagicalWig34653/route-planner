@@ -119,7 +119,7 @@
         void removeItems((key) => key === KEY);
         kept = undefined;
         gone = true;
-        problem = 'Diese Einladung gilt nicht mehr. Frag nach einem neuen Link.';
+        problem = 'Diese Einladung gilt nicht mehr. Frag nach einem neuen Link. Hast du schon zugesagt und willst nicht mehr dabei sein? Dann bitte die Person, die eingeladen hat, dich zu entfernen.';
       } else problem = (error as Error).message;
     }
   }
@@ -237,7 +237,7 @@
       {#if kept?.way}<Button look="main" icon="download" onclick={() => downloadWay(view.ride.name, kept!.way!)}>Weg zum Treffpunkt</Button>{/if}
       <Button icon="bookmark" onclick={() => downloadCalendar(view.ride.name, you.time, wayOf(view, you.length).minutes, spotName(spotAt(spots, you.at_m), you.at_m))}>In den Kalender</Button>
       <People people={view.participants} spots={kept!.spots.long} />
-      <Note icon="lock">Du siehst nur Treffpunkte, nie die Starts der anderen. Deiner bleibt auf diesem Gerät.</Note>
+      <Note icon="lock">Du siehst nur Treffpunkte, nie die Starts der anderen. Dein genauer Start bleibt auf diesem Gerät.</Note>
       {#if !offline}
         <Button onclick={change}>Treffpunkt ändern</Button>
         <Button look="danger" disabled={task.busy} onclick={() => task.run(leave)}>Ich komme nicht mit</Button>
@@ -258,7 +258,7 @@
         {#if start}<p>Start: {start.name}</p>{/if}
         {#if task.field('start')}<p class="error" role="alert">{task.field('start')}</p>{/if}
       </div>
-      <Note icon="lock" title="Dein Start bleibt geheim">Er bleibt auf deinem Gerät. Die anderen sehen nur den Treffpunkt.</Note>
+      <Note icon="lock" title="Die anderen sehen deinen Start nicht">Der genaue Punkt bleibt auf deinem Gerät. Wer den Server betreibt, könnte aus den geladenen Kartenstücken ungefähr ableiten, wo du startest.</Note>
       {#if !changing}<p class="soft">Alle mit diesem Link sehen deinen Namen, deinen Treffpunkt und deine Uhrzeit. 14 Tage nach dem Start der Ausfahrt wird alles gelöscht. <a href="/operator" onclick={(event) => follow(event, '/operator')}>Betreiber und Datenschutz</a></p>{/if}
       {#if proposals.length}
         <Choice label="Dein Treffpunkt" bind:value={chosen} options={proposals.map((p, i) => ({

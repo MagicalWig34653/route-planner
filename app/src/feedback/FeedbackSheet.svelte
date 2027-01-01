@@ -51,6 +51,7 @@
             </dl>
             <Switch label="Angaben zum Gerät mitschicken" checked={feedback.withDevice} onchange={(on) => (feedback.withDevice = on)} />
             <p class="soft">Orte und Trainingsdaten schickt die App nie von selbst mit. Was du selbst schreibst, kommt so an.</p>
+            <p class="soft">Deine Rückmeldung wird als Karte im Aufgabenprogramm des Betreibers gespeichert. Dort können auch KI-Programme sie lesen. Sie bleibt dort, auch wenn du dein Konto löschst, bis der Betreiber sie entfernt.</p>
           </section>
         </Form>
       {/snippet}
