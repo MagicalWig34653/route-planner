@@ -60,6 +60,23 @@ delete the file.
 The port (8080) is published on the node itself, so that the service sees the real address of each sender. **Close it
 to the outside with a firewall**; only your reverse proxy should reach it.
 
+## Stable or rolling
+
+Both `setup.sh` ask which state to follow, or take `--channel`:
+
+| Channel | `update.sh` takes |
+|---|---|
+| `rolling` (fortlaufend, default) | every state of `main` that passed all tests |
+| `stable` (stabil) | the latest GitHub release only; refused as long as there is none |
+
+```sh
+deploy/compose/setup.sh --public-url https://routes.example.org --channel stable
+deploy/compose/settings.sh --set ROUTE_PLANNER_CHANNEL=stable   # later; counts from the next update.sh
+```
+
+A change to `stable` never goes back to an older version by itself: it waits for a newer release. The scripts are the
+newest ones in both channels. An installation from before this choice stays `rolling`.
+
 ## Map files
 
 The service needs map, road network, terrain and place names of the area. Put them into `data/` (made with
@@ -71,7 +88,7 @@ Replace `compose` by `swarm` for the Swarm way.
 
 | What | Command |
 |---|---|
-| Newest version | `deploy/compose/update.sh`. It fetches the new scripts itself, checks the new version, backs up the database and switches. No `git pull` |
+| Newest version of your channel | `deploy/compose/update.sh`. It fetches the new scripts itself, checks the new version, backs up the database and switches. No `git pull` |
 | Way back | `deploy/compose/update.sh --rollback` |
 | Only check | `deploy/compose/update.sh --dry-run` |
 | Settings | `deploy/compose/settings.sh`, change with `--set NAME=VALUE --apply` |

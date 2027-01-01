@@ -98,3 +98,12 @@ Keine Funde mit hoher oder mittlerer Stufe.
 Außerdem gefunden, kein Sicherheitsproblem: Schlug beim Speichern für ohne Netz ein einzelner Kartenabruf fehl, ging die ganze Karte verloren. Jetzt wird bis zu dreimal gefragt (`app/tests/unit/keep.test.ts`).
 
 Von den oben „ohne eigenen Test“ geführten Behebungen haben jetzt Tests: Gelöschtes wird nicht zurückgeschrieben (`keep.test.ts`), ohne Anmeldung hört das Nachfragen auf und Entfernte verlieren ihre Kopie (`together.spec.ts`), 100 Zusagen je Ausfahrt und Tag (`rides.rs`), höchstens 10.000 Punkte (`rides.rs` im Quelltext). Weiter ohne Test: alte Ausfahrten werden vom Gerät gelöscht.
+
+## Nachtrag 01.01.2027: Trainingskalender
+
+Am Quelltext geprüft: Anfragen der App und Werkzeuge für KI rund um Trainings und Vorlagen. Keine Funde.
+
+- Jede Abfrage ist an das angemeldete Konto gebunden. Fremde Trainings und fremde Routen gelten als „gibt es nicht“ (`crates/server/tests/training.rs`, `nobody_gets_to_the_training_of_somebody_else`).
+- Eine KI, die nur ansehen darf, kann nichts anlegen, ändern oder löschen (`an_assistant_reads_and_changes_the_plan`).
+- Anzahl, Länge und Inhalt sind begrenzt; gleichzeitige Anfragen eines Kontos warten aufeinander, sodass die Grenzen halten.
+- Mit dem Konto verschwinden auch Trainings und Vorlagen. Wer alles mitnimmt, bekommt sie als Textdatei.

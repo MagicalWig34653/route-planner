@@ -428,6 +428,8 @@ async fn admin_pages_are_closed_to_everybody_else() {
         (Method::GET, "/api/admin/mail"),
         (Method::PUT, "/api/admin/mail"),
         (Method::POST, "/api/admin/mail/test"),
+        (Method::GET, "/api/admin/operator"),
+        (Method::PUT, "/api/admin/operator"),
         (Method::GET, "/api/admin/unknown"),
     ] {
         let body = if method == Method::GET {
@@ -1331,6 +1333,8 @@ async fn an_account_can_be_changed_and_deleted_by_its_owner() {
     let s = Server::start().await;
     let mara = first_admin(&s).await;
     let tom = invited(&s, &mara, "Tom", "tom@example.org").await;
+    let mails = Mailbox::open().await;
+    connect_mail(&mara.browser, &mails).await;
     let b = &tom.browser;
     assert_eq!(
         b.send(Method::PATCH, "/api/account", json!({"name": "Thomas"}))
@@ -1357,6 +1361,14 @@ async fn an_account_can_be_changed_and_deleted_by_its_owner() {
         200
     );
     assert_eq!(b.get("/api/me").await.0, 401);
+    // The mail after deleting.
+    let mail = mails.wait("tom@example.org", "wurden gelöscht").await.text;
+    for sentence in [
+        "dein Konto beim Routenplaner, deine Routen, deine Ausfahrten und dein Training wurden gelöscht.",
+        "Links für den Radcomputer gelten noch bis zu 30 Tage.",
+    ] {
+        assert!(mail.contains(sentence), "{mail}");
+    }
     for table in ["passkeys", "sessions", "recovery_codes", "known_countries"] {
         let left: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table} t JOIN users u ON u.id = t.user_id WHERE u.name = 'Thomas'")))
             .fetch_one(&s.db).await.unwrap();

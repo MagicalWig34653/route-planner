@@ -4,7 +4,7 @@
 # bereit, geht Swarm selbst zur alten zurück.
 #
 # Aufruf (auf einem Swarm-Manager): deploy/swarm/update.sh [Optionen]
-#   ohne Option     neueste Fassung
+#   ohne Option     neueste Fassung des gewählten Stands (ROUTE_PLANNER_CHANNEL, siehe settings.sh)
 #   --tag STAND     bestimmte Fassung (Commit, zum Beispiel 1a2b3c4)
 #   --rollback      zurück zur vorherigen Fassung; die Daten bleiben, wie sie sind
 #   --redeploy      vorhandene Fassung mit den Werten aus .env neu ausrollen (nach settings.sh)

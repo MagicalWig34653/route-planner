@@ -31,6 +31,13 @@ version, and unless switched off device and screen), never places or training da
 "Server verwalten" → "Rückmeldungen": enter the address of your Todolino, allow access there, pick one project. Without
 that the app offers no feedback. Assistants can send it too (`feedback_send`), after the person agreed.
 
+## Training
+
+A calendar for people who train without a coach: a week or a month, workouts made of steps (how long, how hard, repeated how
+often), your own templates and six ready-made ones. Workouts can be moved, copied (also a whole week) and given one of your
+routes. Load is minutes times zone, from 1 (very easy) to 5 (hard); no heart rate or power meter needed. Assistants can read
+and change the plan too.
+
 ## Riding together
 
 - **Invite by link, no account needed.** Somebody with an account saves a route and hands out a link, optionally with a
@@ -62,13 +69,16 @@ Addresses the app asks for, all plain files with byte ranges: `/data/manifest.js
 
 A server checks out the branch [`deploy`](https://github.com/MagicalWig34653/route-planner/tree/deploy): operating
 files only, kept in step with `main` by CI. The image `ghcr.io/magicalwig34653/route-planner` is built for linux/amd64
-and linux/arm64, tagged with the short commit and `latest`. You need git, a domain and a reverse proxy with HTTPS
+and linux/arm64, tagged with the short commit and `latest`; a GitHub release also tags its image `stable`. You need git, a domain and a reverse proxy with HTTPS
 ([example for nginx](deploy/proxy/nginx.conf.example)). The scripts speak German.
 
 ```sh
 git clone --depth 1 --single-branch -b deploy https://github.com/MagicalWig34653/route-planner.git
 cd route-planner
 ```
+
+`setup.sh` asks whether to follow every tested state of `main` (`--channel rolling`, the default) or releases only
+(`--channel stable`, refused as long as there is none). Change it with `settings.sh --set ROUTE_PLANNER_CHANNEL=…`.
 
 **Installed from a clone of `main` before?** That server built the image itself. Run `deploy/compose/update.sh` as
 usual, then switch the folder to `deploy` once, so the scripts keep updating (`.env`, `data/` and `backups/` stay):
@@ -110,18 +120,25 @@ Mails, S3 storage, registration and moving to another domain are settings in the
 
 | Command (`swarm` instead of `compose` for Swarm) | Purpose |
 |---|---|
-| `deploy/compose/update.sh` | Newest scripts and version; checks it and backs up the database first. `--rollback` goes back, `--dry-run` only checks, `--tag` takes a version, `--redeploy` restarts with `.env`, `--yes` does not ask |
-| `deploy/compose/settings.sh` | Address, port, map folder, cache, room per account, trusted proxies; for Swarm also the database |
+| `deploy/compose/update.sh` | Newest scripts and the newest version of your channel; checks it and backs up the database first. `--rollback` goes back, `--dry-run` only checks, `--tag` takes a version, `--redeploy` restarts with `.env`, `--yes` does not ask |
+| `deploy/compose/settings.sh` | Address, port, map folder, cache, room per account, trusted proxies, stable or rolling; for Swarm also the database |
 | `deploy/compose/admin.sh` | New link for the first admin, or with `--email` for an admin who lost every passkey |
 | `deploy/compose/healthcheck.sh` | Whether everything runs |
 | `deploy/compose/backup.sh`, `restore.sh` | Database. Swarm: `scripts/backup-db.sh`, `scripts/restore-db.sh`. Keep the data key apart from the backups |
 
 Operating notes (in German): [docs/BETRIEB.md](docs/BETRIEB.md).
 
+### Say who runs it
+
+Under "Server verwalten" → "Angaben zum Betreiber" an admin enters who runs the server, who hosts it and how long logs
+and backups are kept. Everybody can read the finished page, "Betreiber und Datenschutz", also without an account; what is
+still empty is listed for admins. "Über diese App" shows version, licence, source and where the map data comes from; run
+a changed version, enter the address of its source there.
+
 ### Connect an assistant
 
 Claude, ChatGPT and other programs that speak MCP over HTTP can look at your routes, sort them, plan new ones, share a route
-for planning together and arrange rides. Give them the
+for planning together, arrange rides and plan your training. Give them the
 address `https://routes.example.org/mcp`. They open a page of your server where you choose what they may do; under "Konto" you
 end it again. Assistants never see passwords, passkeys or keys, and nobody's routes but yours.
 
@@ -143,7 +160,7 @@ The measurements need large downloads, see [docs/measurements/stage-0.md](docs/m
 
 ## Data and licences
 
-The image brings the license texts of everything in it: `/licenses.html`, linked in the app under "Karte wählen".
+The image brings the license texts of everything in it: `/licenses.html`, linked in the app on the page "Über diese App".
 `tools/licenses/collect.py` writes the page while the image is built and fails when a package has no text;
 for a package that ships none, check one in as `tools/licenses/texts/<name>.txt`.
 

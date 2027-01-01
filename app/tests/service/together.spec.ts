@@ -65,6 +65,11 @@ async function join(page: Page, link: string, name: string, start: string, lengt
   await expect(page.getByText('Du brauchst kein Konto.')).toBeVisible();
   if (length) await page.getByRole('radio', { name: /Kurz/ }).check({ force: true });
   await page.getByLabel('Dein Name').fill(name);
+  // Whom the name goes to is a tap away, and the name is still there afterwards.
+  await page.getByText('Alle mit diesem Link sehen deinen Namen').getByRole('link', { name: 'Betreiber und Datenschutz' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Betreiber und Datenschutz' })).toBeVisible();
+  await page.getByRole('button', { name: 'Ausfahrt', exact: true }).click();
+  await expect(page.getByLabel('Dein Name')).toHaveValue(name);
   await page.getByRole('searchbox').fill(start);
   await page.getByRole('region', { name: 'Suchergebnisse' }).getByRole('button').first().click();
   await page.getByRole('button', { name: 'Treffpunkt finden' }).click();
@@ -85,6 +90,8 @@ async function aboutToJoin(person: (options?: object) => Promise<Person>, link: 
   await jonas.page.getByRole('region', { name: 'Suchergebnisse' }).getByRole('button').first().click();
   await jonas.page.getByRole('button', { name: 'Treffpunkt finden' }).click();
   await expect(jonas.page.getByRole('group', { name: 'Dein Treffpunkt' })).toBeVisible({ timeout: 30_000 });
+  await jonas.page.getByText('Alle mit diesem Link sehen').scrollIntoViewIfNeeded();
+  await jonas.page.screenshot({ path: picture(test.info(), '83-ride-who-sees-it') });
   return jonas.page;
 }
 

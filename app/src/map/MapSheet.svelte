@@ -42,14 +42,12 @@
       <p class="soft">Das breite Band zeigt eine ausgeschilderte Route, die Linie darin den Belag. „Unbekannt“ heißt: In OpenStreetMap steht dazu nichts. Deine Strecke ist rot und trägt dieselben Muster in Weiß.</p>
     </section>
   {/if}
-  <a class="licenses soft" href="/licenses.html" target="_blank">Lizenzen der Software</a>
 </Sheet>
 
 <style>
   .note { background: var(--fill); border-radius: var(--radius); padding: 0.9rem; display: grid; gap: 0.7rem; justify-items: start; }
   .note :global(button) { background: var(--surface-raised); }
   section { display: grid; gap: 0.5rem; }
-  .licenses { justify-self: start; min-height: 2.75rem; display: flex; align-items: center; }
   ul { display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem 1rem; margin-bottom: 0.3rem; }
   li { display: flex; align-items: center; gap: 0.6rem; }
   i { width: 2.4rem; flex: none; }

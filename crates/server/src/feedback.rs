@@ -96,6 +96,11 @@ async fn connection(app: &App) -> Result<Option<Connection>> {
         .transpose()?)
 }
 
+/// Whether people can send feedback, so that their words go to Todolino.
+pub async fn is_set_up(app: &App) -> Result<bool> {
+    Ok(connection(app).await?.is_some_and(|c| c.project.is_some()))
+}
+
 async fn keep(app: &App, connection: &Connection) -> Result<()> {
     settings::set(&app.db, CONNECTION, &serde_json::to_string(connection)?).await
 }
@@ -485,7 +490,9 @@ fn page_name(path: &str) -> &'static str {
         "/account" => "Konto",
         "/login" => "Anmelden",
         "/server" | "/server/accounts" | "/server/mail" | "/server/storage" | "/server/address"
-        | "/server/feedback" => "Server verwalten",
+        | "/server/feedback" | "/server/operator" => "Server verwalten",
+        "/operator" => "Betreiber und Datenschutz",
+        "/about" => "Über diese App",
         _ => "Andere Seite",
     }
 }
