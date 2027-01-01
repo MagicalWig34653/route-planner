@@ -30,11 +30,11 @@ export const views: View[] = [
 export const viewFor = (path: string) => views.find((view) => view.path === path);
 
 /** over: the page on top of the one at `path`. Opened directly, it is the page itself. */
-export const location = $state({ path: window.location.pathname, hash: window.location.hash, over: '' });
+export const location = $state({ path: window.location.pathname, search: window.location.search, hash: window.location.hash, over: '' });
 function read() {
-  const { pathname: path, hash } = window.location;
+  const { pathname: path, search, hash } = window.location;
   if (viewFor(path)?.isOver && !viewFor(location.path)?.isOver) location.over = path;
-  else Object.assign(location, { path, hash, over: '' });
+  else Object.assign(location, { path, search, hash, over: '' });
 }
 window.addEventListener('popstate', read);
 window.addEventListener('hashchange', read);

@@ -12,7 +12,7 @@
   /** back: where the button at the top leads; need: who may see the page; corner: opposite the button; actions: beside the title. */
   interface Props { title: string; intro?: string; back?: { path: string; text: string }; need?: 'account' | 'admin'; wide?: boolean; corner?: Snippet; actions?: Snippet; children: Snippet }
   /** Back to what this page lies on, otherwise to the map. Fixed when it opens: another page may come to lie on this one. */
-  const under = { path: location.over ? location.path + location.hash : '/', text: (location.over && viewFor(location.path)?.title) || 'Karte' };
+  const under = { path: location.over ? location.path + location.search + location.hash : '/', text: (location.over && viewFor(location.path)?.title) || 'Karte' };
   let { title, intro, back = under, need, wide = false, corner, actions, children }: Props = $props();
   let heading: HTMLHeadingElement;
   const before = location.over ? document.title : 'Routenplaner';
