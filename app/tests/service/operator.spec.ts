@@ -30,7 +30,7 @@ test('a guest reads from the sign-in who runs the server', async ({ service, mar
   // Nothing filled in: the page says so, and the admin is told.
   const guest = await person(), tom = guest.page;
   await tom.goto(`${service.url}/operator`);
-  await expect(tom.getByText('Name, Anschrift, E-Mail-Adresse: noch nicht angegeben')).toBeVisible();
+  await expect(tom.getByText('Name, Anschrift, E-Mail-Adresse: noch nicht angegeben. Vielleicht weiß es')).toBeVisible();
   await expect(tom.getByText('Wer den Server betreibt, ist für deine Daten')).toBeVisible();
   await expect(tom.getByText('Adresse oben')).toHaveCount(0);
   await expect(tom.getByRole('button', { name: 'Angaben ausfüllen' })).toBeHidden();
@@ -115,7 +115,7 @@ test('with mails, S3, feedback and an assistant the page says who gets what', as
 
   const guest = await person(), tom = guest.page;
   await tom.goto(`${service.url}/operator`);
-  for (const text of ['Mailhaus Beispiel, Deutschland', 'Speicher Beispiel, Finnland', 'Betrieben von: Mara Muster, Deutschland.', 'Die Verwaltung benutzt: KI Beispiel, USA.', 'höchstens ein Jahr, auch nach dem Löschen des Kontos', 'führt kein Zugriffsprotokoll']) await expect(tom.getByText(text)).toBeVisible();
+  for (const text of ['Mailhaus Beispiel, Deutschland', 'Speicher Beispiel, Finnland', 'Betrieben von: Mara Muster, Deutschland. Dort können auch KI-Programme', 'Die Verwaltung benutzt: KI Beispiel, USA.', 'höchstens ein Jahr, auch nach dem Löschen des Kontos', 'führt kein Zugriffsprotokoll']) await expect(tom.getByText(text)).toBeVisible();
   await expect(tom.getByText('noch nicht angegeben')).toHaveCount(0);
   await look(guest, '85-operator-all');
 });

@@ -31,7 +31,7 @@
           </address>
         {/if}
         {#if !o.name || !o.address || !o.email}
-          <p>{[!o.name && 'Name', !o.address && 'Anschrift', !o.email && 'E-Mail-Adresse'].filter(Boolean).join(', ')}: {OPEN}.{#if !o.name && !o.address && !o.email} Vielleicht weiß es, wer dir den Link zu diesem Server gegeben hat.{/if}</p>
+          <p>{[!o.name && 'Name', !o.address && 'Anschrift', !o.email && 'E-Mail-Adresse'].filter(Boolean).join(', ')}: {OPEN}.{#if !o.name && !o.address && !o.email}{' '}Vielleicht weiß es, wer dir den Link zu diesem Server gegeben hat.{/if}</p>
         {/if}
         <p>{o.name ? 'Diese Person oder Stelle' : 'Wer den Server betreibt,'} ist für deine Daten auf diesem Server verantwortlich.</p>
       </Section>
@@ -75,7 +75,7 @@
           <li><b>Mails:</b> {server.has_mail ? o.mail_host || OPEN : 'Dieser Server verschickt keine.'}</li>
           <li><b>Speicher für Karten und Bilder:</b> {server.has_s3 ? o.storage_host || OPEN : 'auf demselben Server'}</li>
           {#if server.has_feedback}
-            <li><b>Rückmeldungen:</b> Sie liegen mit deinem Namen, der Seite, der Version und, wenn du es nicht abschaltest, Gerät und Bildschirm als Karte in unserem Aufgabenprogramm. Betrieben von: {o.feedback_host || OPEN}.{#if o.feedback_assistants} Dort können auch KI-Programme sie lesen: {o.feedback_assistants}.{/if}</li>
+            <li><b>Rückmeldungen:</b> Sie liegen mit deinem Namen, der Seite, der Version und, wenn du es nicht abschaltest, Gerät und Bildschirm als Karte in unserem Aufgabenprogramm. Betrieben von: {o.feedback_host || OPEN}.{#if o.feedback_assistants}{' '}Dort können auch KI-Programme sie lesen: {o.feedback_assistants}.{/if}</li>
           {/if}
           <li><b>Satellitenbilder:</b> Schaltest du sie ein, lädt dein Browser sie direkt von EOX in Österreich. EOX sieht dabei deine Internetadresse und den Kartenausschnitt.</li>
           <li><b>KI-Programme:</b> Verbindest du eines mit deinem Konto, bekommt sein Anbieter, was es nachschlägt. Das können auch Namen und Treffpunkte von Leuten sein, die bei dir mitfahren. Verbindet die Verwaltung des Servers eines, kann es auch Namen und E-Mail-Adressen aller Konten sehen.
