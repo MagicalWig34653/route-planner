@@ -4,6 +4,8 @@ Neueste oben. Jede Zeile: was gilt, warum, wann.
 
 | Datum | Entscheidung | Grund |
 |---|---|---|
+| 01.01.2027 | Das Formular für Admins heißt „Angaben zum Betreiber“, die Seite für alle „Betreiber und Datenschutz“ | Derselbe Name führte auf „Server verwalten“ an zwei Ziele |
+| 01.01.2027 | Ohne Angaben nennt die Seite keine Person als verantwortlich und verweist auf keine Adresse, die fehlt | Wer den Link weitergibt, betreibt den Server meist nicht |
 | 01.01.2027 | „Betreiber und Datenschutz“ und „Über diese App“ sind zwei Seiten ohne Konto. Die Links stehen am Ende jeder Seite, der Ausfahrten und unter „Mehr anzeigen“ auf der Karte | Wer Daten eingibt, soll vorher sehen, wer sie bekommt. Ein gemeinsames Ende statt eigener Knöpfe je Seite |
 | 01.01.2027 | Beide Seiten legen sich über die aktuelle Seite. Zurück führt dorthin, und Eingetipptes bleibt stehen | Wer beim Anmelden oder bei einer Zusage nachliest, soll nicht neu anfangen |
 | 01.01.2027 | Den Text schreibt das Programm, der Admin trägt nur ein, was es nicht wissen kann (Name, Anschrift, Anbieter, Fristen). Ob Mails, S3, Rückmeldungen und eine KI der Verwaltung benutzt werden, erkennt der Server selbst. Leeres heißt für alle „noch nicht angegeben“, und „Server verwalten“ zählt es auf | Nichts Falsches veröffentlichen und nichts übersehen |
