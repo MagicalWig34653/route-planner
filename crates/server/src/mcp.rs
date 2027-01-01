@@ -271,6 +271,14 @@ const TOOLS: &[Tool] = &[
         arguments: id,
     },
     Tool {
+        name: "tours_list",
+        needs: Access::Read,
+        does: Does::Ask(Method::GET, "/tours"),
+        is_grave: false,
+        description: "The tours of all groups the person is in, with group, meeting point, state and figures.",
+        arguments: nothing,
+    },
+    Tool {
         name: "group_create",
         needs: Access::Write,
         does: Does::Ask(Method::POST, "/groups"),
@@ -399,7 +407,8 @@ const TOOLS: &[Tool] = &[
         description: "Propose one of the person's routes to a group (id) from a meeting point on. The group gets a copy \
             starting there, without the surroundings of where the route starts and ends; leaders approve it. Say where \
             the meeting point is with at [lon, lat] beside the route, or at_m metres along it, and name it in \
-            meeting_point (a public place, never somebody's home). name: never mention where the route starts.",
+            meeting_point (a public place, never somebody's home). name: never mention where the route starts. replaces: an \
+            own tour of this group that this is a new version of; an approved one counts until a leader approves the new one.",
         arguments: || {
             json!({
                 "id": {"type": "integer"},
@@ -408,6 +417,7 @@ const TOOLS: &[Tool] = &[
                 "meeting_point": {"type": "string"},
                 "at": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2, "optional": true},
                 "at_m": {"type": "integer", "optional": true},
+                "replaces": {"type": "integer", "optional": true},
             })
         },
     },
@@ -717,7 +727,7 @@ async fn call(
     match &tool.does {
         Does::Ask(method, path) => {
             let path = filled(path, arguments)?;
-            ask(
+            let mut answer = ask(
                 app,
                 caller,
                 visitor,
@@ -726,7 +736,14 @@ async fn call(
                 &path,
                 arguments,
             )
-            .await
+            .await?;
+            // No flood of coordinates.
+            if let Some(tours) = answer.get_mut("tours").and_then(Value::as_array_mut) {
+                for tour in tours.iter_mut().filter_map(Value::as_object_mut) {
+                    tour.remove("outline");
+                }
+            }
+            Ok(answer)
         }
         Does::ListRoutes => list_routes(app, user_id, arguments).await,
         Does::ReadRoute => read_route(app, user_id, route_id(arguments)?).await,
@@ -752,6 +769,7 @@ async fn call(
             // No flood of coordinates.
             if let Some(tour) = tour.as_object_mut() {
                 tour.remove("course");
+                tour.remove("outline");
             }
             Ok(tour)
         }

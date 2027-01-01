@@ -580,7 +580,9 @@ async fn only_leaders_change_or_end_a_group() {
     }
     let (code, v) = status(&mara, Method::PATCH, &path, json!({"join": "invite"})).await;
     assert_eq!(code, 200, "{v}");
-    assert_eq!(show(&eve, id).await["join"], "invite");
+    assert_eq!(show(&tom, id).await["join"], "invite");
+    let (code, v) = status(&eve, Method::GET, &path, Value::Null).await;
+    assert_eq!(code, 404, "{v}");
     let (code, v) = status(&mara, Method::DELETE, &path, Value::Null).await;
     assert_eq!(code, 200, "{v}");
     let (code, v) = status(&tom, Method::GET, &path, Value::Null).await;

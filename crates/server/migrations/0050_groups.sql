@@ -40,6 +40,8 @@ CREATE TABLE group_tours (
   group_id BIGINT UNSIGNED NOT NULL,
   user_id BIGINT UNSIGNED NOT NULL,
   folder_id BIGINT UNSIGNED NULL,
+  -- The approved tour this one is a new version of; the old one counts until this one is approved
+  replaces_id BIGINT UNSIGNED NULL,
   name VARCHAR(100) NOT NULL,
   meeting_point VARCHAR(100) NOT NULL,
   state ENUM('proposed', 'approved', 'returned') NOT NULL,
@@ -51,10 +53,14 @@ CREATE TABLE group_tours (
   minutes INT UNSIGNED NOT NULL,
   -- JSON, gzip: [[lon, lat], ...]
   course MEDIUMBLOB NOT NULL,
+  -- JSON: a few points of the course for the small picture in lists, and metres by surface
+  outline TEXT NOT NULL,
+  shares VARCHAR(255) NOT NULL,
   created_at DATETIME NOT NULL,
   KEY group_tours_group (group_id),
   KEY group_tours_user (user_id),
   CONSTRAINT group_tours_group FOREIGN KEY (group_id) REFERENCES rider_groups (id) ON DELETE CASCADE,
   CONSTRAINT group_tours_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT group_tours_replaces FOREIGN KEY (replaces_id) REFERENCES group_tours (id) ON DELETE CASCADE,
   CONSTRAINT group_tours_folder FOREIGN KEY (folder_id) REFERENCES group_folders (id) ON DELETE SET NULL
 ) DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;

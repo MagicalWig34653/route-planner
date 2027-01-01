@@ -312,9 +312,11 @@ async fn list(db: &MySqlPool, user_id: u64) -> Result<Value> {
     .await?;
     // Own groups all, others up to a limit.
     let groups: Vec<Public> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT {PUBLIC} FROM rider_groups g ORDER BY EXISTS (SELECT 1 FROM group_members m WHERE m.group_id = g.id \
+        "SELECT {PUBLIC} FROM rider_groups g WHERE g.joining <> 'invite' OR EXISTS (SELECT 1 FROM group_members m \
+         WHERE m.group_id = g.id AND m.user_id = ?) ORDER BY EXISTS (SELECT 1 FROM group_members m WHERE m.group_id = g.id \
          AND m.user_id = ?) DESC, g.name, g.id LIMIT ?"
     )))
+    .bind(user_id)
     .bind(user_id)
     .bind(MAX_LISTED)
     .fetch_all(db)
@@ -368,7 +370,12 @@ async fn outside(db: &mut MySqlConnection, group: u64, user_id: u64) -> Result<V
 async fn view(db: &MySqlPool, user_id: u64, group: u64) -> Result<Value> {
     let mut connection = db.acquire().await?;
     let Some(role) = role_of(&mut connection, group, user_id).await? else {
-        return outside(&mut connection, group, user_id).await;
+        let value = outside(&mut connection, group, user_id).await?;
+        // An invite group is not found: only who already asked still knows of it.
+        if value["join"] == "invite" && value["requested"] == false {
+            return Err(Error::NotFound);
+        }
+        return Ok(value);
     };
     let mut value = serde_json::to_value(public(&mut connection, group).await?)?;
     value["role"] = serde_json::to_value(role)?;
@@ -542,6 +549,10 @@ async fn join(State(app): State<App>, me: SignedIn, Path(id): Path<u64>) -> Resu
     let state = if role_of(&mut tx, id, me.user.id).await?.is_some() {
         "member"
     } else {
+        // Without its link an invite group is not there.
+        if public(&mut tx, id).await?.join == "invite" {
+            return Err(Error::NotFound);
+        }
         has_leader(&mut tx, id).await?;
         match public(&mut tx, id).await?.join.as_str() {
             "open" => {
@@ -563,11 +574,7 @@ async fn join(State(app): State<App>, me: SignedIn, Path(id): Path<u64>) -> Resu
                 put(&mut tx, id, me.user.id, "requested").await?;
                 "requested"
             }
-            _ => {
-                return Err(Error::Forbidden(
-                    "Beitreten geht hier nur mit einem Einladungslink.",
-                ));
-            }
+            _ => return Err(Error::NotFound),
         }
     };
     tx.commit().await?;
