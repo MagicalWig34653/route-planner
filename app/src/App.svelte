@@ -1,8 +1,9 @@
 <script lang="ts">
   import FeedbackSheet from './feedback/FeedbackSheet.svelte';
-  import { feedback, lookForFeedback } from './feedback/feedback.svelte';
+  import { feedback, lookForFeedback, restoreDraft } from './feedback/feedback.svelte';
   import Confirm from './account/Confirm.svelte';
   import { confirmation } from './account/confirmation.svelte';
+  import LegalLinks from './legal/LegalLinks.svelte';
   import Moved from './account/Moved.svelte';
   import { loadSession, session } from './account/session.svelte';
   import { loadManifest, NoManifest } from './data/manifest';
@@ -13,7 +14,7 @@
   import { settings } from './settings.svelte';
   import type { Map as MapLibre } from 'maplibre-gl';
   import { MediaQuery } from 'svelte/reactivity';
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import Button from './ui/Button.svelte';
   import { location, navigate, viewFor } from './ui/views.svelte';
 
@@ -25,7 +26,13 @@
   /** Beside the panel is room for words on the button to the account. */
   const roomy = new MediaQuery('min-width: 1100px');
   let map: MapLibre | undefined = $state.raw();
-  const view = $derived(viewFor(location.path));
+  const view = $derived(viewFor(location.path)), over = $derived(viewFor(location.over));
+  // Back from a page on top, keyboard and screen reader go on where they were.
+  $effect.pre(() => {
+    if (!location.over) return;
+    const link = document.activeElement as HTMLElement | null;
+    return () => void tick().then(() => { if (link?.isConnected && !location.over) link.focus({ preventScroll: true }); });
+  });
   let failed = false;
   function load() {
     const next = loadManifest();
@@ -43,8 +50,8 @@
   const signedIn = $derived(!!session.me);
   $effect(() => {
     // Asked once after signing in, not on every page. What one person typed is not for the next.
-    if (signedIn) untrack(() => void lookForFeedback());
-    else Object.assign(feedback, { ready: false, open: false, draft: '' });
+    if (signedIn) untrack(() => { restoreDraft(session.me!.user.email); void lookForFeedback(); });
+    else feedback.ready = false;
   });
 
   // Without a connection the map still works; pages that need the account say so themselves.
@@ -54,7 +61,7 @@
 {#snippet routesText()}Deine Routen{/snippet}
 {#snippet signInText()}Anmelden{/snippet}
 
-<main class={{ covered: view }}>
+<main class={{ covered: view || over }}>
   <h1 class="visually-hidden">Routenplaner</h1>
   {#if loading}{#await loading}
     <div class="shape">
@@ -90,12 +97,16 @@
       <Button onclick={load}>Erneut versuchen</Button>
       {#if answered && session.me === null}<Button look="plain" icon="person" onclick={() => navigate('/login')}>Anmelden</Button>
       {:else if user && !user.is_admin}<Button look="plain" icon="person" onclick={() => navigate('/account')}>Konto</Button>{/if}
+      <LegalLinks />
     </div>
   {/await}{/if}
 </main>
 
 {#if view}
-  {#await view.load() then { default: Page }}<Page />{/await}
+  <div class="under" inert={!!over}>{#await view.load() then { default: Page }}<Page />{/await}</div>
+{/if}
+{#if over}
+  {#await over.load() then { default: Page }}<Page />{/await}
 {/if}
 <!-- The page about moving leads over by itself. -->
 {#if session.me?.moved_to && location.path !== '/server/address'}<Moved to={session.me.moved_to} />{/if}
@@ -107,6 +118,7 @@
   main { position: relative; height: 100%; overflow: clip; container-type: size; }
   /* Stays alive under a page, but nobody gets to it with keyboard or screen reader. */
   .covered { visibility: hidden; }
+  .under { display: contents; }
   /* The page before the map is there: same places, same sizes. */
   .shape { height: 100%; background: var(--fill); }
   .search, .panel { position: absolute; background: var(--surface); }

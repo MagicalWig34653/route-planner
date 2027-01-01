@@ -96,6 +96,11 @@ async fn connection(app: &App) -> Result<Option<Connection>> {
         .transpose()?)
 }
 
+/// Whether people can send feedback, so that their words go to Todolino.
+pub async fn is_set_up(app: &App) -> Result<bool> {
+    Ok(connection(app).await?.is_some_and(|c| c.project.is_some()))
+}
+
 async fn keep(app: &App, connection: &Connection) -> Result<()> {
     settings::set(&app.db, CONNECTION, &serde_json::to_string(connection)?).await
 }
@@ -106,10 +111,12 @@ fn now() -> i64 {
 
 // ---- talking to Todolino ----
 
-/// Todolino says no: the connection has to be made again. Everything else is a passing trouble.
+/// Ended: Todolino says no, the connection has to be made again. Unclear: what was asked for may have happened all the
+/// same. Passing: it did not happen, later it may.
 enum Trouble {
     Ended,
     Passing(String),
+    Unclear(String),
 }
 
 impl From<reqwest::Error> for Trouble {
@@ -227,16 +234,20 @@ async fn call(
                       "params": {"name": tool, "arguments": arguments}}))
         .send()
         .await
-        .map_err(Trouble::from)?;
+        .map_err(|e| match e.is_connect() {
+            true => Trouble::from(e),
+            false => Trouble::Unclear(e.without_url().to_string()),
+        })?;
     if matches!(answer.status().as_u16(), 401 | 403) {
         return Err(Trouble::Ended.into());
     }
+    let unclear = |e: reqwest::Error| Trouble::Unclear(e.without_url().to_string());
     let answer: Value = answer
         .error_for_status()
-        .map_err(Trouble::from)?
+        .map_err(unclear)?
         .json()
         .await
-        .map_err(Trouble::from)?;
+        .map_err(unclear)?;
     let text = answer["result"]["content"][0]["text"].as_str();
     match text {
         Some(text) if answer["result"]["isError"] != true => Ok(serde_json::from_str(text)?),
@@ -281,6 +292,7 @@ async fn show(State(app): State<App>) -> Result<Json<Value>> {
     let Some(mut connection) = connection(&app).await? else {
         return Ok(Json(json!({"connected": false})));
     };
+    let mut unreachable = false;
     let list = match projects(&app, &connection.address).await {
         Ok(list) => list,
         Err(Failed::Todolino(Trouble::Ended)) => {
@@ -288,8 +300,9 @@ async fn show(State(app): State<App>) -> Result<Json<Value>> {
             keep(&app, &connection).await?;
             Vec::new()
         }
-        Err(Failed::Todolino(Trouble::Passing(cause))) => {
+        Err(Failed::Todolino(Trouble::Passing(cause) | Trouble::Unclear(cause))) => {
             tracing::warn!("todolino: {cause}");
+            unreachable = true;
             Vec::new()
         }
         Err(Failed::Service(e)) => return Err(e),
@@ -300,6 +313,7 @@ async fn show(State(app): State<App>) -> Result<Json<Value>> {
         "project": connection.project,
         "projects": list,
         "broken": connection.broken,
+        "unreachable": unreachable,
     })))
 }
 
@@ -470,13 +484,15 @@ enum Theme {
 fn page_name(path: &str) -> &'static str {
     match path {
         "/" => "Karte",
-        "/routes" => "Deine Routen",
+        "/routes" => "Routen",
         "/ride" => "Ausfahrt",
         "/together" => "Zusammen planen",
         "/account" => "Konto",
         "/login" => "Anmelden",
         "/server" | "/server/accounts" | "/server/mail" | "/server/storage" | "/server/address"
-        | "/server/feedback" => "Server verwalten",
+        | "/server/feedback" | "/server/operator" => "Server verwalten",
+        "/operator" => "Betreiber und Datenschutz",
+        "/about" => "Über diese App",
         _ => "Andere Seite",
     }
 }
@@ -553,13 +569,11 @@ struct Feedback {
 
 /// The message as a quote, so that whoever reads the card sees what a person wrote; pictures are not loaded.
 fn card(message: &str, lines: &[Line]) -> (String, String) {
-    let first: String = message
-        .lines()
-        .next()
-        .unwrap_or_default()
-        .chars()
-        .take(80)
-        .collect();
+    let line = message.lines().next().unwrap_or_default();
+    let mut first: String = line.chars().take(80).collect();
+    if first.len() < line.len() {
+        first.push('…');
+    }
     let quote: Vec<String> = message
         .lines()
         .map(|l| format!("> {}", l.replace("![", "!\\[")))
@@ -593,13 +607,28 @@ fn checked_message(text: &str) -> Result<String> {
 }
 
 fn not_possible() -> Error {
-    Error::Unavailable("Rückmeldungen kommen gerade nicht an. Dein Text bleibt hier stehen.".into())
+    Error::Unavailable(
+        "Rückmeldungen kommen gerade nicht an. Dein Text bleibt hier stehen: Versuche es später noch einmal.".into(),
+    )
+}
+
+fn ended() -> Error {
+    Error::Unavailable(
+        "Rückmeldungen kommen nicht an: Wer den Server betreibt, muss die Verbindung erneuern. Dein Text bleibt hier stehen.".into(),
+    )
+}
+
+fn unclear() -> Error {
+    Error::Unavailable(
+        "Todolino hat nicht geantwortet. Vielleicht ist deine Rückmeldung trotzdem angekommen: Wenn du noch einmal sendest, kann sie doppelt dort liegen. Dein Text bleibt hier stehen.".into(),
+    )
 }
 
 /// Makes the card. Returns its text.
 async fn deliver(app: &App, user_id: u64, message: &str, lines: &[Line]) -> Result<String> {
     let Some((mut connection, project)) = target(app).await? else {
-        return Err(not_possible());
+        let broken = connection(app).await?.is_some_and(|c| c.broken);
+        return Err(if broken { ended() } else { not_possible() });
     };
     brake::count(&app.db, &format!("feedback:{user_id}"), PER_HOUR, 60).await?;
     let (title, description) = card(message, lines);
@@ -614,11 +643,15 @@ async fn deliver(app: &App, user_id: u64, message: &str, lines: &[Line]) -> Resu
         Err(Failed::Todolino(Trouble::Ended)) => {
             connection.broken = true;
             keep(app, &connection).await?;
-            Err(not_possible())
+            Err(ended())
         }
         Err(Failed::Todolino(Trouble::Passing(cause))) => {
             tracing::warn!("todolino: {cause}");
             Err(not_possible())
+        }
+        Err(Failed::Todolino(Trouble::Unclear(cause))) => {
+            tracing::warn!("todolino: {cause}");
+            Err(unclear())
         }
         Err(Failed::Service(e)) => Err(e),
     }

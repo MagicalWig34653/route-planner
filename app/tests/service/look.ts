@@ -13,7 +13,7 @@ export async function look(person: Person, name: string) {
     await page.evaluate(() => new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next)))); // the layout follows
     // (A switch is drawn small but hit all around it.)
     const found = await page.evaluate(() => {
-      const layer = document.querySelector('dialog[open]') ?? document.querySelector('.page') ?? document.body;
+      const layer = document.querySelector('dialog[open]') ?? [...document.querySelectorAll('.page')].at(-1) ?? document.body;
       const parts = (what: string) => [...layer.querySelectorAll<HTMLInputElement>(what)].filter((e) => !e.disabled && e.checkVisibility({ visibilityProperty: true }));
       return {
         sticksOut: layer.scrollWidth > layer.clientWidth,
@@ -28,7 +28,7 @@ export async function look(person: Person, name: string) {
       await page.emulateMedia({ colorScheme });
       // The whole page, not only what fits on the screen.
       await page.waitForTimeout(150); // colours pass from element to element
-      const tall = await page.evaluate(() => (document.querySelector('dialog[open]') ? 0 : (document.querySelector('.page')?.scrollHeight ?? 0)));
+      const tall = await page.evaluate(() => (document.querySelector('dialog[open]') ? 0 : ([...document.querySelectorAll('.page')].at(-1)?.scrollHeight ?? 0)));
       await page.setViewportSize({ width, height: Math.max(height, tall) });
       await page.screenshot({ path: `${process.env.SHOTS}/${name}-${width}-${colorScheme}.png`, animations: 'disabled' });
     }

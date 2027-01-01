@@ -1,6 +1,8 @@
 <script lang="ts">
   import { api } from '../account/api';
   import { count, country, size } from '../account/format';
+  import CountryCredit from '../legal/CountryCredit.svelte';
+  import { FIELDS, type Operator } from '../legal/operator';
   import Loaded from '../ui/Loaded.svelte';
   import Note from '../ui/Note.svelte';
   import Page from '../ui/Page.svelte';
@@ -13,14 +15,26 @@
     routes: number;
     traffic: { month: string; map_bytes: number; other_bytes: number }[];
     storage: { database_bytes: number; map_bytes: number; months: { month: string; server_bytes: number; s3_bytes: number }[] };
-    version: string; your_address: string; your_country: string; countries_known: boolean;
+    version: string; your_address: string; your_country: string; countries_known: boolean; operator_missing: (keyof Operator)[];
   }
+
+  // Asked beside the rest: Todolino may be slow, and the page does not wait for it.
+  let feedback = $state<{ connected: boolean; broken?: boolean; unreachable?: boolean }>();
+  function load() {
+    api<NonNullable<typeof feedback>>('GET', '/api/admin/feedback').then((state) => (feedback = state), () => {});
+    return api<Overview>('GET', '/api/admin/overview');
+  }
+  const trouble = $derived(feedback?.broken ? 'Todolino nimmt nichts mehr an. Niemand kann gerade Rückmeldung senden: Öffne „Rückmeldungen“ und verbinde neu.'
+    : feedback?.unreachable ? 'Todolino antwortet gerade nicht, Rückmeldungen kommen zurzeit nicht an.' : '');
 </script>
 
 <Page title="Server verwalten" back={{ path: '/account', text: 'Konto' }} need="admin">
-  <Loaded load={() => api<Overview>('GET', '/api/admin/overview')}>
+  <Loaded {load}>
     {#snippet children(data)}
+      {#if trouble}<Note alert>{trouble}</Note>{/if}
+      {#if data.operator_missing.length}<Note icon="warning" title="Angaben über dich und die Daten fehlen">Auf „Betreiber und Datenschutz“ fehlt noch: {data.operator_missing.map((name) => FIELDS[name]).join(', ')}.</Note>{/if}
       <ul>
+        <Row icon="lock" title="Betreiber und Datenschutz" text={data.operator_missing.length ? 'Noch nicht vollständig' : 'Vollständig. Alle können es lesen.'} href="/server/operator" />
         <Row icon="person" title="Konten" text="{count(data.accounts.total, 'Konto', 'Konten')}, davon {data.accounts.active_30_days.toLocaleString('de-DE')} in den letzten 30 Tagen aktiv" href="/server/accounts" />
         <Row icon="mail" title="Mails" text="Für Einladungen, Codes und Passwörter" href="/server/mail" />
         <Row icon="chat" title="Rückmeldungen" text="Was Leute schreiben, als Karten in Todolino" href="/server/feedback" />
@@ -42,7 +56,7 @@
           <Row title={data.your_address} text="So sieht dich der Server{data.countries_known ? ` · ${country(data.your_country)}` : ''}" />
           <Row title="Version {data.version}" text="Aktualisiert wird auf dem Server mit dem Skript update.sh" />
         </ul>
-        {#if !data.countries_known}
+        {#if data.countries_known}<CountryCredit />{:else}
           <Note icon="warning" title="Länder sind unbekannt">Anmeldungen aus einem neuen Land fallen nicht auf, weil dem Server die Länderliste fehlt. Sie kommt mit dem nächsten Update.</Note>
         {/if}
       </Section>

@@ -1,5 +1,6 @@
 <script lang="ts">
   // Everything that shapes the whole route, below the figures.
+  import LegalLinks from '../../legal/LegalLinks.svelte';
   import Button from '../../ui/Button.svelte';
   import Icon from '../../ui/Icon.svelte';
   import Switch from '../../ui/Switch.svelte';
@@ -34,6 +35,7 @@
     <Button icon="trash" onclick={() => { planner.clear(); onclose(); }}>Neu anfangen</Button>
   </div>
 {/if}
+<LegalLinks />
 
 <style>
   .big { background: light-dark(#fff0c2, #4a3a08); border-radius: var(--radius); padding: 0.7rem 0.9rem; }

@@ -24,6 +24,7 @@ pub mod mail;
 pub mod mapfiles;
 pub mod mcp;
 pub mod moving;
+pub mod operator;
 pub mod passkeys;
 pub mod passwords;
 pub mod pictures;
