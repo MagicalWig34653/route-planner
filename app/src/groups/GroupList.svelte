@@ -32,7 +32,7 @@
   }
 </script>
 
-<Page title="Gruppen" need="account" back={{ path: '/routes', text: 'Deine Routen' }} intro="Zusammen fahren: Touren vorschlagen und sammeln.">
+<Page title="Gruppen" need="account" back={{ path: '/routes', text: 'Routen' }} intro="Zusammen fahren: Touren vorschlagen und sammeln.">
   {#snippet actions()}<Button look="main" icon="plus" onclick={make}>Neue Gruppe</Button>{/snippet}
   <Loaded load={() => api<Groups>('GET', '/api/groups')}>
     {#snippet children({ mine: own, others: rest })}

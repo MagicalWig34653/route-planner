@@ -130,6 +130,7 @@
 </Sheet>
 
 <style>
+  dt::first-letter { text-transform: uppercase; }
   dl { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; margin: 0; }
   dt { font-size: 0.85rem; color: var(--ink-soft); }
   dd { margin: 0; font-weight: 700; }

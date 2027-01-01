@@ -248,6 +248,11 @@
   .routes button, .routes a { width: 100%; border: 0; padding: 0; background: none; text-align: left; cursor: pointer; border-radius: 0.8rem; }
   .routes a { display: block; color: inherit; text-decoration: none; }
   .belongs { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  /* On a phone one row that scrolls, however many groups there are. The padding keeps the focus ring whole. */
+  @media (max-width: 759px) {
+    .belongs { flex-wrap: nowrap; overflow-x: auto; min-width: 0; padding: 5px; margin: -5px; scrollbar-width: none; }
+    .belongs > :global(button) { flex: none; white-space: nowrap; }
+  }
   .belongs > :global(button[aria-pressed='true']), .belongs > :global(button[aria-pressed='true']:hover) { background: var(--selected); color: var(--on-selected); }
   .group { display: flex; align-items: center; gap: 0.3rem; }
   .state { font-weight: 700; }
