@@ -98,7 +98,7 @@ jobs:
     needs: scope
     if: needs.scope.outputs.scope == 'full'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45 # pictures of every state take most of it
     services: *services
     defaults:
       run:
@@ -145,15 +145,17 @@ jobs:
       # Every page in its states, on phone, tablet and computer, light and dark: for whoever reviews the change.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
+        continue-on-error: true
         with:
           name: review-pictures
           path: app/review-pictures
-          retention-days: 30
+          retention-days: 3
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
+        continue-on-error: true
         with:
           name: test-report
-          retention-days: 30
+          retention-days: 3
           path: |
             app/playwright-report
             app/test-results

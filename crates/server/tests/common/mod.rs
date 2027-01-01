@@ -9,6 +9,7 @@ pub mod maps;
 pub mod passkey;
 pub mod people;
 pub mod s3;
+pub mod todolino;
 
 use reqwest::{Method, StatusCode};
 use serde_json::Value;

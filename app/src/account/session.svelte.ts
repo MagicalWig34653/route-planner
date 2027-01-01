@@ -2,6 +2,7 @@
 import { navigate } from '../ui/views.svelte';
 import { api, ApiError } from './api';
 import { forgetPersonal } from '../offline/store';
+import { dropDraft } from '../feedback/feedback.svelte';
 
 interface User { name: string; email: string; is_admin: boolean }
 /** moved_to: the service has a new address and this is the old one. */
@@ -72,6 +73,7 @@ export async function loadSession() {
 
 export async function signOut() {
   await api('POST', '/api/logout', {});
+  dropDraft();
   signedOut();
   navigate('/');
 }

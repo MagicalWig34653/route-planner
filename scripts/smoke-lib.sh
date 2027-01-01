@@ -51,6 +51,14 @@ publish() { # REVISION latest|quiet [Dockerfile change...]: IMAGE with this revi
   [ "$latest" != latest ] || docker image rm "$PUSH:latest" >/dev/null
 }
 
+# What publishing a release does (.github/workflows/stable.yml): the image of that commit also gets the tag `stable`.
+release() { # REVISION
+  docker pull -q "$PUSH:${1:0:7}" >/dev/null
+  docker tag "$PUSH:${1:0:7}" "$PUSH:stable"
+  docker push -q "$PUSH:stable" >/dev/null
+  docker image rm "$PUSH:${1:0:7}" "$PUSH:stable" >/dev/null 2>&1 || true # a running one stays
+}
+
 # A repository with the branch deploy as main would mirror it.
 make_origin() {
   git init -q -b deploy "$WORK/export"

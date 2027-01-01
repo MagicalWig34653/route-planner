@@ -3,6 +3,7 @@
 use crate::config::Config;
 use crate::countries::Countries;
 use crate::error::{Error, Result};
+use crate::feedback;
 use crate::links::{self, Sender};
 use crate::mapfiles::{MapFiles, Range, parse_range};
 use crate::proxy;
@@ -11,8 +12,8 @@ use crate::sites::{self, Site};
 use crate::storage::Storage;
 use crate::traffic::{Counted, Traffic};
 use crate::{
-    account, admin, connections, export, loops, mcp, moving, planning, register, rides, routes,
-    signin, together, wishes,
+    account, admin, connections, export, feedback, loops, mcp, moving, operator, planning, register, rides,
+    routes, signin, together, wishes,
 };
 use axum::body::Body;
 use axum::extract::{
@@ -364,6 +365,8 @@ pub fn api(app: App) -> Router<App> {
         .merge(wishes::routes())
         .merge(rides::routes())
         .merge(together::routes())
+        .merge(feedback::routes())
+        .merge(operator::routes())
         .nest("/admin", admins)
         .route(
             "/shared-links",
@@ -379,6 +382,7 @@ pub fn router(app: App) -> Router {
     Router::new()
         .merge(connections::public_routes())
         .merge(mcp::routes())
+        .merge(feedback::public_routes())
         .route("/ready", get(ready))
         .route("/address-check/{question}", get(moving::prove))
         .route("/l/{file}", get(open_link))

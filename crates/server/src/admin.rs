@@ -7,7 +7,10 @@ use crate::error::{Error, Result, invalid};
 use crate::invitations::{self, Kind, New};
 use crate::sessions::{self, Confirmed, SignedIn};
 use crate::web::{App, Caller, Input};
-use crate::{mail, moving, passkeys, settings, signin, storage_admin, storage_use, traffic};
+use crate::{
+    feedback, mail, moving, operator, passkeys, settings, signin, storage_admin, storage_use,
+    traffic,
+};
 use axum::extract::{Path, State};
 use axum::routing::{any, delete, get, patch, post};
 use axum::{Json, Router};
@@ -29,6 +32,8 @@ pub fn routes() -> Router<App> {
         .merge(moving::admin_routes())
         .merge(storage_admin::routes())
         .merge(crate::wishes::admin_routes())
+        .merge(feedback::admin_routes())
+        .merge(operator::admin_routes())
         .fallback(any(|| async { Error::NotFound }))
 }
 
@@ -76,6 +81,8 @@ async fn overview(State(app): State<App>, caller: Caller) -> Result<Json<Value>>
         "your_address": caller.ip.to_string(),
         "your_country": caller.country,
         "countries_known": app.countries.known(),
+        // What the page about the operator still lacks.
+        "operator_missing": operator::still_missing(&app).await?,
     })))
 }
 

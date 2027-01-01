@@ -5,6 +5,7 @@
 use crate::connections::{self, Access, Visitor};
 use crate::drawing::{Drawing, distance};
 use crate::error::{Error, Result, invalid};
+use crate::feedback;
 use crate::links::{self, Sender};
 use crate::loops::{self, Question, Round};
 use crate::planning;
@@ -40,6 +41,7 @@ enum Does {
     TakeRound,
     WriteGpx,
     ShareLink,
+    SendFeedback,
     ReadRide,
 }
 
@@ -313,11 +315,31 @@ const TOOLS: &[Tool] = &[
         arguments: nothing,
     },
     Tool {
+        name: "feedback_send",
+        needs: Access::Write,
+        does: Does::SendFeedback,
+        is_grave: true,
+        description: "Send feedback about the route planner to whoever runs the server; it becomes a card on their task board. \
+            Goes along: the message, the person's name, \"KI-Programm\" and the version. Nothing else: put no places, routes \
+            or training data into the message unless the person wants that.",
+        arguments: || json!({"message": {"type": "string", "maxLength": 4000}}),
+    },
+    Tool {
+        name: "operator_read",
+        needs: Access::Read,
+        does: Does::Ask(Method::GET, "/operator"),
+        is_grave: false,
+        description: "Who runs this server, whom data goes to and how long it is kept, as people read it in the app. missing: \
+            entries nobody has filled in yet. Only an admin changes them, in the app.",
+        arguments: nothing,
+    },
+    Tool {
         name: "server_overview",
         needs: Access::Admin,
         does: Does::Ask(Method::GET, "/admin/overview"),
         is_grave: false,
-        description: "Numbers of the server: accounts, saved routes, traffic and storage by month, size of maps and database, version.",
+        description: "Numbers of the server: accounts, saved routes, traffic and storage by month, size of maps and database, version, \
+            and what the page about the operator still lacks (operator_missing).",
         arguments: nothing,
     },
     Tool {
@@ -612,6 +634,10 @@ async fn call(
             Ok(Value::String(
                 String::from_utf8_lossy(&drawing.gpx()?).into_owned(),
             ))
+        }
+        Does::SendFeedback => {
+            let message = arguments["message"].as_str().unwrap_or_default();
+            feedback::from_assistant(app, &visitor.user, message).await
         }
         Does::ShareLink => {
             let (_, drawing) = routes::read_own(&app.db, user_id, route_id(arguments)?).await?;

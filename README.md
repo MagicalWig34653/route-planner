@@ -23,6 +23,14 @@ Without an account the planner sets, moves and deletes points, keeps or reverses
 downloads GPX, shows surface, heights, big roads and ways out, and searches places. Nothing of that reaches the server;
 only a link for a bike computer stores the route there, for 30 days.
 
+## Feedback
+
+People with an account can send feedback from inside the app; each message becomes a card in a
+[Todolino](https://github.com/MagicalWig34653/todo) project. The person sees beforehand what goes along (name, page,
+version, and unless switched off device and screen), never places or training data. An admin connects it once under
+"Server verwalten" → "Rückmeldungen": enter the address of your Todolino, allow access there, pick one project. Without
+that the app offers no feedback. Assistants can send it too (`feedback_send`), after the person agreed.
+
 ## Riding together
 
 - **Invite by link, no account needed.** Somebody with an account saves a route and hands out a link, optionally with a
@@ -62,13 +70,16 @@ double back too much or do not fit the time. Without `ROUTE_PLANNER_AI_KEY` a st
 
 A server checks out the branch [`deploy`](https://github.com/MagicalWig34653/route-planner/tree/deploy): operating
 files only, kept in step with `main` by CI. The image `ghcr.io/magicalwig34653/route-planner` is built for linux/amd64
-and linux/arm64, tagged with the short commit and `latest`. You need git, a domain and a reverse proxy with HTTPS
+and linux/arm64, tagged with the short commit and `latest`; a GitHub release also tags its image `stable`. You need git, a domain and a reverse proxy with HTTPS
 ([example for nginx](deploy/proxy/nginx.conf.example)). The scripts speak German.
 
 ```sh
 git clone --depth 1 --single-branch -b deploy https://github.com/MagicalWig34653/route-planner.git
 cd route-planner
 ```
+
+`setup.sh` asks whether to follow every tested state of `main` (`--channel rolling`, the default) or releases only
+(`--channel stable`, refused as long as there is none). Change it with `settings.sh --set ROUTE_PLANNER_CHANNEL=…`.
 
 **Installed from a clone of `main` before?** That server built the image itself. Run `deploy/compose/update.sh` as
 usual, then switch the folder to `deploy` once, so the scripts keep updating (`.env`, `data/` and `backups/` stay):
@@ -110,13 +121,20 @@ Mails, S3 storage, registration and moving to another domain are settings in the
 
 | Command (`swarm` instead of `compose` for Swarm) | Purpose |
 |---|---|
-| `deploy/compose/update.sh` | Newest scripts and version; checks it and backs up the database first. `--rollback` goes back, `--dry-run` only checks, `--tag` takes a version, `--redeploy` restarts with `.env`, `--yes` does not ask |
-| `deploy/compose/settings.sh` | Address, port, map folder, cache, room per account, trusted proxies; for Swarm also the database |
+| `deploy/compose/update.sh` | Newest scripts and the newest version of your channel; checks it and backs up the database first. `--rollback` goes back, `--dry-run` only checks, `--tag` takes a version, `--redeploy` restarts with `.env`, `--yes` does not ask |
+| `deploy/compose/settings.sh` | Address, port, map folder, cache, room per account, trusted proxies, stable or rolling; for Swarm also the database |
 | `deploy/compose/admin.sh` | New link for the first admin, or with `--email` for an admin who lost every passkey |
 | `deploy/compose/healthcheck.sh` | Whether everything runs |
 | `deploy/compose/backup.sh`, `restore.sh` | Database. Swarm: `scripts/backup-db.sh`, `scripts/restore-db.sh`. Keep the data key apart from the backups |
 
 Operating notes (in German): [docs/BETRIEB.md](docs/BETRIEB.md).
+
+### Say who runs it
+
+Under "Server verwalten" → "Betreiber und Datenschutz" an admin enters who runs the server, who hosts it and how long logs
+and backups are kept. Everybody can read the finished page, also without an account; what is still empty is listed for
+admins. "Über diese App" shows version, licence, source and where the map data comes from; run a changed version, enter
+the address of its source there.
 
 ### Connect an assistant
 

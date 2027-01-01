@@ -180,7 +180,7 @@
 
   function keys(event: KeyboardEvent) {
     // not while another page lies on top
-    if (viewFor(location.path) || (event.target as HTMLElement).closest?.('input, dialog')) return;
+    if (viewFor(location.path) || location.over || (event.target as HTMLElement).closest?.('input, dialog')) return;
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
       event.preventDefault();
       if (event.shiftKey) planner.redo();
@@ -297,6 +297,11 @@
   .tools { position: absolute; right: 1rem; top: 1rem; display: grid; justify-items: end; gap: 0.55rem; }
   .wide { left: calc(min(23rem, 44vw) + 2rem); right: 4.6rem; top: 1rem; display: grid; gap: 0.6rem; justify-items: center; }
   .wide > :global(*) { width: min(100%, 25rem); }
+  /* A phone held sideways: two columns of buttons instead of one that runs off the screen. */
+  @container (max-height: 30rem) {
+    .tools { grid-auto-flow: column; grid-template-rows: repeat(4, auto); direction: rtl; align-items: start; }
+    .wide { right: 8.4rem; }
+  }
   .strip { position: absolute; left: calc(min(23rem, 44vw) + 2rem); right: 1rem; bottom: 2.2rem; background: var(--surface); border-radius: 1.4rem; box-shadow: 0 2px 18px light-dark(#0d3b4530, #000000a0); padding: 0.8rem 1.1rem; display: grid; gap: 0.6rem 1.4rem; }
   @media (min-width: 1100px) { .strip:has(:global(h3)) { grid-template-columns: 1fr 16rem; } }
 </style>

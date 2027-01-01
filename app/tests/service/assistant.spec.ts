@@ -49,6 +49,10 @@ test('an assistant is let in by somebody who has to sign in first, and put out a
   await expect(page.getByRole('radio')).toHaveCount(2); // running the server is for admins
   await expect(page.getByRole('radio', { name: /Nur ansehen/ })).toBeChecked();
   await page.getByRole('radio', { name: /Ansehen und ändern/ }).check();
+  // Reading who runs the server in between does not lose what the assistant asked for.
+  await page.getByRole('link', { name: 'Betreiber und Datenschutz' }).click();
+  await page.getByRole('button', { name: 'KI verbinden', exact: true }).click();
+  await expect(page).toHaveURL(claude.page);
   await page.getByRole('button', { name: 'Verbinden' }).click();
   await expect(page.getByRole('heading', { name: 'Zurück bei der KI' })).toBeVisible();
   await claude.fetchKeys();
