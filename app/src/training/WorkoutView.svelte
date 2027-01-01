@@ -18,7 +18,10 @@
   import RoutePicker from './RoutePicker.svelte';
   import Shape from './Shape.svelte';
 
-  let { id }: { id: number } = $props();
+  let props: { id: number } = $props();
+  // Taking something back happens after this page is gone, and its address with it.
+  // svelte-ignore state_referenced_locally
+  const id = props.id;
   const TITLES = { move: 'Verschieben', copy: 'Kopieren', plan: 'Einplanen', route: 'Route wählen', remove: 'Löschen' };
   const page = new Task(), task = new Task();
   let shown = $state.raw<Workout>(), sheet = $state<keyof typeof TITLES>('move'), open = $state(false), day = $state(''), kept = $state(false);
@@ -82,8 +85,7 @@
       {#if workout.route}
         {const route = $derived(workout.route)}
         <section class="route" aria-label="Route">
-          <RoutePicture {route} />
-          <div><b>{route.name}</b><br /><span class="soft">{length(route.length_m)}{route.climb_m === null ? '' : `, ${metres(route.climb_m)} bergauf`}{workout.steps.length && route.minutes ? `, etwa ${minutesText(route.minutes)}` : ''}</span></div>
+          <div class="about"><span class="picture"><RoutePicture {route} /></span><div><b>{route.name}</b><br /><span class="soft">{length(route.length_m)}{route.climb_m === null ? '' : `, ${metres(route.climb_m)} bergauf`}{workout.steps.length && route.minutes ? `, etwa ${minutesText(route.minutes)}` : ''}</span></div></div>
           <div class="two">
             <Button icon="map" disabled={page.busy} onclick={() => page.run(async () => { await openRoute(route.id); navigate('/'); })}>Auf der Karte öffnen</Button>
             <Button icon="route" onclick={() => ask('route')}>Route ändern</Button>
@@ -136,6 +138,9 @@
   .time { flex: none; max-width: 50%; text-align: right; }
   .notes { white-space: pre-wrap; }
   .route { display: grid; gap: 0.7rem; }
+  .about { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+  .about > div { flex: 1 1 10rem; overflow-wrap: anywhere; }
+  .picture { flex: 0 0 7.5rem; }
   .two { display: flex; flex-wrap: wrap; gap: 0.6rem; }
-  .two > :global(button) { flex: 1 1 11rem; }
+  .two > :global(button) { flex: 1 1 auto; }
 </style>

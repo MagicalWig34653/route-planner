@@ -108,7 +108,7 @@ test('somebody without a trainer plans two weeks: ready-made, their own, a route
   await expect(workouts(page)).toHaveCount(4);
 
   // The month shows both weeks.
-  await page.getByText('Monat', { exact: true }).click();
+  await page.getByRole('radio', { name: 'Monat' }).check();
   await expect(page.getByRole('heading', { name: 'Januar 2027' })).toBeVisible();
   await expect(page.getByText(/^7 Trainings, /)).toBeVisible();
   await page.reload();
@@ -123,7 +123,7 @@ test('somebody without a trainer plans two weeks: ready-made, their own, a route
 test('templates: made, kept from a workout, planned, changed, deleted', async ({ service, mara }) => {
   const { page } = mara, sheet = page.getByRole('dialog');
   await openTraining(mara, service);
-  await page.getByText('Vorlagen', { exact: true }).click();
+  await page.getByRole('radio', { name: 'Vorlagen' }).check();
   await expect(page.getByText('Noch keine eigene Vorlage')).toBeVisible();
   await page.getByRole('button', { name: 'Neue Vorlage' }).click();
   await page.getByLabel('Name').fill('Feierabend');
@@ -151,7 +151,7 @@ test('templates: made, kept from a workout, planned, changed, deleted', async ({
   await add(page, 'Freitag, 8. Januar');
   await sheet.getByRole('list', { name: 'Deine Vorlagen' }).getByRole('button', { name: /Feierabend lang/ }).click();
   await expect(dayOf(page, 'Freitag, 8. Januar')).toContainText('1 Std 30 Min');
-  await page.getByText('Vorlagen', { exact: true }).click();
+  await page.getByRole('radio', { name: 'Vorlagen' }).check();
   await expect(page.getByRole('list', { name: 'Deine Vorlagen' }).getByRole('listitem')).toHaveCount(2);
   await page.getByRole('link', { name: /Feierabend lang/ }).click();
   await page.getByRole('button', { name: 'Vorlage löschen' }).click();
@@ -165,6 +165,7 @@ test('an assistant reads and changes the plan, and the calendar shows it', async
   await page.goto(claude.page);
   await page.getByRole('radio', { name: /Ansehen und ändern/ }).check();
   await page.getByRole('button', { name: 'Verbinden' }).click();
+  await expect(page.getByRole('heading', { name: 'Zurück bei der KI' })).toBeVisible();
   await claude.fetchKeys();
   claude.close();
   await page.goto(service.url);
@@ -206,7 +207,7 @@ test('with a mouse a workout is dragged to another day; without one the page doe
   await call(page, 'POST', '/api/training/workouts', { day: '2027-01-05', name: 'Lockere Runde', notes: '', steps: [{ name: '', seconds: 3600, zone: 2 }] });
   await openTraining(mara, service);
   for (const view of ['Woche', 'Monat']) {
-    await page.getByText(view, { exact: true }).click();
+    await page.getByRole('radio', { name: view }).check();
     await page.getByRole('link', { name: /Lockere Runde/ }).dragTo(dayOf(page, 'Samstag, 9. Januar'));
     await expect(dayOf(page, 'Samstag, 9. Januar')).toContainText('Lockere Runde');
     await page.getByRole('button', { name: 'Rückgängig' }).click();

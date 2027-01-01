@@ -24,7 +24,12 @@
   /** What is being dragged, and the day it is over. */
   let dragged = $state.raw<Workout | null>(null), over = $state<string | null>(null);
 
-  const now = today();
+  let now = $state(today());
+  /** The app may stay open over midnight. */
+  const load = () => {
+    now = today();
+    return loadPlan(from, to);
+  };
   const isMonth = $derived(calendar.mode === 'month');
   const weeks = $derived(isMonth ? monthWeeks(calendar.day) : [weekOf(calendar.day)]);
   const from = $derived(weeks[0][0]), to = $derived(weeks[weeks.length - 1][6]);
@@ -97,7 +102,7 @@
       {#if !showsToday}<Button onclick={() => { calendar.news = null; calendar.day = now; }}>Heute</Button>{/if}
     </div>
     {#key `${from} ${to}`}
-      <Loaded load={() => loadPlan(from, to)} every={() => 20_000}>
+      <Loaded {load} every={() => 20_000}>
         {#snippet children(plan: Workout[], reload)}
           {const sum = $derived(counted(plan))}
           {#if calendar.news}
@@ -157,7 +162,7 @@
 <style>
   .modes { max-width: 30rem; width: 100%; }
   .turn { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.4rem; margin: 0 -0.6rem; }
-  h2 { font-size: 1.15rem; min-width: 11.5rem; text-align: center; }
+  h2 { font-size: 1.15rem; min-width: min(11.5rem, 50vw); text-align: center; }
   .news { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.5rem 0.6rem 0.5rem 1rem; border-radius: var(--radius); border: 2px solid var(--zone-2); }
   .news span { flex: 1 1 12rem; overflow-wrap: anywhere; }
 

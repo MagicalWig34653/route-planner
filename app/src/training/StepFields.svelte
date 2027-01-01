@@ -25,13 +25,13 @@
 </div>
 
 <style>
-  .step { display: grid; gap: 0.5rem; padding: 0.6rem 0.7rem 0.8rem; border: 2px solid var(--line); border-left-width: 0.45rem; border-radius: 1rem; background: var(--surface); }
+  .step { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; padding: 0.6rem 0.7rem 0.8rem; border: 2px solid var(--line); border-left-width: 0.45rem; border-radius: 1rem; background: var(--surface); }
   .top, .facts { display: flex; flex-wrap: wrap; gap: 0.4rem 0.6rem; }
-  .name { flex: 1 1 9rem; }
-  .tools { display: flex; margin-left: auto; }
-  .number { flex: 1 1 4rem; }
-  .zone { flex: 3 1 9.5rem; }
-  .facts > div { display: grid; gap: 0.2rem; }
+  .name { flex: 1 1 7.5rem; }
+  .tools { display: flex; flex-wrap: wrap; margin-left: auto; }
+  .number { flex: 1 1 3.4rem; }
+  .zone { flex: 3 1 8rem; }
+  .facts > div { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
   label { font-size: 0.85rem; font-weight: 700; }
   input, select { width: 100%; min-height: 2.85rem; padding: 0.4rem 0.7rem; border: 0; border-radius: 0.8rem; background: var(--fill); }
 </style>

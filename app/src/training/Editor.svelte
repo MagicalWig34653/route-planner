@@ -109,7 +109,7 @@
                 {:else}
                   <div class="group" role="group" aria-label="Wiederholung {i + 1}">
                     <div class="top">
-                      <label><input type="number" inputmode="numeric" min={2} max={50} bind:value={part.times} /> <span>-mal nacheinander</span></label>
+                      <label><input type="number" inputmode="numeric" min={2} max={50} bind:value={part.times} /> <span>-mal</span></label>
                       <span class="tools">
                         <Button look="plain" icon="up" label="Wiederholung {i + 1} nach oben" disabled={i === 0} onclick={() => move(-1)} />
                         <Button look="plain" icon="down" label="Wiederholung {i + 1} nach unten" disabled={i === form.parts.length - 1} onclick={() => move(1)} />
@@ -149,15 +149,15 @@
   h2 { font-size: 1.15rem; padding-top: 0.4rem; }
   .preview { display: grid; gap: 0.4rem; }
   .preview p { font-weight: 700; }
-  ol { display: grid; gap: 0.6rem; }
-  .group { display: grid; gap: 0.6rem; padding: 0.7rem; border-radius: 1.3rem; background: var(--fill); }
+  ol { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
+  .group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; padding: 0.5rem; border-radius: 1.3rem; background: var(--fill); }
   .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem; }
-  .top label { display: flex; align-items: center; gap: 0.2rem; font-weight: 700; }
+  .top label { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem; font-weight: 700; }
   .top input { width: 4rem; min-height: 2.85rem; padding: 0.4rem 0.6rem; border: 0; border-radius: 0.8rem; background: var(--surface); }
-  .tools { display: flex; margin-left: auto; }
+  .tools { display: flex; flex-wrap: wrap; margin-left: auto; }
   .group > :global(button) { background: var(--surface); }
   .add { display: flex; flex-wrap: wrap; gap: 0.6rem; }
-  .add > :global(button) { flex: 1 1 9rem; }
+  .add > :global(button) { flex: 1 1 auto; }
   summary { min-height: var(--tap); display: flex; align-items: center; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
   dl { display: grid; gap: 0.6rem; }
   dt { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; }

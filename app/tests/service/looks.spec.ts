@@ -358,7 +358,7 @@ test('training: week, month, templates', async ({ service, mara, person }) => {
   await page.goto(`${service.url}/training`);
   await expect(page.getByText('In dieser Woche ist noch nichts geplant')).toBeVisible();
   await look(mara, '81-training-empty');
-  await page.getByText('Vorlagen', { exact: true }).click();
+  await page.getByRole('radio', { name: 'Vorlagen' }).check();
   await expect(page.getByText('Noch keine eigene Vorlage')).toBeVisible();
   await look(mara, '82-templates-empty');
   await trainingPlan(page, service.url);
@@ -377,14 +377,14 @@ test('training: week, month, templates', async ({ service, mara, person }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Kopieren' }).click();
   await expect(page.getByRole('button', { name: 'Rückgängig' })).toBeVisible();
   await look(mara, '87-week-copied');
-  await page.getByText('Monat', { exact: true }).click();
+  await page.getByRole('radio', { name: 'Monat' }).check();
   await expect(page.getByText(/^16 Trainings, /)).toBeVisible();
   await look(mara, '88-training-month');
-  await page.getByText('Vorlagen', { exact: true }).click();
+  await page.getByRole('radio', { name: 'Vorlagen' }).check();
   await expect(page.getByRole('list', { name: 'Deine Vorlagen' })).toBeVisible();
   await look(mara, '89-templates');
   await page.route('**/api/training?*', (route) => route.abort());
-  await page.getByText('Woche', { exact: true }).click();
+  await page.getByRole('radio', { name: 'Woche' }).check();
   await expect(page.getByRole('button', { name: 'Erneut versuchen' })).toBeVisible();
   await look(mara, '90-training-no-connection');
 });
