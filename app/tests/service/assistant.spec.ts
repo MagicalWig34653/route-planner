@@ -88,7 +88,7 @@ test('everything can be taken along', async ({ service, mara }) => {
   const { page } = mara;
   await call(page, 'POST', '/api/folders', { name: 'Harz' });
   await page.goto(`${service.url}/account`);
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Alles herunterladen' }).click()]);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Routen herunterladen' }).click()]);
   expect(download.suggestedFilename()).toBe('routenplaner.zip');
 });
 
