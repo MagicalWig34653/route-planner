@@ -480,6 +480,9 @@ test('every group view holds on phone, tablet and computer, filled, loading, fai
   await page.goto(`${service.url}/routes`);
   await expect(page.getByRole('link', { name: /Neujahrsrunde/ })).toBeVisible();
   await look(mara, 'routes-groups');
+  // However many groups: on a phone the filter stays one row that scrolls.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(async () => (await page.getByRole('group', { name: 'Gehört zu' }).boundingBox())!.height).toBeLessThan(70);
 
   const outsider = await person();
   await invite(mara, outsider, 'Eve', 'eve@example.org');
