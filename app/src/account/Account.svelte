@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { dropDraft } from '../feedback/feedback.svelte';
+  import { dropDraft as dropFeedback } from '../feedback/feedback.svelte';
+  import { dropDraft as dropWorkout } from '../training/draft';
   import CountryCredit from '../legal/CountryCredit.svelte';
   import Button from '../ui/Button.svelte';
   import Field from '../ui/Field.svelte';
@@ -79,7 +80,8 @@
   async function remove() {
     await api('DELETE', '/api/account', { confirm: true });
     open = false;
-    dropDraft();
+    dropFeedback();
+    dropWorkout();
     signedOut();
     navigate('/');
   }
@@ -146,7 +148,7 @@
         {/if}
       </Section>
 
-      <Section title="Verbundene KI" hint="Claude, ChatGPT und andere können deine Routen nachschlagen und ordnen, wenn du sie lässt.">
+      <Section title="Verbundene KI" hint="Claude, ChatGPT und andere können deine Routen und dein Training nachschlagen und ändern, wenn du sie lässt.">
         {#if security.connections.length}
           <ul>
             {#each security.connections as connection (connection.id)}
@@ -159,8 +161,8 @@
         <Button icon="spark" onclick={() => show('connect')}>KI verbinden</Button>
       </Section>
 
-      <Section title="Routen mitnehmen" hint="Alle eigenen Routen als GPX-Dateien in ihren Ordnern, dazu Name, E-Mail und Anmeldedatum.">
-        <Button icon="download" onclick={() => window.location.assign('/api/account/export')}>Routen herunterladen</Button>
+      <Section title="Routen und Training mitnehmen" hint="Alle eigenen Routen als GPX-Dateien in ihren Ordnern, dazu dein Training, Name, E-Mail und Anmeldedatum.">
+        <Button icon="download" onclick={() => window.location.assign('/api/account/export')}>Routen und Training herunterladen</Button>
       </Section>
 
       <div class="end">
@@ -218,7 +220,7 @@
           <p>Trage diesen Link in den Einstellungen deiner KI als neuen Konnektor ein. Danach öffnet sich diese App, und du entscheidest, was die KI darf.</p>
           <CopyLink link="{window.location.origin}/mcp" hint="Er enthält nichts Geheimes. Ohne deine Zustimmung kommt niemand hinein." />
         {:else if sheet === 'remove'}
-          <p>Dein Konto, deine gesicherten Routen und deine Ausfahrten werden sofort gelöscht. Das lässt sich nicht rückgängig machen. Links für den Radcomputer gelten noch bis zu 30 Tage. Rückmeldungen und Sicherungen des Servers bleiben, bis der Betreiber sie löscht.</p>
+          <p>Dein Konto, deine gesicherten Routen, deine Ausfahrten und dein Training werden sofort gelöscht. Das lässt sich nicht rückgängig machen. Links für den Radcomputer gelten noch bis zu 30 Tage. Rückmeldungen und Sicherungen des Servers bleiben, bis der Betreiber sie löscht.</p>
           <Form {task} danger action="Endgültig löschen" submit={remove} />
         {/if}
       </Sheet>

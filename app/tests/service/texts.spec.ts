@@ -36,9 +36,9 @@ test('account, assistants and deleting', async ({ service, mara, person }) => {
   const tom = guest.page;
 
   await openAccount(tom);
-  const along = tom.getByText('Alle eigenen Routen als GPX-Dateien in ihren Ordnern, dazu Name, E-Mail und Anmeldedatum.');
+  const along = tom.getByText('Alle eigenen Routen als GPX-Dateien in ihren Ordnern, dazu dein Training, Name, E-Mail und Anmeldedatum.');
   await expect(along).toBeVisible();
-  const download = tom.getByRole('button', { name: 'Routen herunterladen' });
+  const download = tom.getByRole('button', { name: 'Routen und Training herunterladen' });
   await expect(download).toBeVisible();
   await picture(tom, '01-account-download', along, download);
   const countries = tom.getByRole('region', { name: 'Angemeldete Geräte' }).getByRole('link', { name: 'IP Geolocation by DB-IP' });
@@ -46,14 +46,14 @@ test('account, assistants and deleting', async ({ service, mara, person }) => {
   await picture(tom, '00-account-source', countries);
 
   await tom.getByRole('button', { name: 'Konto löschen' }).click();
-  const remove = tom.getByRole('dialog').getByText('Dein Konto, deine gesicherten Routen und deine Ausfahrten werden sofort gelöscht.');
-  await expect(remove).toHaveText('Dein Konto, deine gesicherten Routen und deine Ausfahrten werden sofort gelöscht. Das lässt sich nicht rückgängig machen. Links für den Radcomputer gelten noch bis zu 30 Tage. Rückmeldungen und Sicherungen des Servers bleiben, bis der Betreiber sie löscht.');
+  const remove = tom.getByRole('dialog').getByText('Dein Konto, deine gesicherten Routen, deine Ausfahrten und dein Training werden sofort gelöscht.');
+  await expect(remove).toHaveText('Dein Konto, deine gesicherten Routen, deine Ausfahrten und dein Training werden sofort gelöscht. Das lässt sich nicht rückgängig machen. Links für den Radcomputer gelten noch bis zu 30 Tage. Rückmeldungen und Sicherungen des Servers bleiben, bis der Betreiber sie löscht.');
   await picture(tom, '02-account-delete', remove);
 
   await page.goto(await asking(service));
-  const read = page.getByText('Routen, Ordner und Ausfahrten nachschlagen, auch Namen und Treffpunkte der Mitfahrenden');
+  const read = page.getByText('Routen, Ordner, Training und Ausfahrten nachschlagen, auch Namen und Treffpunkte der Mitfahrenden');
   const admin = page.getByText('Dazu Zahlen ansehen und Leute einladen. Die KI sieht auch Namen und E-Mail-Adressen aller Konten. Passwörter und Passkeys bekommt sie nie zu sehen.');
-  const warning = page.getByText('Was sie nachschlägt, geht an ihren Anbieter: auch wo deine Routen beginnen und enden und wer bei deinen Ausfahrten wo dazukommt.');
+  const warning = page.getByText('Was sie nachschlägt, geht an ihren Anbieter: auch dein Training, wo deine Routen beginnen und enden und wer bei deinen Ausfahrten wo dazukommt.');
   for (const text of [read, admin, warning]) await expect(text).toBeVisible();
   await picture(page, '03-connect-assistant', read, admin, warning);
 
@@ -62,7 +62,7 @@ test('account, assistants and deleting', async ({ service, mara, person }) => {
   const sheet = page.getByRole('dialog', { name: 'Tom' });
   await sheet.getByRole('button', { name: 'Konto löschen' }).click();
   const other = sheet.getByText('Das Konto von Tom');
-  await expect(other).toHaveText('Das Konto von Tom, die gesicherten Routen und die Ausfahrten werden sofort gelöscht. Das lässt sich nicht rückgängig machen. Links für den Radcomputer gelten noch bis zu 30 Tage. Rückmeldungen und Sicherungen des Servers bleiben, bis du sie löschst.');
+  await expect(other).toHaveText('Das Konto von Tom, die gesicherten Routen, die Ausfahrten und das Training werden sofort gelöscht. Das lässt sich nicht rückgängig machen. Links für den Radcomputer gelten noch bis zu 30 Tage. Rückmeldungen und Sicherungen des Servers bleiben, bis du sie löschst.');
   await picture(page, '04-admin-delete', other);
 });
 

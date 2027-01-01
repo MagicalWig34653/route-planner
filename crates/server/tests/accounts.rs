@@ -1364,7 +1364,7 @@ async fn an_account_can_be_changed_and_deleted_by_its_owner() {
     // The mail after deleting.
     let mail = mails.wait("tom@example.org", "wurden gelöscht").await.text;
     for sentence in [
-        "dein Konto beim Routenplaner, deine Routen und deine Ausfahrten wurden gelöscht.",
+        "dein Konto beim Routenplaner, deine Routen, deine Ausfahrten und dein Training wurden gelöscht.",
         "Links für den Radcomputer gelten noch bis zu 30 Tage.",
     ] {
         assert!(mail.contains(sentence), "{mail}");

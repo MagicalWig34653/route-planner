@@ -29,6 +29,13 @@
   --unknown: light-dark(#7d7a76, #aab3b3);
   --unknown-gap: light-dark(#dedbd5, #3d4b4f);
 
+  /* zones of a workout, from very easy to hard; how high a bar is says the same */
+  --zone-1: light-dark(#54857f, #86b5b0);
+  --zone-2: light-dark(#1f7c89, #45b3c2);
+  --zone-3: light-dark(#a8710a, #e8b04a);
+  --zone-4: light-dark(#c9381c, #ff7a54);
+  --zone-5: light-dark(#7d1322, #ff5470);
+
   --radius: 1.15rem;
   --radius-pill: 1.5rem;
   --tap: 2.85rem; /* never below 44 px */

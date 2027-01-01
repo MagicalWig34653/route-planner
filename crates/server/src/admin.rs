@@ -190,7 +190,7 @@ async fn delete_user(
 ) -> Result<Json<Value>> {
     if !sure.confirm {
         return invalid(
-            "Das Konto, seine Routen und Ausfahrten werden gelöscht. Bitte bestätige das.",
+            "Das Konto, seine Routen, Ausfahrten und Trainings werden gelöscht. Bitte bestätige das.",
         );
     }
     accounts::delete(&app, id).await?;
