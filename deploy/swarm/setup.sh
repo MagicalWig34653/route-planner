@@ -15,18 +15,20 @@
 #   --stack NAME               Name des Stacks (Standard route-planner)
 #   --data-key-file DATEI      Datenschlüssel einer früheren Einrichtung übernehmen (sonst wird er erzeugt)
 #   --channel STAND            rolling/fortlaufend: jede geprüfte Neuerung (Standard); stable/stabil: nur Veröffentlichungen
+#   --ai-key-file DATEI          Datei mit dem Schlüssel der Claude API (sonst wird gefragt; leer: Probe-KI)
+#   --ai-model NAME              Modell der KI (Standard claude-opus-5-6)
 #   --yes                      nicht nachfragen
 set -euo pipefail
 # shellcheck source=deploy/swarm/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 PUBLIC_URL="" DB_HOST="" DB_PORT=3306 DB_NAME=route_planner DB_USER=route_planner PW_FILE="" PORT=8080
-MAP_DIR="" STACK=route-planner KEY_FILE="" CHANNEL="" YES=0
+MAP_DIR="" STACK=route-planner KEY_FILE="" CHANNEL="" AI_KEY_FILE="" AI_MODEL="" YES=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --yes) YES=1; shift; continue ;;
     -h|--help) usage ;;
-    --public-url|--db-host|--db-password-file|--db-port|--db-name|--db-user|--port|--map-dir|--stack|--data-key-file|--channel)
+    --public-url|--db-host|--db-password-file|--db-port|--db-name|--db-user|--port|--map-dir|--stack|--data-key-file|--channel|--ai-key-file|--ai-model)
       [ $# -ge 2 ] || fail "Nach $1 fehlt der Wert." ;;
     *) fail "Diese Option gibt es nicht: $1 (Hilfe: --help)" ;;
   esac
@@ -39,6 +41,8 @@ while [ $# -gt 0 ]; do
     --db-user) DB_USER="$2" ;;
     --port) PORT="$2" ;;
     --channel) CHANNEL="$2" ;;
+    --ai-key-file) AI_KEY_FILE="$2" ;;
+    --ai-model) AI_MODEL="$2" ;;
     --map-dir) MAP_DIR="$(cd "$2" 2>/dev/null && pwd)" || fail "Den Ordner $2 gibt es nicht." ;;
     --stack) STACK="$2" ;;
     --data-key-file) KEY_FILE="$2" ;;
@@ -79,6 +83,7 @@ valid DB_USER "$DB_USER" || fail "Es wurde nichts geändert."
 ! port_taken "$PORT" || fail "Port $PORT ist auf diesem Server schon belegt. Nimm mit --port einen anderen."
 
 choose_channel "$YES"
+choose_ai "$YES"
 
 # A secret cannot be changed; a new value gets a new name.
 new_secret() { # BASE_NAME <value on stdin> -> name
@@ -108,6 +113,8 @@ valid ROUTE_PLANNER_MAP_DIR "$MAP_DIR" || fail "Es wurde nichts geändert."
 set_env ROUTE_PLANNER_PUBLIC_URL "$PUBLIC_URL"
 set_env ROUTE_PLANNER_PORT "$PORT"
 set_env ROUTE_PLANNER_CHANNEL "$CHANNEL"
+set_env ROUTE_PLANNER_AI_KEY "$AI_KEY"
+set_env ROUTE_PLANNER_AI_MODEL "$AI_MODEL"
 set_env ROUTE_PLANNER_MAP_DIR "$MAP_DIR"
 set_env STACK "$STACK"
 set_env DB_HOST "$DB_HOST"

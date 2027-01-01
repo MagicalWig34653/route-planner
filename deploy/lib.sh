@@ -39,6 +39,11 @@ valid() { # KEY VALUE
       [[ $2 =~ ^[^:\$\"\'\#\ ]+$ ]] || { echo "Trage einen Ordner ohne Leerzeichen und Sonderzeichen ein."; return 1; } ;;
     ROUTE_PLANNER_TRUSTED_PROXIES)
       [[ $2 =~ ^[0-9A-Fa-f:.,\ ]*$ ]] || { echo "Trage einzelne IP-Adressen ein, durch Komma getrennt."; return 1; } ;;
+    ROUTE_PLANNER_AI_KEY)
+      # Empty: the stand-in answers. The value is a secret and never part of a message.
+      [[ $2 =~ ^([A-Za-z0-9_-]{8,300})?$ ]] || { echo "Das sieht nicht nach einem Schlüssel der Claude API aus: nur Buchstaben, Ziffern, _ und -."; return 1; } ;;
+    ROUTE_PLANNER_AI_MODEL)
+      [[ $2 =~ ^([a-z0-9][a-z0-9.-]{0,59})?$ ]] || { echo "Das Modell ist ein Name wie claude-opus-5-6, oder leer für die Voreinstellung."; return 1; } ;;
     ROUTE_PLANNER_CHANNEL)
       # Installations from before this setting have none and stay rolling.
       [[ $2 =~ ^(stable|rolling)?$ ]] || { echo "Der Stand ist stable (stabil) oder rolling (fortlaufend)."; return 1; } ;;
@@ -50,6 +55,27 @@ valid() { # KEY VALUE
       [[ $2 =~ ^[A-Za-z0-9_-]{1,64}$ ]] || { echo "Datenbank und Benutzer: nur Buchstaben, Ziffern, _ und -."; return 1; } ;;
     *) echo "Diesen Wert gibt es nicht: $1"; return 1 ;;
   esac
+}
+
+# --- the built-in AI ---
+
+read_key_file() { # FILE -> the key in it
+  [ -r "$1" ] || fail "$1 ist nicht lesbar."
+  tr -d ' \r\n' <"$1"
+}
+
+# For setup.sh, before anything is written: sets AI_KEY from AI_KEY_FILE or asks for it in a terminal, and checks
+# both values.
+choose_ai() { # YES
+  AI_KEY=""
+  if [ -n "$AI_KEY_FILE" ]; then
+    AI_KEY="$(read_key_file "$AI_KEY_FILE")"
+  elif [ "$1" = 0 ] && [ -t 0 ]; then
+    read -r -s -p "Schlüssel der Claude API (leer lassen: eine Probe-KI antwortet, ohne Kosten): " AI_KEY
+    echo
+  fi
+  valid ROUTE_PLANNER_AI_KEY "$AI_KEY" || fail "Es wurde nichts geändert."
+  valid ROUTE_PLANNER_AI_MODEL "$AI_MODEL" || fail "Es wurde nichts geändert."
 }
 
 # --- versions: an image tag is the short commit of main it was built from ---
@@ -175,7 +201,9 @@ apply_settings() { # CHECK APPLY CHANGE...
       [ "$apply" = 1 ] || echo "Damit es gilt: $UPDATE_SCRIPT --redeploy"
     fi
   elif [ "$check$apply" = 00 ]; then
-    for key in $KEYS; do echo "$key=$(env_value "$key")"; done
+    for key in $KEYS; do
+      if [ "$key" = ROUTE_PLANNER_AI_KEY ] && [ -n "$(env_value "$key")" ]; then echo "$key=(gesetzt)"; else echo "$key=$(env_value "$key")"; fi
+    done
   fi
   if [ "$check" = 1 ]; then
     for key in $KEYS; do valid "$key" "$(env_value "$key")" || fail "$key in $ENV_FILE stimmt nicht."; done
