@@ -48,6 +48,9 @@ pub struct Preferences {
     pub bike: Bike,
     /// Use trunk and primary roads only when there is hardly another way.
     pub avoid_big_roads: bool,
+    /// Keep off whatever is not described as paved, as far as there is another way. Only for proposed rounds with a
+    /// road bike.
+    pub paved_only: bool,
 }
 
 fn profile(wish: Preferences) -> Result<Arc<CompiledProfile>, String> {
@@ -55,10 +58,13 @@ fn profile(wish: Preferences) -> Result<Arc<CompiledProfile>, String> {
         Bike::Road => ("road", include_str!("../profiles/road.brf")),
         Bike::Gravel => ("gravel", include_str!("../profiles/gravel.brf")),
     };
-    let settings = HashMap::from([(
-        "avoid_big_roads".to_owned(),
-        wish.avoid_big_roads.to_string(),
-    )]);
+    let settings = HashMap::from([
+        (
+            "avoid_big_roads".to_owned(),
+            wish.avoid_big_roads.to_string(),
+        ),
+        ("paved_only".to_owned(), wish.paved_only.to_string()),
+    ]);
     CompiledProfile::compile(name, source, lookups()?, &settings, false)
         .map(Arc::new)
         .map_err(|e| e.to_string())
@@ -165,10 +171,12 @@ mod tests {
     const ROAD: Preferences = Preferences {
         bike: Bike::Road,
         avoid_big_roads: true,
+        paved_only: false,
     };
     const GRAVEL: Preferences = Preferences {
         bike: Bike::Gravel,
         avoid_big_roads: true,
+        paved_only: false,
     };
 
     fn allowing_big_roads(wish: Preferences) -> Preferences {

@@ -35,28 +35,40 @@ const TIME: Duration = Duration::from_secs(50);
 static AT_ONCE: Semaphore = Semaphore::const_new(2);
 const WAIT: Duration = Duration::from_secs(20);
 
+const LATER: &str = "Gerade wird schon viel geplant. Versuche es gleich noch einmal.";
+
 /// One search per person, so that nobody keeps the others waiting.
 static BUSY: Mutex<BTreeSet<u64>> = Mutex::new(BTreeSet::new());
 
-struct Turn {
+pub(crate) struct Turn {
     user_id: u64,
     _permit: Option<SemaphorePermit<'static>>,
 }
 
 impl Turn {
-    async fn take(user_id: u64) -> Result<Self> {
-        const LATER: &str = "Gerade wird schon viel geplant. Versuche es gleich noch einmal.";
+    pub(crate) async fn take(user_id: u64) -> Result<Self> {
+        let mut turn = Self::person(user_id)?;
+        turn.queue().await?;
+        Ok(turn)
+    }
+
+    /// Only the person's own turn, for what has to wait for something else before it computes.
+    pub(crate) fn person(user_id: u64) -> Result<Self> {
         if !BUSY.lock().expect("no panics while locked").insert(user_id) {
             return Err(Error::Unavailable(LATER.into()));
         }
-        let mut turn = Self {
+        Ok(Self {
             user_id,
             _permit: None,
-        };
+        })
+    }
+
+    /// Waits for one of the places to compute in.
+    pub(crate) async fn queue(&mut self) -> Result<()> {
         let permit = tokio::time::timeout(WAIT, AT_ONCE.acquire()).await;
         let permit = permit.map_err(|_| Error::Unavailable(LATER.into()))?;
-        turn._permit = Some(permit.expect("never closed"));
-        Ok(turn)
+        self._permit = Some(permit.expect("never closed"));
+        Ok(())
     }
 }
 
@@ -144,6 +156,15 @@ impl RangeFetcher for Roads {
     }
 }
 
+/// The road network as the engine reads it.
+pub(crate) fn roads(app: &App) -> Arc<RangeSource> {
+    Arc::new(RangeSource::new(Arc::new(Roads {
+        files: app.files.clone(),
+        runtime: Handle::current(),
+        found: Mutex::default(),
+    })))
+}
+
 /// The ways from each stop to the next one.
 async fn ways(
     app: &App,
@@ -177,17 +198,14 @@ async fn ways(
     brake::count(&app.db, &format!("plan {user_id}"), PER_HOUR, 60).await?;
     let turn = Turn::take(user_id).await?;
 
-    let source = Arc::new(RangeSource::new(Arc::new(Roads {
-        files: app.files.clone(),
-        runtime: Handle::current(),
-        found: Mutex::default(),
-    })));
+    let source = roads(app);
     let preferences = Preferences {
         bike: match bike {
             Bike::Road => engine::Bike::Road,
             Bike::Gravel => engine::Bike::Gravel,
         },
         avoid_big_roads,
+        paved_only: false,
     };
     let begin = Instant::now();
     let waiting = Arc::new(());
@@ -244,6 +262,7 @@ pub async fn plan(app: &App, user_id: u64, wish: &Value) -> Result<u64> {
     let named = |at| Point {
         id: Uuid::new_v4().to_string(),
         at,
+        stop: None,
     };
     let points = stops.iter().copied().map(named).collect();
     if wish.closed {

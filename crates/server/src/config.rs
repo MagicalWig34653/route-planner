@@ -19,6 +19,10 @@ pub struct Config {
     /// Room for the routes of one account.
     pub account_mb: u32,
     pub countries: PathBuf,
+    /// Without a key a stand-in answers the wishes.
+    pub ai_key: Option<String>,
+    pub ai_url: String,
+    pub ai_model: String,
 }
 
 /// The value itself, or the content of the file named by `NAME_FILE` (container secrets).
@@ -95,6 +99,10 @@ impl Config {
                 "ROUTE_PLANNER_COUNTRIES",
                 "/usr/share/route-planner/countries.mmdb",
             )?,
+            ai_key: value("ROUTE_PLANNER_AI_KEY")?,
+            ai_url: value("ROUTE_PLANNER_AI_URL")?
+                .unwrap_or_else(|| "https://api.anthropic.com".into()),
+            ai_model: value("ROUTE_PLANNER_AI_MODEL")?.unwrap_or_else(|| "claude-opus-5-6".into()),
         })
     }
 }

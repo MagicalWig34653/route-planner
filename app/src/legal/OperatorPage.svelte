@@ -51,6 +51,7 @@
 
       <Section title="Mit Konto">
         <p>Gespeichert werden dein Name, deine E-Mail-Adresse, deine Anmeldedaten (Passkeys oder ein verschlüsselt abgelegter Prüfwert deines Passworts), deine Routen mit Bildern und Ordnern, deine Ausfahrten, deine geplanten Trainings und Vorlagen mit deinen Notizen, der Tag deines letzten Besuchs, deine angemeldeten Geräte mit Gerätetyp und Land und die Länder, aus denen du dich angemeldet hast. Das Land hilft, fremde Anmeldungen zu erkennen. Es wird auf diesem Server aus der Internetadresse bestimmt. Bei langen Strecken berechnet der Server die Route und bekommt dafür die Punkte.</p>
+        <p>Schreibst du bei „Runde finden“ einen Wunsch, speichert der Server den Zeitpunkt, den Verbrauch und die Kosten, damit die Grenze je Monat gilt. Den Text speichert er nicht.</p>
         <p>Wer den Server verwaltet, sieht in der App deinen Namen, deine E-Mail-Adresse und den Tag deines letzten Besuchs, aber weder deine Routen noch dein Training.</p>
         <p>Planst du eine Route mit anderen, sehen sie deinen Namen und die ganze Strecke.</p>
       </Section>
@@ -82,6 +83,7 @@
           {#if server.has_feedback}
             <li><b>Rückmeldungen:</b> Sie liegen mit deinem Namen, der Seite, der Version und, wenn du es nicht abschaltest, Gerät und Bildschirm als Karte in unserem Aufgabenprogramm. Betrieben von: {o.feedback_host || OPEN}.{#if o.feedback_assistants}{' '}Dort können auch KI-Programme sie lesen: {o.feedback_assistants}.{/if}</li>
           {/if}
+          {#if server.has_ai}<li><b>Wünsche bei „Runde finden“:</b> Dein Wunschtext und die Namen der Orte im Umkreis gehen an Anthropic in den USA, außerhalb der EU. Dein Name und dein Standort gehen nicht mit. Ohne Wunsch, nur mit den Knöpfen, geht nichts dorthin.</li>{/if}
           <li><b>Satellitenbilder:</b> Schaltest du sie ein, lädt dein Browser sie direkt von EOX in Österreich. EOX sieht dabei deine Internetadresse und den Kartenausschnitt.</li>
           <li><b>KI-Programme:</b> Verbindest du eines mit deinem Konto, bekommt sein Anbieter, was es nachschlägt. Das können auch Namen und Treffpunkte von Leuten sein, die bei dir mitfahren, und Namen und Touren aus deinen Gruppen. Verbindet die Verwaltung des Servers eines, kann es auch Namen und E-Mail-Adressen aller Konten sehen.
             {#if o.admin_assistants}Die Verwaltung benutzt: {o.admin_assistants}.
@@ -98,6 +100,8 @@
           <li><b>Touren in Gruppen:</b> Freigegebene Touren bleiben in der Gruppe, auch wenn du sie verlässt, bis jemand sie löscht oder du dein Konto löschst. Name, Beschreibung und Ordner einer Gruppe bleiben, solange noch jemand in ihr ist.</li>
           <li><b>Angemeldete Geräte und KI-Verbindungen:</b> bis du sie beendest, sonst 400 Tage nach der letzten Nutzung</li>
           <li><b>Ausfahrten mit allen Zusagen:</b> 14 Tage nach dem Start der Ausfahrt</li>
+          <li><b>Wünsche bei „Runde finden“:</b> Zeitpunkt, Verbrauch und Kosten 13 Monate</li>
+          <li><b>Runden, die ein KI-Programm vorgeschlagen hat:</b> einen Tag</li>
           <li><b>Einladungen:</b> 14 Tage, benutzte werden früher gelöscht</li>
           <li><b>Links für den Radcomputer:</b> 30 Tage</li>
           {#if server.has_feedback}<li><b>Rückmeldungen:</b> {o.feedback_kept ? `${o.feedback_kept}, auch nach dem Löschen des Kontos` : OPEN}</li>{/if}

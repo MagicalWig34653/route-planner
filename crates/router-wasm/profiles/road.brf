@@ -26,6 +26,7 @@ assign validForBikes = true
 assign allow_steps           = true   # %allow_steps% | Set to false to disallow steps | boolean
 assign allow_ferries         = true   # %allow_ferries% | set to false to disallow ferries | boolean
 assign avoid_big_roads       = true   # %avoid_big_roads% | Use trunk and primary roads only when there is hardly another way | boolean
+assign paved_only            = false  # %paved_only% | For proposed rounds: keep off unpaved, cobbled and undescribed ways | boolean
 assign allow_motorways       = false  # %allow_motorways% | Set to true to allow motorways (useful in Asia / Oceania for example) | boolean
 
 assign use_proposed_cycleroutes = false  # %use_proposed_cycleroutes% | Set to true to consider proposed and regular cycleroutes as equals | boolean
@@ -243,12 +244,25 @@ assign town_penalty
      switch estimated_town_class=5  0.8
      switch estimated_town_class=6  1 99 0
 
+# A proposed round is thrown out if it runs over these, so the search keeps off them as far as it can. Big roads and
+# other ways with a number are taken to be paved when nobody says otherwise, but the check still counts them.
+assign stricterpenalty =
+  if not paved_only then 0
+  else if highway=steps|proposed|abandoned then 0
+  else if and hastrack not cycleway:surface=asphalt|paved|concrete then 8
+  else if iscobbled then 4
+  else if or smoothness=intermediate|bad|very_bad|horrible surface=paving_stones|grass_paver|metal|wood then 4
+  else if surface=asphalt|paved|concrete then 0
+  else if surface= then 8
+  else 20
+
 assign costfactor
   switch and highway= not route=ferry  10000
   switch or highway=proposed highway=abandoned 10000
 
   min 9999
   add max onewaypenalty accesspenalty
+  add stricterpenalty
   add trafficpenalty
   add town_penalty
   add no_forest_penalty

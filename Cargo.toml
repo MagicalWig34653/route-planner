@@ -21,3 +21,16 @@ strip = true
 opt-level = 3
 [profile.dev.package.blake2]
 opt-level = 3
+# The same for the route search: a round takes many ways, which in an unoptimised build runs out of time.
+[profile.dev.package.brouter-codec]
+opt-level = 3
+[profile.dev.package.brouter-core]
+opt-level = 3
+[profile.dev.package.brouter-expressions]
+opt-level = 3
+[profile.dev.package.brouter-mapaccess]
+opt-level = 3
+[profile.dev.package.brouter-util]
+opt-level = 3
+[profile.dev.package.router-wasm]
+opt-level = 3

@@ -69,6 +69,7 @@ pub fn route(
     let wish = Preferences {
         bike: bike.parse().map_err(|e: String| JsError::new(&e))?,
         avoid_big_roads,
+        paved_only: false,
     };
     engine::route(
         source(),

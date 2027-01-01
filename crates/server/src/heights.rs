@@ -170,8 +170,27 @@ fn climb(heights: &[f64]) -> f64 {
     }
 }
 
+/// The height every 20 m along a line, smoothed.
+pub struct Profile {
+    pub climb_m: u32,
+    heights: Vec<f64>,
+}
+
+impl Profile {
+    /// The steepest 100 m uphill, in percent.
+    pub fn steepest_percent(&self) -> u32 {
+        const OVER: usize = 5;
+        let rises = self.heights.windows(OVER + 1).map(|w| w[OVER] - w[0]);
+        (rises.fold(0.0, f64::max) / (OVER as f64 * STEP_M) * 100.0).round() as u32
+    }
+}
+
 /// Metres of climbing; none when no height is known at all.
 pub async fn climbing(files: &MapFiles, line: &[Coordinate]) -> Result<Option<u32>> {
+    Ok(profile(files, line).await?.map(|p| p.climb_m))
+}
+
+pub async fn profile(files: &MapFiles, line: &[Coordinate]) -> Result<Option<Profile>> {
     let samples = resample(line);
     let ground = match files.find(FILE).await {
         Ok(found) => {
@@ -186,7 +205,13 @@ pub async fn climbing(files: &MapFiles, line: &[Coordinate]) -> Result<Option<u3
         .zip(&samples)
         .map(|(g, s)| combine(g, s.2))
         .collect();
-    Ok(fill_gaps(&heights).map(|h| climb(&smooth(&h)).round() as u32))
+    Ok(fill_gaps(&heights).map(|h| {
+        let heights = smooth(&h);
+        Profile {
+            climb_m: climb(&heights).round() as u32,
+            heights,
+        }
+    }))
 }
 
 #[cfg(test)]
@@ -208,6 +233,16 @@ mod tests {
         assert_eq!(combine(Some(900.0), Some(500.0)), Some(500.0));
         assert_eq!(combine(Some(510.0), Some(500.0)), Some(510.0));
         assert_eq!(combine(None, Some(500.0)), Some(500.0));
+    }
+
+    #[test]
+    fn the_steepest_hundred_metres_count() {
+        let heights = [0.0, 0.0, 2.0, 4.0, 6.0, 8.0, 10.0, 10.0, 0.0];
+        let profile = Profile {
+            climb_m: 10,
+            heights: heights.to_vec(),
+        };
+        assert_eq!(profile.steepest_percent(), 10);
     }
 
     #[test]

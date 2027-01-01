@@ -14,6 +14,9 @@ services:
       ROUTE_PLANNER_TRUSTED_PROXIES: ${ROUTE_PLANNER_TRUSTED_PROXIES:-}
       ROUTE_PLANNER_CACHE_MB: ${ROUTE_PLANNER_CACHE_MB:-2048}
       ROUTE_PLANNER_ACCOUNT_MB: ${ROUTE_PLANNER_ACCOUNT_MB:-1024}
+      # Optional. Without a key a stand-in answers wishes for rounds; it costs nothing.
+      ROUTE_PLANNER_AI_KEY: ${ROUTE_PLANNER_AI_KEY:-}
+      ROUTE_PLANNER_AI_MODEL: ${ROUTE_PLANNER_AI_MODEL:-}
     secrets:
       - { source: db_password, target: db_password }
       - { source: data_key, target: data_key }

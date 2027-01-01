@@ -5,15 +5,16 @@ import { expect, test, type Person } from './service';
 /** Width, height, how much larger the text is. The normal size comes last and stays. */
 const SIZES = [[390, 844, 2], [320, 640, 1], [390, 844, 1], [820, 1180, 1], [1280, 800, 1]] as const;
 
-export async function look(person: Person, name: string) {
+/** within: the part that is looked at when it is not a sheet or a page of its own. */
+export async function look(person: Person, name: string, within?: string) {
   const { page } = person;
   for (const [width, height, zoom] of SIZES) {
     await page.setViewportSize({ width, height });
     await page.evaluate((zoom) => (document.documentElement.style.fontSize = zoom === 1 ? '' : `${zoom * 106.25}%`), zoom);
     await page.evaluate(() => new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next)))); // the layout follows
     // (A switch is drawn small but hit all around it.)
-    const measure = () => page.evaluate(() => {
-      const layer = document.querySelector('dialog[open]') ?? [...document.querySelectorAll('.page')].at(-1) ?? document.body;
+    const measure = () => page.evaluate((within) => {
+      const layer = (within ? document.querySelector(within) : null) ?? document.querySelector('dialog[open]') ?? [...document.querySelectorAll('.page')].at(-1) ?? document.body;
       const parts = (what: string) => [...layer.querySelectorAll<HTMLInputElement>(what)].filter((e) => !e.disabled && e.checkVisibility({ visibilityProperty: true }));
       return {
         sticksOut: layer.scrollWidth > layer.clientWidth,
@@ -21,7 +22,7 @@ export async function look(person: Person, name: string) {
         squeezed: parts('button').filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.outerHTML.slice(0, 120)),
         nameless: parts('button, input:not([aria-hidden])').filter((e) => !e.textContent && !e.getAttribute('aria-label') && !e.labels?.length).length,
       };
-    });
+    }, within);
     // A page that is built differently on phones follows its new width a moment later on a busy computer.
     await expect.poll(measure, `${name} at ${width}${zoom === 1 ? '' : ', large text'}`).toEqual({ sticksOut: false, small: [], squeezed: [], nameless: 0 });
     if (!process.env.SHOTS || test.info().project.name !== 'desktop' || width === 320 || zoom !== 1) continue;
