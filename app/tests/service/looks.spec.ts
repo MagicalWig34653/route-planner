@@ -474,6 +474,10 @@ test('groups, a group and a tour', async ({ service, mara, person }) => {
   await page.reload();
   await expect(page.getByRole('region', { name: 'Wartet auf dich' })).toBeVisible();
   await look(mara, '28-group-waiting');
+  // On a phone the folders of a group stay one row that scrolls.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(async () => (await page.getByRole('group', { name: 'Ordner' }).boundingBox())?.height ?? Infinity).toBeLessThan(70);
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByRole('button', { name: 'Gruppe verwalten' }).click();
   await look(mara, '29-group-manage');
   await page.goto(`${service.url}/group#tour=${tour.id}`);

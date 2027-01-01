@@ -482,6 +482,8 @@ test('every group view holds on phone, tablet and computer, filled, loading, fai
   await page.goto(`${service.url}/routes`);
   await expect(page.getByRole('link', { name: /Neujahrsrunde/ })).toBeVisible();
   await look(mara, 'routes-groups');
+  // The number beside „Alle Routen“ counts what is shown there, the tours of groups included.
+  await expect(page.getByRole('navigation', { name: 'Ordner' }).getByRole('button', { name: /Alle Routen/ })).toContainText('3 Routen');
   // However many groups: on a phone the filter stays one row that scrolls.
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(async () => (await page.getByRole('group', { name: 'Gehört zu' }).boundingBox())?.height ?? Infinity).toBeLessThan(70);
