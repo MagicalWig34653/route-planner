@@ -6,11 +6,14 @@
   let low = $state(false), firstHeight = $state(0), sheetHeight = $state(0), gripHeight = $state(0), pull = $state(0), scroller: HTMLDivElement;
   let start = $state<{ y: number; moved: boolean } | null>(null);
   const LOW = 150;
+  // Search field, map buttons and a message stand above the resting panel; a small phone must keep room for them.
+  const ABOVE = 180;
 
   // With very large text the map keeps a third of the screen; the rest of the panel is a pull away.
   const largeText = parseFloat(getComputedStyle(document.documentElement).fontSize) > 24;
-  const middle = $derived(Math.min(gripHeight + firstHeight, sheetHeight, largeText ? innerHeight * 0.6 : Infinity, most ? innerHeight * most : Infinity));
-  const scrolls = $derived(high || !!most);
+  const middle = $derived(Math.min(gripHeight + firstHeight, sheetHeight, innerHeight - ABOVE, largeText ? innerHeight * 0.6 : Infinity, most ? innerHeight * most : Infinity));
+  const capped = $derived(!!most || gripHeight + firstHeight > innerHeight - ABOVE);
+  const scrolls = $derived(high || capped);
   const rest = $derived(high ? sheetHeight : low ? Math.min(LOW, middle) : middle);
   const shown = $derived(Math.max(Math.min(LOW, middle), Math.min(sheetHeight, rest - pull)));
   $effect(() => { if (!start && !high) visible = rest; });
@@ -54,7 +57,7 @@
   <button class="grip" type="button" bind:offsetHeight={gripHeight} aria-expanded={high}
     onpointerdown={(event) => { dragged = false; down(event); }} onpointermove={move} onpointerup={() => { dragged = start?.moved ?? false; up(); }} onpointercancel={up} onclick={toggle}>{high ? 'Weniger anzeigen' : 'Mehr anzeigen'}</button>
   <!-- A panel that rests lower than its content is scrolled: what hangs below the screen is the rest of it. -->
-  <div class={['scroller', { scrolls }]} style:flex={most && !high ? `0 0 ${shown - gripHeight}px` : null} bind:this={scroller}>
+  <div class={['scroller', { scrolls }]} style:flex={capped && !high ? `0 0 ${shown - gripHeight}px` : null} bind:this={scroller}>
     <div class="first" bind:offsetHeight={firstHeight}>{@render first()}</div>
     <div class="more" inert={!high}>{@render more()}</div>
   </div>

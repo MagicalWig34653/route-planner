@@ -100,6 +100,10 @@ test('small phones: the round can be seen before it is taken, and what goes wron
     await shot(page, `9-klein-${width}-vorschlag`);
     await take.click();
     await page.getByRole('button', { name: 'Hinweis schließen' }).click({ trial: true });
+    await page.waitForTimeout(1000); // the sheet slides
+    // The message can be read as a whole, and no map button lies over the choice of the bike.
+    await expect(page.getByText('Runde übernommen.')).toBeInViewport({ ratio: 1 });
+    await page.getByRole('group', { name: 'Rad' }).getByText('Gravel').click({ trial: true });
     await shot(page, `9-klein-${width}-uebernommen`);
     await page.getByRole('button', { name: 'Hinweis schließen' }).click();
     await page.evaluate(() => indexedDB.databases().then((all) => all.forEach(({ name }) => indexedDB.deleteDatabase(name!))));
