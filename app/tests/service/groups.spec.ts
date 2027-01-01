@@ -181,9 +181,12 @@ test('asking to join, the invitation link and the last leader', async ({ service
 
   const closed = await newGroup(mara, service, 'Nur mit Link', /Nur mit Einladungslink/);
   await eve.page.goto(closed);
-  await expect(eve.page.getByText('Beitreten geht hier nur mit einem Einladungslink')).toBeVisible();
+  await expect(eve.page.getByText('Das gibt es hier nicht (mehr).')).toBeVisible();
   await expect(eve.page.getByRole('button', { name: 'Beitreten' })).toHaveCount(0);
-  await mara.page.getByRole('button', { name: 'Gruppe verwalten' }).click();
+  await eve.page.goto(`${service.url}/groups`);
+  await expect(eve.page.getByRole('link', { name: /Auf Anfrage/ })).toBeVisible();
+  await expect(eve.page.getByRole('link', { name: /Nur mit Link/ })).toHaveCount(0);
+  await mara.page.getByRole('button', { name: 'In die Gruppe einladen' }).click();
   await mara.page.getByRole('dialog').getByRole('button', { name: 'Einladungslink erstellen' }).click();
   const link = await mara.page.getByRole('dialog').getByLabel('Link', { exact: true }).inputValue();
   await shot(mara.page, info, 'group-manage');
@@ -310,4 +313,120 @@ test('from a group the data protection page says what groups keep, and leads bac
   await page.getByRole('button', { name: 'Gruppe', exact: true }).last().click(); // the way back keeps the name of the view
   await expect(page.getByRole('heading', { level: 1, name: 'Feierabendrunde' })).toBeVisible();
   expect(page.url()).toBe(group);
+});
+
+test('from the routes a route is proposed to a group with a named meeting point, and the overview says what belongs where', async ({ service, mara, person }, info) => {
+  test.slow();
+  const tom = await person();
+  await invite(mara, tom, 'Tom', 'tom@example.org');
+  const group = await newGroup(mara, service, 'Feierabendrunde', /Sofort/);
+  const id = Number(/id=(\d+)/.exec(group)![1]);
+  await call(tom.page, 'POST', `/api/groups/${id}/join`, {});
+  await savedRoute(tom, service, 'Zur Mühle');
+  const { page } = tom;
+  await page.goto(`${service.url}/routes`);
+  await page.getByRole('button', { name: 'Auswählen' }).click();
+  await page.getByRole('button', { name: /Zur Mühle/ }).click();
+  await page.getByRole('button', { name: 'Einer Gruppe vorschlagen' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Tour vorschlagen' });
+  await sheet.getByRole('radio', { name: /Feierabendrunde/ }).check();
+  const meeting = sheet.getByRole('group', { name: 'Wo trefft ihr euch?' });
+  await expect(meeting.getByRole('radio').first()).toBeAttached({ timeout: 30_000 });
+  await meeting.getByRole('radio').first().check();
+  await expect(sheet.locator('.ride-mark')).toBeVisible({ timeout: 30_000 });
+  await sheet.getByLabel('Name der Tour').fill('Abendrunde');
+  await sheet.getByLabel('Name des Treffpunkts').fill('Parkplatz am Waldrand');
+  await page.waitForTimeout(2000); // the map draws
+  await shot(page, info, 'group-propose-from-routes');
+  await sheet.getByRole('button', { name: 'Vorschlagen' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // Tiles say what is one's own, what belongs to a group and what still waits.
+  const all = page.getByRole('region', { name: 'Alle Routen' });
+  await expect(all.getByRole('link', { name: /Abendrunde.*Feierabendrunde.*Wartet auf Freigabe/s })).toBeVisible();
+  await expect(all.getByRole('button', { name: /Zur Mühle.*Persönlich/s })).toBeVisible();
+  await shot(page, info, 'routes-with-groups');
+  const belongs = page.getByRole('group', { name: 'Gehört zu' });
+  await belongs.getByRole('button', { name: 'Feierabendrunde' }).click();
+  await expect(page.getByRole('button', { name: /Zur Mühle/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /Abendrunde/ })).toBeVisible();
+  await belongs.getByRole('button', { name: 'Persönlich' }).click();
+  await expect(page.getByRole('link', { name: /Abendrunde/ })).toHaveCount(0);
+
+  await belongs.getByRole('button', { name: 'Alles' }).click();
+  await page.getByRole('link', { name: /Abendrunde/ }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Parkplatz am Waldrand' })).toBeVisible();
+});
+
+test('a returned proposal is proposed again, and an approved tour gets a new version that needs a new approval', async ({ service, mara, person }, info) => {
+  test.slow();
+  const tom = await person();
+  await invite(mara, tom, 'Tom', 'tom@example.org');
+  const group = await newGroup(mara, service, 'Feierabendrunde', /Sofort/);
+  const id = Number(/id=(\d+)/.exec(group)![1]);
+  await call(tom.page, 'POST', `/api/groups/${id}/join`, {});
+  await savedRoute(tom, service, 'Zur Mühle');
+  const [route] = (await call(tom.page, 'GET', '/api/routes')).routes;
+  const first = (await call(tom.page, 'POST', `/api/groups/${id}/tours`, { route_id: route.id, name: 'Zur Mühle', meeting_point: 'Ortsmitte Reddeber', at: REDDEBER })).id;
+  await call(mara.page, 'POST', `/api/tours/${first}/return`, { reason: 'Die Brücke ist gesperrt.' });
+
+  const { page } = tom;
+  await page.goto(`${service.url}/group#tour=${first}`);
+  const proposeIn = async (button: string, name: string) => {
+    await page.getByRole('button', { name: button }).click();
+    const sheet = page.getByRole('dialog', { name: button });
+    await expect(sheet.getByLabel('Name der Tour')).toHaveValue(name === 'Abendrunde' ? 'Zur Mühle' : 'Abendrunde');
+    await sheet.getByLabel('Deine Route').selectOption({ label: 'Zur Mühle' });
+    const meeting = sheet.getByRole('group', { name: 'Wo trefft ihr euch?' });
+    await expect(meeting.getByRole('radio').first()).toBeAttached({ timeout: 30_000 });
+    await meeting.getByRole('radio').first().check();
+    await sheet.getByLabel('Name der Tour').fill(name);
+    await sheet.getByLabel('Name des Treffpunkts').fill('Bahnhof');
+    await sheet.getByRole('button', { name: 'Vorschlagen' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  };
+  await proposeIn('Neu vorschlagen', 'Abendrunde');
+  await expect(page.getByRole('heading', { level: 1, name: 'Abendrunde' })).toBeVisible();
+  const second = Number(/tour=(\d+)/.exec(page.url())![1]);
+  expect((await call(page, 'GET', `/api/groups/${id}`)).tours).toHaveLength(1);
+  await call(mara.page, 'POST', `/api/tours/${second}/approve`, {});
+
+  await page.reload();
+  await proposeIn('Neue Fassung vorschlagen', 'Abendrunde lang');
+  await expect(page.getByText('Bis zur Freigabe gilt die alte.')).toBeVisible();
+  await shot(page, info, 'tour-new-version');
+  const third = Number(/tour=(\d+)/.exec(page.url())![1]);
+  await page.goto(`${service.url}/group#tour=${second}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Abendrunde' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Neue Fassung ansehen' })).toBeVisible();
+
+  await mara.page.goto(`${service.url}/group#tour=${third}`);
+  await mara.page.getByRole('button', { name: 'Freigeben' }).click();
+  await mara.page.getByRole('dialog', { name: 'Tour freigeben' }).getByRole('button', { name: 'Freigeben' }).click();
+  await expect(mara.page.getByRole('heading', { level: 1, name: 'Abendrunde lang' })).toBeVisible();
+  await expect(mara.page.getByText('Alle in der Gruppe sehen diese Tour.')).toBeVisible();
+  expect(mara.page.url()).toContain(`tour=${second}`);
+});
+
+test('what is typed into a sheet is not lost by a tap beside it or a detour, and many groups can be searched', async ({ service, mara }, info) => {
+  test.slow();
+  const { page } = mara;
+  for (const name of ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrott']) await call(page, 'POST', '/api/groups', { name, description: '', join: 'open' });
+  await page.goto(`${service.url}/groups`);
+  await page.getByRole('searchbox', { name: 'Gruppe suchen' }).fill('char');
+  await expect(page.getByRole('link', { name: /Charlie/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Delta/ })).toHaveCount(0);
+  await shot(page, info, 'groups-search');
+  await page.getByRole('link', { name: /Charlie/ }).click();
+  await page.getByRole('button', { name: 'Gruppe verwalten' }).click();
+  const manage = page.getByRole('dialog', { name: 'Gruppe verwalten' });
+  await manage.getByLabel('Name').fill('Charlie am Abend');
+  await page.mouse.click(5, 5); // beside the sheet
+  await expect(manage).toBeVisible();
+  await manage.getByRole('button', { name: 'Neuer Ordner' }).click();
+  const folder = page.getByRole('dialog', { name: 'Neuer Ordner' });
+  await folder.getByLabel('Name').fill('Sommer');
+  await folder.getByRole('button', { name: 'Anlegen' }).click();
+  await expect(manage.getByLabel('Name')).toHaveValue('Charlie am Abend');
+  await expect(manage.getByRole('button', { name: 'Sommer' })).toBeVisible();
 });
