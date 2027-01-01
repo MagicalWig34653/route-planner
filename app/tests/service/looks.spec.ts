@@ -416,6 +416,9 @@ test('training: one workout and its form', async ({ service, mara }) => {
   await page.getByRole('button', { name: 'Änderungen sichern' }).click();
   await expect(page.getByLabel('Name')).toHaveAccessibleDescription(/einen Namen/);
   await look(mara, '96-workout-form-wrong');
+  await page.reload();
+  await expect(page.getByText('Dein Entwurf ist noch da')).toBeVisible();
+  await look(mara, '99-workout-draft');
   await page.goto(`${service.url}/training/workout#id=999999`);
   await expect(page.getByRole('alert')).toBeVisible();
   await look(mara, '97-workout-gone');
