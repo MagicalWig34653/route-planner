@@ -79,6 +79,17 @@ async fn two_hours_with_coffee_become_a_round_that_can_be_ridden() {
         assert!((30_000..75_000).contains(&round["distance_m"].as_u64().unwrap()));
         assert_eq!(round["stop"]["kind"], "cafe");
         assert!(round["stop"].get("opening_hours").is_some());
+        assert!(round["stop"]["closed_now"].is_boolean());
+        // The point at the stop keeps its name and hours, so taking the round over loses neither.
+        let stops: Vec<&Value> = round["plan"]["points"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|p| p.get("stop"))
+            .collect();
+        assert_eq!(stops.len(), 1, "{round}");
+        let name = round["stop"]["name"].as_str().unwrap_or("Café");
+        assert_eq!(stops[0]["name"], name);
     }
     // Taken over as it is, it is saved with the same figures as shown.
     let first = &found[0];
@@ -96,6 +107,11 @@ async fn two_hours_with_coffee_become_a_round_that_can_be_ridden() {
         length.abs_diff(first["distance_m"].as_u64().unwrap()) <= 2,
         "{list}"
     );
+    let (_, kept) = mara
+        .browser
+        .get(&format!("/api/routes/{}", saved["id"]))
+        .await;
+    assert_eq!(kept["plan"]["points"], first["plan"]["points"], "{kept}");
 
     // More distance, going the same way out.
     let longer = first["distance_m"].as_f64().unwrap() / 1000.0 * 1.3;
