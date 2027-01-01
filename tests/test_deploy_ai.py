@@ -1,6 +1,7 @@
 """The key and the model of the built-in AI, through setup.sh and settings.sh, with a stand-in for docker."""
 
 import os
+import re
 import subprocess
 import tempfile
 import unittest
@@ -55,6 +56,12 @@ class DeployAi(unittest.TestCase):
 
     def values(self, out):
         return dict(line.split("=", 1) for line in (out / ".env").read_text().splitlines() if "=" in line and line[0] != "#")
+
+    def test_patterns_work_in_every_shell_the_scripts_run_in(self):
+        # Alpine, where the Swarm smoke runs them, repeats at most 255 times.
+        for script in (ROOT / "deploy").rglob("*.sh"):
+            for bound in re.findall(r"\{\d*,?(\d+)\}", script.read_text()):
+                self.assertLessEqual(int(bound), 255, script)
 
     def test_setup_takes_key_and_model(self):
         for way in SETUP:

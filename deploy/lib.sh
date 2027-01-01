@@ -41,7 +41,7 @@ valid() { # KEY VALUE
       [[ $2 =~ ^[0-9A-Fa-f:.,\ ]*$ ]] || { echo "Trage einzelne IP-Adressen ein, durch Komma getrennt."; return 1; } ;;
     ROUTE_PLANNER_AI_KEY)
       # Empty: the stand-in answers. The value is a secret and never part of a message.
-      [[ $2 =~ ^([A-Za-z0-9_-]{8,300})?$ ]] || { echo "Das sieht nicht nach einem Schlüssel der Claude API aus: nur Buchstaben, Ziffern, _ und -."; return 1; } ;;
+      { [[ $2 =~ ^[A-Za-z0-9_-]*$ ]] && { [ -z "$2" ] || { [ "${#2}" -ge 8 ] && [ "${#2}" -le 300 ]; }; }; } || { echo "Das sieht nicht nach einem Schlüssel der Claude API aus: nur Buchstaben, Ziffern, _ und -."; return 1; } ;;
     ROUTE_PLANNER_AI_MODEL)
       [[ $2 =~ ^([a-z0-9][a-z0-9.-]{0,59})?$ ]] || { echo "Das Modell ist ein Name wie claude-opus-5-6, oder leer für die Voreinstellung."; return 1; } ;;
     ROUTE_PLANNER_CHANNEL)
