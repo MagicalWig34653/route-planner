@@ -1,9 +1,30 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+
+const used = new Set<string>();
+
+/** Notes which packages end up in the app and in its workers: tools/licenses/collect.py needs their license texts. */
+function bundledPackages(): Plugin {
+  return {
+    name: 'bundled-packages',
+    apply: 'build',
+    generateBundle() {
+      for (const id of this.getModuleIds()) {
+        // Code the bundler adds itself has no file.
+        const own = /^\0(vite|rolldown)\//.exec(id);
+        const folder = own ? `node_modules/${own[1]}` : /^\0?(.*\/node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(id)?.[1];
+        if (folder) used.add(own ? folder : relative(import.meta.dirname, folder));
+      }
+    },
+    writeBundle() {
+      writeFileSync(join(import.meta.dirname, 'bundled-packages.json'), JSON.stringify([...used].toSorted(), null, 1));
+    },
+  };
+}
 
 const service = process.env.SERVICE ?? 'http://127.0.0.1:8090';
 
@@ -29,8 +50,8 @@ function serviceWorker(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [svelte(), serviceWorker()],
-  worker: { format: 'es' },
+  plugins: [svelte(), serviceWorker(), bundledPackages()],
+  worker: { format: 'es', plugins: () => [bundledPackages()] },
   ...(process.env.VITEST && { resolve: { conditions: ['browser'] } }),
   // iOS 16.4 is the first version that can use a canvas in a worker
   build: { target: ['safari16.4', 'chrome111', 'firefox115'], chunkSizeWarningLimit: 1500 },

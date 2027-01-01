@@ -41,7 +41,20 @@ RUN set -u; mkdir /out; \
     done; \
     [ -s /out/countries.mmdb ] || { rm -f /out/countries.mmdb; echo "WARNING: no list of countries, sign-ins from abroad will not be noticed" >&2; }
 
-# 4) The service: always built on the build platform, cross compiled for the other one
+# 4) One page with the license texts of everything in the image. Fails when a package comes without one.
+FROM --platform=$BUILDPLATFORM rust:1-bookworm AS licenses
+WORKDIR /src
+COPY Cargo.toml Cargo.lock ./
+COPY crates ./crates
+COPY tools/licenses ./tools/licenses
+COPY app/package-lock.json ./app/
+COPY app/public/fonts/OFL.txt ./app/public/fonts/
+COPY --from=app /src/app/node_modules ./app/node_modules
+COPY --from=app /src/app/bundled-packages.json ./app/
+RUN --mount=type=cache,target=/usr/local/cargo/registry,id=route-planner-licenses-registry --mount=type=cache,target=/usr/local/cargo/git,id=route-planner-licenses-git \
+    python3 tools/licenses/collect.py /out
+
+# 5) The service: always built on the build platform, cross compiled for the other one
 FROM --platform=$BUILDPLATFORM rust:1-bookworm AS build
 ARG TARGETPLATFORM
 ARG BUILDPLATFORM
@@ -67,7 +80,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,id=route-planner-$TARGET
     t=$(cat /rust-target) && cargo build --profile server --locked -p route-planner --target "$t" && \
     cp "target/$t/server/route-planner" /route-planner
 
-# 5) Small image without a shell and without root
+# 6) Small image without a shell and without root
 FROM gcr.io/distroless/cc-debian12:nonroot
 ARG REVISION=local
 LABEL org.opencontainers.image.source="https://github.com/MagicalWig34653/route-planner" \
@@ -76,6 +89,7 @@ LABEL org.opencontainers.image.source="https://github.com/MagicalWig34653/route-
 COPY --from=build /route-planner /usr/local/bin/route-planner
 COPY --from=app /src/app/dist /usr/share/route-planner/app
 COPY --from=countries /out/ /usr/share/route-planner/
+COPY --from=licenses /out/ /usr/share/route-planner/app/
 COPY LICENSE /usr/share/route-planner/
 # The cache is the only place the service writes to.
 COPY --from=build --chown=nonroot:nonroot /empty /cache

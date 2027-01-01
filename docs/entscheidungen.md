@@ -4,6 +4,7 @@ Neueste oben. Jede Zeile: was gilt, warum, wann.
 
 | Datum | Entscheidung | Grund |
 |---|---|---|
+| 31.12.2026 | Die Lizenztexte aller fremden Teile entstehen beim Bau als eine Seite `/licenses.html` (eigenes Skript `tools/licenses/collect.py`), verlinkt unter „Karte wählen“. Fehlt zu einem Paket ein Text, scheitert der Bau | Das Image ist öffentlich und muss die Vermerke mitliefern. „Karte wählen“ sieht jede Person, auch ohne Konto, und der Link steht genau einmal |
 | 31.12.2026 | Rückmeldung geben nur Angemeldete; der Knopf erscheint erst, wenn ein Projekt in Todolino gewählt ist | Ohne Konto könnte jeder Fremde das Board mit Karten füllen. Freunde bekommen ohnehin ein Konto. Höchstens 10 je Konto und Stunde |
 | 31.12.2026 | Mitgeschickt werden nur Name, Seitenname, Version und, abschaltbar, Gerät und Bildschirm; die App zeigt genau diese Zeilen vorher. Seitenadressen gehen nie mit | Adressen können Orte oder den Schlüssel einer Ausfahrt enthalten. Stufenplan: Orte und Trainingsdaten gehen nie von selbst mit |
 | 31.12.2026 | Todolino wird über seine MCP-Schnittstelle angebunden (OAuth mit PKCE, „Projekte lesen“ und „Karten schreiben“). Der Admin verbindet in der App unter „Server verwalten“; eine KI kann die Verbindung nicht ändern | Kein Schlüssel zum Kopieren, Todolino bleibt unverändert, der Zugriff lässt sich dort beenden. Verbinden entscheidet, wohin Daten gehen (wie S3 und Mailserver) |
