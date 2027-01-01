@@ -8,7 +8,6 @@
   import Loaded from '../ui/Loaded.svelte';
   import Note from '../ui/Note.svelte';
   import Page from '../ui/Page.svelte';
-  import Row from '../ui/Row.svelte';
   import Section from '../ui/Section.svelte';
 
   type Name = keyof Operator;
@@ -35,7 +34,7 @@
   <Field label={FIELDS[name]} {hint} maxlength={300} bind:value={form[name]} error={task.field(name)} {...more} />
 {/snippet}
 
-<Page title="Betreiber und Datenschutz" intro="Wer deinen Server benutzt, soll wissen, wer ihn betreibt und was mit den Daten geschieht. Alles, was du hier einträgst, können alle lesen, auch ohne Konto." back={{ path: '/server', text: 'Server verwalten' }} need="admin">
+<Page title="Angaben zum Betreiber" intro="Daraus entsteht die Seite „Betreiber und Datenschutz“. Alles, was du hier einträgst, können alle lesen, auch ohne Konto. Die fertige Seite öffnest du ganz unten." back={{ path: '/server', text: 'Server verwalten' }} need="admin">
   <Loaded {load}>
     {#snippet children(data, reload)}
       {#if data.missing.length}
@@ -43,7 +42,6 @@
       {:else}
         <Note icon="check" title="Alles ausgefüllt">Ändert sich ein Anbieter oder eine Frist, trage es hier nach.</Note>
       {/if}
-      <ul><Row icon="person" title="So sehen es alle" text="Die fertige Seite ansehen" href="/operator" /></ul>
       <Form {task} submit={() => save(reload)} action="Sichern">
         <Section title="Wer den Server betreibt">
           {@render field('name', 'Vor- und Nachname, oder Verein mit Vertretung', { autocomplete: 'name' })}
