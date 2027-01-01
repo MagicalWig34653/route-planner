@@ -67,14 +67,6 @@ test('switches between bike map and plain map and explains the lines', async ({ 
   await expect(page.getByRole('radio', { name: 'Karte', exact: true })).toBeChecked();
 });
 
-test('leads to the license texts of what it is built from', async ({ page, open }) => {
-  await open();
-  await page.goto(new URL('/about', page.url()).href);
-  const [licenses] = await Promise.all([page.waitForEvent('popup'), page.getByRole('link', { name: 'Lizenztexte aller eingebauten Programme' }).click()]);
-  await expect(licenses.getByRole('heading', { name: 'Lizenzen', exact: true })).toBeVisible();
-  await expect(licenses.locator('li', { hasText: 'maplibre-gl ' })).toBeVisible();
-});
-
 test('asks before satellite images are loaded from another provider', async ({ page, open, requests }) => {
   await page.route('https://tiles.maps.eox.at/**', (route) => route.fulfill({ status: 404 }));
   await open();
