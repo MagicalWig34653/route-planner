@@ -13,6 +13,7 @@
   import { navigate } from '../ui/views.svelte';
   import type { Group, Member, Tour } from './api';
   import Manage, { type Managed } from './Manage.svelte';
+  import RoutePicture from '../routes/RoutePicture.svelte';
   import Propose from './Propose.svelte';
   import { figures, members } from './words';
 
@@ -40,7 +41,12 @@
     });
 </script>
 
-<Page title={name} need="account" back={{ path: '/groups', text: 'Gruppen' }}>
+{#snippet tourRow(tour: Tour, text: string)}
+  {#snippet picture()}<RoutePicture route={tour} />{/snippet}
+  <Row {picture} title={tour.name} {text} href="/group#tour={tour.id}" />
+{/snippet}
+
+<Page title={name} need="account" wide back={{ path: '/groups', text: 'Gruppen' }}>
   <Loaded {load}>
     {#snippet children(group, reload)}
       {const tours = $derived(group.tours ?? [])}
@@ -66,12 +72,14 @@
           <Button look="main" disabled={task.busy} onclick={() => act(reload, 'POST', '/join')}>{group.join === 'open' ? 'Beitreten' : 'Anfrage senden'}</Button>
         {/if}
       {:else}
+        <div class="columns">
+        <div class="column">
         <Button look="main" icon="plus" onclick={() => (proposing = true)}>Tour vorschlagen</Button>
 
         {#if waiting.length || requests.length}
           <Section title="Wartet auf dich">
             <ul>
-              {#each waiting as tour (tour.id)}<Row icon="bookmark" title={tour.name} text={by(tour)} href="/group#tour={tour.id}" />{/each}
+              {#each waiting as tour (tour.id)}{@render tourRow(tour, tour.replaces === null ? by(tour) : `Neue Fassung · ${by(tour)}`)}{/each}
               {#each requests as person (person.id)}
                 <Row icon="person" title="{person.name} möchte beitreten">
                   <span class="answer">
@@ -86,7 +94,7 @@
 
         {#if own.length}
           <Section title="Deine Vorschläge">
-            <ul>{#each own as tour (tour.id)}<Row icon="bookmark" title={tour.name} text="{figures(tour)} · {stateText(tour)}" href="/group#tour={tour.id}" />{/each}</ul>
+            <ul>{#each own as tour (tour.id)}{@render tourRow(tour, `${figures(tour)} · ${stateText(tour)}`)}{/each}</ul>
           </Section>
         {/if}
 
@@ -98,12 +106,14 @@
             </div>
           {/if}
           {#if shown.length}
-            <ul>{#each shown as tour (tour.id)}<Row icon="bookmark" title={tour.name} text={by(tour)} href="/group#tour={tour.id}" />{/each}</ul>
+            <ul>{#each shown as tour (tour.id)}{@render tourRow(tour, by(tour))}{/each}</ul>
           {:else}
             <p class="soft">{approved.length ? 'In diesem Ordner liegt noch keine Tour.' : 'Noch keine Tour freigegeben. Freigegebene Touren sehen hier alle Mitglieder.'}</p>
           {/if}
         </Section>
+        </div>
 
+        <div class="column">
         <Section title="Mitglieder">
           <ul aria-label="Mitglieder">
             {#each group.people ?? [] as person (person.id)}
@@ -113,8 +123,13 @@
           </ul>
         </Section>
 
-        {#if leader}<Button icon="pencil" onclick={() => (managing = 'group')}>Gruppe verwalten</Button>{/if}
-        <Button look="danger" onclick={() => { sheetTask.clear(); leaving = true; }}>Gruppe verlassen</Button>
+        {#if leader}
+          <Button icon="link" onclick={() => (managing = 'invite')}>In die Gruppe einladen</Button>
+          <Button icon="pencil" onclick={() => (managing = 'group')}>Gruppe verwalten</Button>
+        {/if}
+        <Button look="danger" icon="leave" onclick={() => { sheetTask.clear(); leaving = true; }}>Gruppe verlassen</Button>
+        </div>
+        </div>
       {/if}
 
       <Propose group={id} bind:open={proposing} done={reload} />
@@ -140,7 +155,7 @@
 
       <Sheet title="Gruppe verlassen" bind:open={leaving}>
         <p>Du siehst dann die Touren nicht mehr. Deine noch offenen Vorschläge werden gelöscht, freigegebene Touren bleiben in der Gruppe.</p>
-        <Form task={sheetTask} danger action="Verlassen" submit={async () => {
+        <Form task={sheetTask} danger icon="leave" action="Verlassen" submit={async () => {
           await api('POST', `/api/groups/${id}/leave`, {});
           leaving = false;
           navigate('/groups');
@@ -151,6 +166,8 @@
 </Page>
 
 <style>
+  .columns, .column { display: grid; gap: 1.1rem; align-content: start; min-width: 0; }
+  @media (min-width: 900px) { .columns { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 2.5rem; } }
   .text { white-space: pre-line; overflow-wrap: anywhere; }
   .folders { display: flex; flex-wrap: wrap; gap: 0.5rem; }
   .folders > :global(button[aria-pressed='true']), .folders > :global(button[aria-pressed='true']:hover) { background: var(--selected); color: var(--on-selected); }

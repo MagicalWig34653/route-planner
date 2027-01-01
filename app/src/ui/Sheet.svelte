@@ -7,17 +7,19 @@
   let dialog: HTMLDialogElement, heading: HTMLElement | undefined = $state();
   const id = $props.id();
   setContext('close-sheet', () => dialog.close());
+  /** Something was typed or chosen: then a tap beside the panel does not throw it away. */
+  let dirty = false;
 
   $effect(() => {
-    if (open && !dialog.open) { dialog.showModal(); heading?.focus(); }
+    if (open && !dialog.open) { dirty = false; dialog.showModal(); heading?.focus(); }
     if (!open && dialog.open) dialog.close();
   });
 </script>
 
-<!-- A click next to the panel closes it; keyboard users have Escape and the close button.
+<!-- A click next to an untouched panel closes it; keyboard users have Escape and the close button.
      The close event comes a little late; by then the panel can be open again. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<dialog bind:this={dialog} aria-labelledby={id} onclose={(event) => { if (!event.currentTarget.open) open = false; }} onclick={(event) => event.target === dialog && dialog.close()}>
+<dialog bind:this={dialog} aria-labelledby={id} onclose={(event) => { if (!event.currentTarget.open) open = false; }} oninput={() => (dirty = true)} onclick={(event) => event.target === dialog && !dirty && dialog.close()}>
   {#if open}
     <div class="panel">
       <header>

@@ -123,3 +123,15 @@ Gezielte Prüfung der Rechte an Gruppen und Touren: eigene Durchsicht und ein zw
 - iPhone und Safari (WebKit startet auf der Prüfmaschine nicht), echte Geräte, echte Domain mit HTTPS.
 - Das Image und die Deploy-Prüfungen (kein Docker).
 - Gleichzeitiges Kontolöschen und Verlassen unter Last.
+
+## Nachtrag 01.01.2027: Gruppen „Nur mit Einladungslink“, neue Fassungen, Übersicht
+
+Eigene Durchsicht der neuen Wege. Die Tests stehen in `crates/server/tests/groups.rs`.
+
+| Stufe | Fund | Behoben durch |
+|---|---|---|
+| Mittel | Gruppen „Nur mit Einladungslink“ standen für alle Konten in der Liste | Sie sieht nur, wer dabei ist, angefragt hat oder den Link öffnet |
+| Niedrig | „Verlassen“ verriet Außenstehenden, ob es eine Gruppe gibt | Ohne Platz oder Anfrage heißt die Antwort „gibt es nicht“ |
+
+Geprüft: Die Übersicht aller Touren zeigt nur Gruppen, in denen man Mitglied ist, und darin dieselben Touren wie die Gruppenseite. Eine neue Fassung schlägt nur vor, wer die Tour vorgeschlagen hat, in derselben Gruppe; dass eine wartet, sehen nur diese Person und die Verantwortlichen.
+

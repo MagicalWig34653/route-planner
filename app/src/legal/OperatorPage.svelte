@@ -60,7 +60,7 @@
       </Section>
 
       <Section title="Gruppen">
-        <p>Jedes Konto auf diesem Server sieht von jeder Gruppe Name, Beschreibung, Mitgliederzahl und wie man hineinkommt. Trittst du bei oder fragst an, speichert der Server das. Die Mitglieder sehen deinen Namen, eine Anfrage sehen die Verantwortlichen.</p>
+        <p>Jedes Konto auf diesem Server sieht von jeder Gruppe Name, Beschreibung, Mitgliederzahl und wie man hineinkommt. Gruppen „Nur mit Einladungslink“ sehen nur ihre Mitglieder und wer ihren Link öffnet. Trittst du bei oder fragst an, speichert der Server das. Die Mitglieder sehen deinen Namen, eine Anfrage sehen die Verantwortlichen.</p>
         <p>Schlägst du eine Tour vor, speichert der Server eine Kopie deiner Strecke ab dem Treffpunkt mit Name, Treffpunkt, Radart, Länge, Höhenmetern und Fahrzeit, ohne die Gegend um Anfang und Ende deiner Route. Führt die Strecke unterwegs noch einmal dort vorbei, ist das zu sehen. Bis zur Freigabe sehen die Tour nur du und die Verantwortlichen, auch den Grund einer Rückgabe. Danach sehen sie alle Mitglieder, auch spätere.</p>
       </Section>
 

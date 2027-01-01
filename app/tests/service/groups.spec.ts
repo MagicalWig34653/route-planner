@@ -62,9 +62,10 @@ test('a member proposes a tour, a leader approves it, then everybody in the grou
   await tom.page.getByRole('button', { name: 'Tour vorschlagen' }).click();
   const sheet = tom.page.getByRole('dialog', { name: 'Tour vorschlagen' });
   await sheet.getByLabel('Deine Route').selectOption({ label: 'Zur Mühle' });
-  const meeting = sheet.getByRole('group', { name: 'Treffpunkt' });
+  const meeting = sheet.getByRole('group', { name: 'Wo trefft ihr euch?' });
   await expect(meeting.getByRole('radio').first()).toBeAttached({ timeout: 30_000 });
   await meeting.getByRole('radio').first().check();
+  await sheet.getByLabel('Name des Treffpunkts').fill('Bahnhof Drübeck');
   // The name of a route may hold the street it starts in: the tour is named anew.
   await expect(sheet.getByLabel('Name der Tour')).toHaveValue('');
   await sheet.getByLabel('Name der Tour').fill('Zur Mühle');
@@ -141,7 +142,7 @@ test('a tour is returned with a reason, sorted into a folder and removed', async
   const folder = mara.page.getByRole('dialog', { name: 'Neuer Ordner' });
   await folder.getByLabel('Name').fill('Sommer');
   await folder.getByRole('button', { name: 'Anlegen' }).click();
-  await expect(mara.page.getByRole('dialog')).toHaveCount(0);
+  await manage.getByRole('button', { name: 'Schließen' }).click();
   await mara.page.getByRole('region', { name: 'Wartet auf dich' }).getByRole('link', { name: /Zur Mühle/ }).click();
   await mara.page.getByRole('button', { name: 'Freigeben' }).click();
   const approve = mara.page.getByRole('dialog', { name: 'Tour freigeben' });
@@ -224,6 +225,7 @@ test('requests are declined or taken back, people and folders are changed and re
     await mara.page.getByRole('button', { name: 'Gruppe verwalten' }).click();
     return sheet('Gruppe verwalten');
   };
+  const close = () => mara.page.getByRole('dialog').getByRole('button', { name: 'Schließen' }).click();
   const ask = () => tom.page.getByRole('button', { name: 'Anfrage senden' }).click();
 
   await tom.page.goto(group);
@@ -231,6 +233,7 @@ test('requests are declined or taken back, people and folders are changed and re
   await tom.page.getByRole('button', { name: 'Anfrage zurückziehen' }).click();
   await expect(tom.page.getByRole('button', { name: 'Anfrage senden' })).toBeVisible();
   await ask();
+  await expect(tom.page.getByText('Deine Anfrage wartet')).toBeVisible();
   await mara.page.reload();
   await requests.getByRole('button', { name: 'Ablehnen' }).click();
   await expect(requests).toHaveCount(0);
@@ -263,7 +266,8 @@ test('requests are declined or taken back, people and folders are changed and re
   await expect(mara.page.getByRole('heading', { level: 1, name: 'Sonntagsrunde' })).toBeVisible();
 
   // An ended link lets nobody in.
-  dialog = await manage();
+  await mara.page.getByRole('button', { name: 'In die Gruppe einladen' }).click();
+  dialog = sheet('In die Gruppe einladen');
   await dialog.getByRole('button', { name: 'Einladungslink erstellen' }).click();
   const link = await dialog.getByLabel('Link', { exact: true }).inputValue();
   await dialog.getByRole('button', { name: 'Link beenden' }).click();
@@ -280,16 +284,19 @@ test('requests are declined or taken back, people and folders are changed and re
   await dialog.getByRole('button', { name: 'Neuer Ordner' }).click();
   await sheet('Neuer Ordner').getByLabel('Name').fill('Sommer');
   await sheet('Neuer Ordner').getByRole('button', { name: 'Anlegen' }).click();
+  await close();
   await expect(folders).toContainText('Sommer');
   dialog = await manage();
   await dialog.getByRole('button', { name: 'Sommer' }).click();
   await sheet('Ordner ändern').getByLabel('Name').fill('Winter');
   await sheet('Ordner ändern').getByRole('button', { name: 'Sichern' }).click();
+  await close();
   await expect(folders).toContainText('Winter');
   dialog = await manage();
   await dialog.getByRole('button', { name: 'Winter' }).click();
   await sheet('Ordner ändern').getByRole('button', { name: 'Ordner löschen' }).click();
   await sheet('Ordner löschen').getByRole('button', { name: 'Ordner löschen' }).click();
+  await close();
   await expect(folders).toHaveCount(0);
   await shot(mara.page, info, 'group-changed');
 
@@ -305,7 +312,7 @@ test('from a group the data protection page says what groups keep, and leads bac
   const { page } = mara;
   await page.getByRole('link', { name: 'Betreiber und Datenschutz' }).last().click();
   const groups = page.getByRole('region', { name: 'Gruppen' });
-  await expect(groups).toContainText('Jedes Konto auf diesem Server sieht von jeder Gruppe Name, Beschreibung, Mitgliederzahl');
+  await expect(groups).toContainText('Gruppen „Nur mit Einladungslink“ sehen nur ihre Mitglieder');
   await expect(groups).toContainText('eine Kopie deiner Strecke ab dem Treffpunkt');
   await expect(page.getByText('Freigegebene Touren bleiben in der Gruppe')).toBeVisible();
   await groups.scrollIntoViewIfNeeded();
@@ -394,11 +401,13 @@ test('a returned proposal is proposed again, and an approved tour gets a new ver
   await page.reload();
   await proposeIn('Neue Fassung vorschlagen', 'Abendrunde lang');
   await expect(page.getByText('Bis zur Freigabe gilt die alte.')).toBeVisible();
+  await expect(page.locator('.ride-mark')).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(2000); // the map draws
   await shot(page, info, 'tour-new-version');
   const third = Number(/tour=(\d+)/.exec(page.url())![1]);
   await page.goto(`${service.url}/group#tour=${second}`);
   await expect(page.getByRole('heading', { level: 1, name: 'Abendrunde' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Neue Fassung ansehen' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Neue Fassung ansehen' })).toBeVisible();
 
   await mara.page.goto(`${service.url}/group#tour=${third}`);
   await mara.page.getByRole('button', { name: 'Freigeben' }).click();

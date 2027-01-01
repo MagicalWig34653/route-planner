@@ -896,6 +896,15 @@ async fn an_invite_only_group_is_not_found_by_outsiders() {
     assert_eq!(list["others"], json!([]), "{list}");
     let (code, v) = eve.browser.get(&format!("/api/groups/{id}")).await;
     assert_eq!(code, 404, "{v}");
+    // Nor does anything else tell that there is one.
+    let (code, v) = status(
+        &eve,
+        Method::POST,
+        &format!("/api/groups/{id}/leave"),
+        json!({}),
+    )
+    .await;
+    assert_eq!(code, 404, "{v}");
     let (_, list) = mara.browser.get("/api/groups").await;
     assert_eq!(list["mine"][0]["id"], id, "{list}");
 }

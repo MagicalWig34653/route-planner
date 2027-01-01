@@ -14,7 +14,7 @@
 <form novalidate onsubmit={(event) => { event.preventDefault(); task.run(submit); }}>
   {#if task.message}<Note alert>{task.message}</Note>{/if}
   {@render children?.()}
-  <Button look={danger ? 'danger' : look} type="submit" icon={danger ? 'trash' : icon} disabled={task.busy} aria-busy={task.busy}>{action}</Button>
+  <Button look={danger ? 'danger' : look} type="submit" icon={danger ? (icon ?? 'trash') : icon} disabled={task.busy} aria-busy={task.busy}>{action}</Button>
   {#if danger}<Button disabled={task.busy} onclick={close}>Abbrechen</Button>{/if}
   {@render after?.()}
 </form>

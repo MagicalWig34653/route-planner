@@ -2,7 +2,7 @@
   // The route on its map, or its bare line as long as there is no picture.
   import type { Route } from './kept.svelte';
 
-  let { route }: { route: Route } = $props();
+  let { route }: { route: Pick<Route, 'outline'> & Partial<Pick<Route, 'id' | 'picture'>> } = $props();
   let failed = $state(false);
   const WIDTH = 480, HEIGHT = 320, EDGE = 34;
 

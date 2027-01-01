@@ -585,6 +585,15 @@ async fn join(State(app): State<App>, me: SignedIn, Path(id): Path<u64>) -> Resu
 async fn leave(State(app): State<App>, me: SignedIn, Path(id): Path<u64>) -> Result<Json<Value>> {
     let mut tx = app.db.begin().await?;
     lock(&mut tx, id).await?;
+    // Whoever has neither a place nor a request here learns nothing, not even that there is a group.
+    sqlx::query_scalar::<_, u64>(
+        "SELECT user_id FROM group_members WHERE group_id = ? AND user_id = ?",
+    )
+    .bind(id)
+    .bind(me.user.id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(Error::NotFound)?;
     keep_a_leader(&mut tx, id, me.user.id).await?;
     take_out(&mut tx, id, me.user.id).await?;
     tx.commit().await?;
