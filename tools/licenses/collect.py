@@ -150,7 +150,7 @@ a { color: inherit; }
 <p><a href="/">← Zur Karte</a></p>
 <h1>Lizenzen</h1>
 <p>Der Routenplaner steht unter der <a href="https://github.com/MagicalWig34653/route-planner/blob/main/LICENSE">AGPL-3.0</a>,
-der <a href="https://github.com/MagicalWig34653/route-planner">Quelltext ist öffentlich</a>. Er enthält Arbeit anderer,
+der <a href="https://github.com/MagicalWig34653/route-planner">Quellcode ist öffentlich</a>. Er enthält Arbeit anderer,
 deren Lizenztexte hier stehen.</p>
 <p>Dazu kommen die <a href="/licenses-rust.html">Standardbibliothek von Rust</a> und die Debian-Pakete des Grundsystems.
 Deren Texte liegen im Image unter <code>/usr/share/doc</code> und <code>/usr/share/common-licenses</code>.</p>
