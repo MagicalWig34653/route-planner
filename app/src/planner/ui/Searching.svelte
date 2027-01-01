@@ -5,7 +5,8 @@
   let { text, oncancel }: { text: string; oncancel: () => void } = $props();
 </script>
 
-<div class="searching">
+<!-- into view: on a phone it would start below the edge -->
+<div class="searching" {@attach (node) => node.scrollIntoView({ block: 'nearest' })}>
   <span class="spinner" aria-hidden="true"></span>
   <p role="status">{text}</p>
   <Button look="plain" icon="close" onclick={oncancel}>Suche abbrechen</Button>

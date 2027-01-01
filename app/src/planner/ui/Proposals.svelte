@@ -11,7 +11,12 @@
   import SurfaceBar from './SurfaceBar.svelte';
 
   let { rounds, ontake }: { rounds: Rounds; ontake: () => void } = $props();
-  let choosing = $state(false);
+  let choosing = $state(false), section: HTMLElement;
+  // New proposals are read from the top, wherever the last button was.
+  $effect(() => {
+    void rounds.found;
+    section.closest('.scroller, .scroll')?.scrollTo(0, 0);
+  });
   const round = $derived(rounds.shown!);
   const stopWord = $derived(STOPS.find(({ value }) => value === round.stop?.kind)?.text);
   // Each choice says what it is; two of the same length also say how much they climb.
@@ -23,7 +28,7 @@
   const busyRoad = $derived(round.big_road_m > round.distance_m / 10);
 </script>
 
-<section aria-label="Vorschläge">
+<section aria-label="Vorschläge" bind:this={section}>
   <header>
     <h3>{rounds.found.length === 1 ? 'Vorschlag' : `${rounds.found.length} Vorschläge`}</h3>
     <Button look="plain" icon="close" onclick={() => rounds.drop()}>Verwerfen</Button>

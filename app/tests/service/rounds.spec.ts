@@ -119,6 +119,7 @@ test('a search that takes long shows that it is busy and can be given up', async
   await page.getByRole('button', { name: 'Runde finden' }).click();
   await sheet(page).getByRole('button', { name: 'Runde finden' }).click();
   await expect(sheet(page).getByRole('status')).toContainText('Runden werden gesucht');
+  await expect(sheet(page).getByRole('status')).toBeInViewport({ ratio: 1 });
   await shot(page, '10-laedt');
   await sheet(page).getByRole('button', { name: 'Suche abbrechen' }).click();
   await expect(sheet(page).getByRole('status')).toBeHidden();
@@ -150,6 +151,7 @@ test('without the AI: more distance, a stop put in, and the monthly limit of wis
   await shot(page, '4-stopp-waehlen');
   await proposals(page).getByRole('button', { name: 'Eis', exact: true }).click();
   await expect(chosen(page)).toContainText('Eis', { timeout: 60_000 });
+  await expect(proposals(page).getByRole('button', { name: 'Verwerfen' })).toBeInViewport({ ratio: 1 });
   await shot(page, '5-mit-eis');
   await proposals(page).getByRole('button', { name: 'Verwerfen' }).click();
   await expect(proposals(page)).toBeHidden();
