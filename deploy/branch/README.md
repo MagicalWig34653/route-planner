@@ -77,6 +77,9 @@ deploy/compose/settings.sh --set ROUTE_PLANNER_CHANNEL=stable   # later; counts 
 A change to `stable` never goes back to an older version by itself: it waits for a newer release. The scripts are the
 newest ones in both channels. An installation from before this choice stays `rolling`.
 
+Wishes for rounds ("Runde finden") are read by a stand-in unless you enter a key of the Claude API: `setup.sh` asks for
+it or takes `--ai-key-file` and `--ai-model`; later `settings.sh --ai-key-file FILE --apply`.
+
 ## Map files
 
 The service needs map, road network, terrain and place names of the area. Put them into `data/` (made with

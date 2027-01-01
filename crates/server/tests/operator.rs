@@ -174,3 +174,15 @@ async fn wrong_entries_are_named_and_only_admins_write() {
     assert_eq!(v["code"], "confirm_identity");
     assert_eq!(s.browser().get(PUBLIC).await.1["operator"]["name"], "");
 }
+
+#[tokio::test]
+async fn the_page_says_when_wishes_go_to_an_ai_outside() {
+    let s = Server::start().await;
+    assert_eq!(
+        s.browser().get(PUBLIC).await.1["has_ai"],
+        false,
+        "the stand-in runs on this server"
+    );
+    let with_key = Server::with(&[("ROUTE_PLANNER_AI_KEY", "test-key")]).await;
+    assert_eq!(with_key.browser().get(PUBLIC).await.1["has_ai"], true);
+}
