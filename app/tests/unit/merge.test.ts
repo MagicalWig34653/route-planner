@@ -56,7 +56,7 @@ describe('two people change a route at the same time', () => {
 });
 
 it('keeps the stop of a point, until that point is moved', () => {
-  const plain = addPoint(addPoint(emptyPlan(), [10, 50]).plan, [10.1, 50]).plan;
+  const plain = addPoint(addPoint(emptyPlan(), [10, 50]), [10.1, 50]);
   const stop = { name: 'Hofcafé', opening_hours: null };
   const base: Plan = { ...plain, points: plain.points.map((point, i) => (i === 1 ? { ...point, stop } : point)) };
   expect(mergePlans(base, { ...base, name: 'Mine' }, base).points[1].stop).toEqual(stop);

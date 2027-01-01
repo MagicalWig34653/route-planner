@@ -15,7 +15,12 @@ export interface Line {
   verbatim?: string[];
 }
 
-export interface Point { id: string; at: LonLat }
+export interface Point {
+  id: string;
+  at: LonLat;
+  /** The café, ice or water this point was put there for, hours as OpenStreetMap writes them. */
+  stop?: { name: string; opening_hours: string | null };
+}
 
 /**
  * The way from one point to the next. A leg with the same id always has the same line:

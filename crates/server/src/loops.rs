@@ -4,7 +4,8 @@
 
 use crate::brake;
 use crate::drawing::{
-    Bike, Coordinate, Drawing, Leg, LegKind, Line, Plan, Point, Surface, distance, is_unseen,
+    Bike, Coordinate, Drawing, Leg, LegKind, Line, MAX_HOURS, MAX_NAME, Plan, Point, PointStop,
+    Surface, distance, is_unseen,
 };
 use crate::error::{Error, Result, invalid};
 use crate::heights;
@@ -536,6 +537,8 @@ pub struct Stopover {
     pub opening_hours: Option<String>,
     /// Metres from the start.
     pub at_m: u32,
+    /// The hours name months, and this is none of them.
+    pub closed_now: bool,
 }
 
 /// A round that passed the check, with its figures and everything needed to take it over.
@@ -587,6 +590,64 @@ fn closest(lines: &[Line], at: (f64, f64)) -> (f64, f64) {
     best
 }
 
+impl From<&Stopover> for PointStop {
+    fn from(stop: &Stopover) -> Self {
+        let clean = |text: &str, most| text.chars().filter(|c| !is_unseen(*c)).take(most).collect();
+        Self {
+            name: clean(stop.name.as_deref().unwrap_or(stop.kind.word()), MAX_NAME),
+            opening_hours: stop.opening_hours.as_deref().map(|h| clean(h, MAX_HOURS)),
+        }
+    }
+}
+
+/// Whether opening hours, as OpenStreetMap writes them, leave this month out: "May-Oct" in December.
+/// Looks at months only; days and times are for the person to read.
+fn out_of_season(hours: &str, month: i8) -> bool {
+    const MONTHS: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+    let number = |word: &str| MONTHS.iter().position(|m| *m == word).map(|i| i as i8 + 1);
+    let (mut seasonal, mut open_now) = (false, false);
+    for rule in hours.split(';').map(str::trim).filter(|r| !r.is_empty()) {
+        let off = rule.ends_with("off") || rule.ends_with("closed");
+        // The months a rule is about: "Mar 15-Oct 31", "Apr-Sep,Dec". A single day ("Dec 24") is no season.
+        let (mut named, mut now) = (false, false);
+        for span in rule.split(',') {
+            let mut ends = span.split('-').map(|end| {
+                let mut words = end.split([' ', ':']).filter(|w| !w.is_empty());
+                let first = words.find_map(number);
+                let day = words.next().is_some_and(|w| w.parse::<u8>().is_ok());
+                (first, day)
+            });
+            let (Some((Some(from), day)), to) = (ends.next(), ends.next()) else {
+                continue;
+            };
+            let to = match to {
+                Some((to, _)) => to.unwrap_or(from),
+                None if day => continue,
+                None => from,
+            };
+            named = true;
+            now |= if from <= to {
+                (from..=to).contains(&month)
+            } else {
+                month >= from || month <= to
+            };
+        }
+        match (off, named) {
+            (true, true) if now => return true,
+            (false, true) => {
+                seasonal = true;
+                open_now |= now;
+            }
+            // Open without naming months: all year.
+            (false, false) => return false,
+            _ => {}
+        }
+    }
+    seasonal && !open_now
+}
+
 fn name(question: &Question, places: &[String], stop: Option<&Stopover>, bearing: f64) -> String {
     const WAYS: [&str; 8] = [
         "Norden",
@@ -611,7 +672,7 @@ fn name(question: &Question, places: &[String], stop: Option<&Stopover>, bearing
     }
     name.chars()
         .filter(|c| !is_unseen(*c))
-        .take(crate::drawing::MAX_NAME)
+        .take(MAX_NAME)
         .collect()
 }
 
@@ -720,6 +781,16 @@ impl Rejected {
             );
         }
         let most = self.flaws.iter().max_by_key(|(_, n)| **n).map(|(f, _)| *f);
+        // Rounds without the stop may well exist, so the ways to it are to blame, not the whole area.
+        if let Some(kind) = question.stop
+            && matches!(most, Some(Flaw::Surface))
+        {
+            return format!(
+                "Mit dem Stopp „{}“ findet sich keine Runde fürs Rennrad: Die Wege dorthin haben Schotter oder \
+                unbekannten Belag. Wähle einen anderen Stopp oder lass ihn weg.",
+                kind.word()
+            );
+        }
         let why = match most {
             Some(Flaw::Surface) => {
                 "Hier findet sich keine Runde, die durchgehend fürs Rennrad taugt: überall führt \
@@ -903,7 +974,14 @@ fn finish(
                 .filter(|((_, away), _)| *away <= AT_STOP_M)
                 .map(|((along, _), p)| (along, p))
                 .next()?;
+            let this_month = jiff::Timestamp::now()
+                .in_tz("Europe/Berlin")
+                .map_or(0, |now| now.month());
             Some(Stopover {
+                closed_now: place
+                    .4
+                    .as_deref()
+                    .is_some_and(|h| out_of_season(h, this_month)),
                 kind,
                 name: place.1.clone(),
                 lon: place.2,
@@ -929,7 +1007,16 @@ fn finish(
     let new_id = || Uuid::new_v4().to_string();
     let points: Vec<Point> = std::iter::once(question.start)
         .chain(vias.iter().map(|v| v.at))
-        .map(|at| Point { id: new_id(), at })
+        .enumerate()
+        .map(|(i, at)| Point {
+            id: new_id(),
+            at,
+            // The start stays a start, also when it is at a café.
+            stop: stop
+                .as_ref()
+                .filter(|s| i > 0 && at == (s.lon, s.lat))
+                .map(PointStop::from),
+        })
         .collect();
     let lines: Vec<(String, Line)> = lines.into_iter().map(|l| (new_id(), l)).collect();
     let plan = Plan {
@@ -1072,6 +1159,35 @@ mod tests {
         assert_eq!(check(Bike::Road, &m, 140.0, 120.0), Some(Flaw::Time));
         assert_eq!(check(Bike::Road, &m, 100.0, 120.0), Some(Flaw::Time));
         assert_eq!(check(Bike::Road, &m, 135.0, 120.0), None);
+    }
+
+    #[test]
+    fn a_place_that_is_closed_this_time_of_year_is_known() {
+        for (hours, month, closed) in [
+            ("May-Oct", 12, true),
+            ("May-Oct", 6, false),
+            ("Mar 15-Oct 31: Mo-Su 11:00-18:00; Nov-Feb off", 12, true),
+            ("Apr-Sep Mo-Su 12:00-18:00; Dec 10:00-16:00", 12, false),
+            ("Nov-Mar off; Mo-Su 10:00-18:00", 1, true),
+            ("Nov-Feb", 1, false),
+            ("Mo-Fr 09:00-18:00; Dec 24 off", 12, false),
+            ("24/7", 12, false),
+        ] {
+            assert_eq!(out_of_season(hours, month), closed, "{hours} {month}");
+        }
+    }
+
+    #[test]
+    fn a_stop_nothing_leads_to_is_not_blamed_on_every_way() {
+        let mut rejected = Rejected::default();
+        rejected.add(Flaw::Surface);
+        let mut question: Question =
+            serde_json::from_value(serde_json::json!({"start": [10.0, 50.0], "bike": "road", "minutes": 60, "stop": "ice"}))
+                .unwrap();
+        let said = rejected.sentence(&question);
+        assert!(said.starts_with("Mit dem Stopp „Eis“"), "{said}");
+        question.stop = None;
+        assert!(rejected.sentence(&question).starts_with("Hier findet sich"));
     }
 
     #[test]

@@ -9,6 +9,7 @@ use std::collections::{HashMap, HashSet};
 use std::io::{Read, Write};
 
 pub const MAX_NAME: usize = 100;
+pub const MAX_HOURS: usize = 300;
 const MAX_POINTS: usize = 2_000;
 const MAX_COORDINATES: usize = 300_000;
 const MAX_WAYPOINTS: usize = 5_000;
@@ -63,6 +64,28 @@ pub struct Plan {
 pub struct Point {
     pub id: String,
     pub at: (f64, f64),
+    /// The café, ice or water this point was put there for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stop: Option<PointStop>,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct PointStop {
+    pub name: String,
+    /// As entered in OpenStreetMap; none when nobody has.
+    pub opening_hours: Option<String>,
+}
+
+impl PointStop {
+    fn is_sound(&self) -> bool {
+        let clean = |text: &str, most| text.chars().count() <= most && !text.chars().any(is_unseen);
+        clean(&self.name, MAX_NAME)
+            && self
+                .opening_hours
+                .as_deref()
+                .is_none_or(|h| clean(h, MAX_HOURS))
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq)]
@@ -245,6 +268,9 @@ impl Drawing {
         let sound = (2..=MAX_POINTS).contains(&points.len())
             && legs.len() == points.len() - usize::from(!closed)
             && points.iter().all(|p| on_earth(p.at.0, p.at.1))
+            && points
+                .iter()
+                .all(|p| p.stop.as_ref().is_none_or(PointStop::is_sound))
             && unique(points.iter().map(|p| p.id.as_str()))
             && unique(legs.iter().map(|l| l.id.as_str()))
             && self.lines.len() == legs.len()

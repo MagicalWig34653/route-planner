@@ -6,12 +6,21 @@
   import { germanHours } from '../hours';
   import { STOPS, type Rounds } from '../rounds.svelte';
   import { duration, length, metres } from '../words';
+  import Problem from './Problem.svelte';
+  import Searching from './Searching.svelte';
   import SurfaceBar from './SurfaceBar.svelte';
 
   let { rounds, ontake }: { rounds: Rounds; ontake: () => void } = $props();
   let choosing = $state(false);
   const round = $derived(rounds.shown!);
   const stopWord = $derived(STOPS.find(({ value }) => value === round.stop?.kind)?.text);
+  // Each choice says what it is; two of the same length also say how much they climb.
+  const choices = $derived(rounds.found.map((one, i) => {
+    const alike = rounds.found.some((other, j) => i !== j && length(other.distance_m) === length(one.distance_m));
+    return { value: String(i), text: alike && one.climb_m !== null ? `${length(one.distance_m)}, ${metres(one.climb_m)}` : length(one.distance_m) };
+  }));
+  const steep = $derived((round.steepest_percent ?? 0) >= 15);
+  const busyRoad = $derived(round.big_road_m > round.distance_m / 10);
 </script>
 
 <section aria-label="Vorschläge">
@@ -20,7 +29,7 @@
     <Button look="plain" icon="close" onclick={() => rounds.drop()}>Verwerfen</Button>
   </header>
   {#if rounds.found.length > 1}
-    <Segmented label="Vorschlag wählen" options={rounds.found.map((_, i) => ({ value: String(i), text: `Runde ${i + 1}` }))} value={String(rounds.index)} onchange={(i) => (rounds.index = Number(i))} />
+    <Segmented label="Vorschlag wählen" options={choices} value={String(rounds.index)} onchange={(i) => (rounds.index = Number(i))} />
   {/if}
   <div class="round" role="group" aria-label="Gewählte Runde" aria-live="polite" aria-atomic="true">
     <p class="name">{round.plan.name}</p>
@@ -30,18 +39,24 @@
     </div>
     {#if round.stop}
       <p><b>{stopWord}{round.stop.name ? `: ${round.stop.name}` : ''}</b>, nach {length(round.stop.at_m)}.
-        <span class="soft">{round.stop.opening_hours ? `Geöffnet laut OpenStreetMap: ${germanHours(round.stop.opening_hours)}` : 'Öffnungszeit unbekannt'}</span></p>
+        {#if round.stop.opening_hours}<span class="soft">Geöffnet laut OpenStreetMap: {germanHours(round.stop.opening_hours)}</span>
+        {:else if round.stop.kind !== 'water'}<span class="soft">Öffnungszeit unbekannt</span>{/if}</p>
     {/if}
-    <SurfaceBar shares={round.surfaces} />
-    {#if round.steepest_percent !== null || round.big_road_m > 0}
-      <p class="soft">
-        {#if round.steepest_percent !== null}Steilste 100 m: {round.steepest_percent} %.{/if}
-        {#if round.big_road_m > 0}Große Straße: {length(round.big_road_m)}.{/if}
-      </p>
+    {#if round.stop?.closed_now}<Note icon="warning">Um diese Jahreszeit laut OpenStreetMap geschlossen.</Note>{/if}
+    {#if steep || busyRoad}
+      <Note icon="warning">{#if steep}Steil: bis {round.steepest_percent} %.{/if} {#if busyRoad}{length(round.big_road_m)} auf großer Straße.{/if}</Note>
     {/if}
     {#if round.passes.length}<Note icon="warning">Über {round.passes.join(' und ')}: Pässe können im Winter gesperrt sein.</Note>{/if}
+    <!-- Right after what to know, so that a small phone shows it without a pull. -->
+    <Button look="main" icon="check" disabled={rounds.busy} onclick={ontake}>Übernehmen</Button>
+    <SurfaceBar shares={round.surfaces} />
+    {#if (!steep && round.steepest_percent !== null) || (!busyRoad && round.big_road_m > 0)}
+      <p class="soft">
+        {#if !steep && round.steepest_percent !== null}Steilste 100 m: {round.steepest_percent} %.{/if}
+        {#if !busyRoad && round.big_road_m > 0}Große Straße: {length(round.big_road_m)}.{/if}
+      </p>
+    {/if}
   </div>
-  <Button look="main" icon="check" disabled={rounds.busy} onclick={ontake}>Übernehmen</Button>
   {#if choosing}
     <div class="change" role="group" aria-label="Stopp wählen">
       {#each STOPS as { value, text } (value)}
@@ -51,12 +66,12 @@
     </div>
   {:else}
     <div class="change">
-      <Button icon="plus" disabled={rounds.busy} onclick={() => rounds.longer()}>Mehr Kilometer</Button>
+      <Button icon="plus" disabled={rounds.busy} onclick={() => rounds.longer()}>Mehr Kilometer (etwa {Math.round(rounds.longerKm)} km)</Button>
       <Button icon="drop" disabled={rounds.busy} onclick={() => (choosing = true)}>Stopp einbauen</Button>
     </div>
   {/if}
-  {#if rounds.busy}<p role="status">Wird gesucht …</p>{/if}
-  {#if rounds.problem}<Note alert>{rounds.problem}</Note>{/if}
+  {#if rounds.busy}<Searching text="Wird gesucht …" oncancel={() => rounds.cancel()} />{/if}
+  {#if rounds.problem}<Problem text={rounds.problem} />{/if}
 </section>
 
 <style>

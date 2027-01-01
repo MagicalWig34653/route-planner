@@ -262,6 +262,7 @@ pub async fn plan(app: &App, user_id: u64, wish: &Value) -> Result<u64> {
     let named = |at| Point {
         id: Uuid::new_v4().to_string(),
         at,
+        stop: None,
     };
     let points = stops.iter().copied().map(named).collect();
     if wish.closed {

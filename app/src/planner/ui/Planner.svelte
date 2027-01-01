@@ -251,7 +251,8 @@
 {:else}
   <div class="top"><div class="finding">{@render search()}<Others {map} others={together.others} /></div><!-- proposals need the height; nothing may lie over their buttons -->
     {#if !rounds.shown}<div class="column" bind:this={column}>{@render tools()}</div>{/if}</div>
-  <BottomSheet bind:visible={covered} bind:high>
+  <!-- what is proposed has to be seen on the map before it is taken -->
+  <BottomSheet bind:visible={covered} bind:high most={rounds.shown ? 0.58 : undefined}>
     {#snippet first()}
       {#if rounds.shown}{@render proposals()}{:else}
       <Overview {planner}>

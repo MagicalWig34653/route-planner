@@ -3,6 +3,7 @@
   import Icon from '../../ui/Icon.svelte';
   import type { Planner } from '../planner.svelte';
   import { placeAt } from '../route';
+  import { germanHours } from '../hours';
   import { length } from '../words';
 
   let { planner, onchoose }: { planner: Planner; onchoose: () => void } = $props();
@@ -22,11 +23,11 @@
 </script>
 
 <ol aria-label="Punkte und Abschnitte">
-  {#each plan.points as { id, at }, i (id)}
+  {#each plan.points as { id, at, stop }, i (id)}
     <li>
       <button class="point" type="button" onclick={() => choosePoint(id)}>
         <span class="number">{i + 1}</span>
-        <span>{planner.nameOf(at) ?? `Punkt ${i + 1}`}<small class="soft">{i === 0 ? (plan.closed ? 'Start und Ziel' : 'Start') : i === plan.points.length - 1 && !plan.closed ? `Ziel, nach ${length(reached[i])}` : `nach ${length(reached[i])}`}</small></span>
+        <span>{stop?.name ?? planner.nameOf(at) ?? `Punkt ${i + 1}`}{#if stop}<small class="soft">{stop.opening_hours ? `Geöffnet laut OpenStreetMap: ${germanHours(stop.opening_hours)}` : 'Öffnungszeit unbekannt'}</small>{/if}<small class="soft">{i === 0 ? (plan.closed ? 'Start und Ziel' : 'Start') : i === plan.points.length - 1 && !plan.closed ? `Ziel, nach ${length(reached[i])}` : `nach ${length(reached[i])}`}</small></span>
       </button>
       {#if plan.legs[i]}
         <button class="leg soft" type="button" onclick={() => chooseLeg(i)} aria-label="Abschnitt {i + 1}, {length(legLength(i))}{plan.legs[i].held ? ', festgehalten' : ''}">

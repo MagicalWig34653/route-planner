@@ -192,7 +192,8 @@ const TOOLS: &[Tool] = &[
         description: "Find up to 3 rounds from a start ([lon, lat]) that fit a riding time (minutes, without breaks) or a \
             length (km), optionally past a place to stop: cafe, ice or water. Every round has passed a check: rideable with \
             this bike, little of it ridden twice. Figures: metres, minutes, steepest 100 m in percent, metres by surface. \
-            stop.opening_hours is as entered in OpenStreetMap; null means unknown, say so. passes may be closed in winter. \
+            stop.opening_hours is as entered in OpenStreetMap; null means unknown, say so; stop.closed_now means its months \
+            leave out this one, say so too. passes may be closed in winter. \
             For more distance ask again with a larger km and the bearing of the round. This does not use the built-in AI. \
             Show the rounds to the person; save the one they pick with rounds_take.",
         arguments: || {
@@ -939,5 +940,17 @@ async fn read_route(app: &App, user_id: u64, id: u64) -> Result<Value> {
     v["lowest_m"] = json!(heights.iter().copied().reduce(f64::min));
     v["highest_m"] = json!(heights.iter().copied().reduce(f64::max));
     v["points"] = json!(drawing.plan.points.iter().map(|p| p.at).collect::<Vec<_>>());
+    // Cafés, ice and water the route was planned past.
+    v["stops"] = json!(
+        drawing
+            .plan
+            .points
+            .iter()
+            .filter_map(|p| p
+                .stop
+                .as_ref()
+                .map(|s| json!({"at": p.at, "name": s.name, "opening_hours": s.opening_hours})))
+            .collect::<Vec<_>>()
+    );
     Ok(v)
 }
