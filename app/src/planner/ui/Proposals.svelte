@@ -85,7 +85,7 @@
   .round { display: flex; flex-direction: column; gap: 0.6rem; }
   .take { display: grid; position: sticky; bottom: env(safe-area-inset-bottom); padding-block: 0.25rem; background: var(--surface); }
   header :global(button) { flex: none; white-space: nowrap; }
-  header { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; }
   .name { font-weight: 700; }
   .figures { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 1rem; }
   strong { font-size: min(2.2rem, 52px); line-height: 1; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; }
