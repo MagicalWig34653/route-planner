@@ -480,3 +480,46 @@ async fn the_plan_is_part_of_what_can_be_taken_along_and_goes_with_the_account()
         .unwrap();
     assert_eq!(left, 0);
 }
+
+#[tokio::test]
+async fn the_same_request_twice_makes_it_once() {
+    let s = Server::start().await;
+    let mara = first_admin(&s).await;
+    let tom = invited(&s, &mara, "Tom", "tom@example.org").await;
+    let mut workout = on("2027-01-05", intervals());
+    workout["request"] = json!("a-1");
+    let id = add(&mara, workout.clone()).await;
+    // Both at once, as when somebody taps again while the first is still on its way.
+    let (one, two) = tokio::join!(
+        mara.browser.ok("/api/training/workouts", workout.clone()),
+        mara.browser.ok("/api/training/workouts", workout.clone())
+    );
+    for answer in [one, two] {
+        assert_eq!(
+            (&answer["id"], &answer["again"]),
+            (&json!(id), &json!(true))
+        );
+    }
+    // Somebody else may have the same mark.
+    assert_ne!(add(&tom, workout).await, id);
+
+    let copy = format!("/api/training/workouts/{id}/copy");
+    let days = json!({"days": ["2027-01-06", "2027-01-07"], "request": "a-2"});
+    let made = mara.browser.ok(&copy, days.clone()).await;
+    assert_eq!(mara.browser.ok(&copy, days).await, made);
+    let week = json!({"from": "2027-01-04", "to": "2027-01-11", "request": "a-3"});
+    let path = "/api/training/weeks/copy";
+    let made = mara.browser.ok(path, week.clone()).await;
+    assert_eq!(made["ids"].as_array().unwrap().len(), 3);
+    assert_eq!(mara.browser.ok(path, week).await, made);
+    assert_eq!(between(&mara, "2027-01-04", "2027-01-17").await.len(), 6);
+
+    // Without a mark each one counts, and a mark is short.
+    add(&mara, on("2027-01-20", intervals())).await;
+    add(&mara, on("2027-01-20", intervals())).await;
+    assert_eq!(between(&mara, "2027-01-20", "2027-01-20").await.len(), 2);
+    let mut workout = on("2027-01-21", intervals());
+    workout["request"] = json!("x".repeat(65));
+    let (status, _) = mara.browser.post("/api/training/workouts", workout).await;
+    assert_eq!(status, 400);
+}

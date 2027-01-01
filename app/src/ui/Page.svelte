@@ -58,6 +58,7 @@
   /* Room for the notice about the new address (Moved.svelte). */
   .notice { padding-bottom: 14rem; }
   .wide { max-width: 78rem; }
+  @media (min-width: 760px) { .wide > :global(button) { justify-self: start; } }
   /* Room for the tabs at the bottom of a phone. */
   .tabs { --docked: 4.2rem; }
   .tabs:not(.notice) { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }

@@ -111,8 +111,9 @@ test('somebody without a trainer plans two weeks: ready-made, their own, a route
   await page.getByRole('radio', { name: 'Monat' }).check();
   await expect(page.getByRole('heading', { name: 'Januar 2027' })).toBeVisible();
   await expect(page.getByText(/^7 Trainings, /)).toBeVisible();
+  // The calendar opens again where it was.
   await page.reload();
-  await expect(page.getByRole('heading', { name: '4. bis 10. Januar' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Januar 2027' })).toBeVisible();
   const { workouts: plan } = await call(page, 'GET', '/api/training?from=2027-01-04&to=2027-01-17');
   expect(plan.map(({ day, name, route }: { day: string; name: string; route: object | null }) => [day, name, !!route])).toEqual([
     ['2027-01-05', '3 × 12 Minuten zügig', false], ['2027-01-07', 'Kurze Berge', true], ['2027-01-10', 'Brockenrunde', true],
@@ -213,4 +214,76 @@ test('with a mouse a workout is dragged to another day; without one the page doe
     await page.getByRole('button', { name: 'Rückgängig' }).click();
     await expect(dayOf(page, 'Dienstag, 5. Januar')).toContainText('Lockere Runde');
   }
+});
+
+test('what is written in the form is still there after loading the page again, until somebody signs out', async ({ service, mara }) => {
+  const { page } = mara;
+  await openTraining(mara, service);
+  await page.goto(`${service.url}/training/edit#day=2027-01-05`);
+  await page.getByLabel('Name').fill('Halb fertig');
+  await page.getByLabel('Tag').fill('2027-01-08');
+  await page.getByRole('button', { name: 'Wiederholung', exact: true }).click();
+  await page.reload();
+  await expect(page.getByText('Dein Entwurf ist noch da')).toBeVisible();
+  await expect(page.getByLabel('Name')).toHaveValue('Halb fertig');
+  await expect(page.getByLabel('Tag')).toHaveValue('2027-01-08');
+  // The steps can be worked on as before.
+  await page.getByRole('button', { name: 'Schritt', exact: true }).click();
+  await page.getByRole('button', { name: 'Schritt 1 entfernen' }).click();
+  await expect(page.getByRole('group', { name: 'Wiederholung 1', exact: true })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Schritt 2', exact: true })).toBeVisible();
+  await page.goto(`${service.url}/account`);
+  await page.getByRole('button', { name: 'Abmelden', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Anmelden' })).toBeVisible();
+  expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))).not.toContain('Halb fertig');
+});
+
+test('an answer that gets lost: trying again makes the workout once', async ({ service, mara }) => {
+  const { page } = mara, sheet = page.getByRole('dialog');
+  /** The service does what it is asked, but the next answer never arrives. */
+  const loseAnswer = (path: string) => page.route(path, async (route) => { await route.fetch(); await route.abort(); }, { times: 1 });
+  const unsure = page.getByText('Vielleicht hat es trotzdem geklappt');
+  await openTraining(mara, service);
+  await add(page, 'Dienstag, 5. Januar');
+  await loseAnswer('**/api/training/workouts');
+  await sheet.getByRole('button', { name: /Lange ruhig/ }).click();
+  await expect(unsure).toBeVisible();
+  await sheet.getByRole('button', { name: /Lange ruhig/ }).click();
+  await expect(sheet).toBeHidden();
+  await expect(workouts(page)).toHaveCount(1);
+
+  // Written by hand, and changed before trying again: once, as it was last.
+  await page.goto(`${service.url}/training/edit#day=2027-01-06`);
+  await page.getByLabel('Name').fill('Kurze Berge');
+  await loseAnswer('**/api/training/workouts');
+  await page.getByRole('button', { name: 'Einplanen' }).click();
+  await expect(unsure).toBeVisible();
+  await page.getByLabel('Name').fill('Lange Berge');
+  await page.getByRole('button', { name: 'Einplanen' }).click();
+  await expect(dayOf(page, 'Mittwoch, 6. Januar')).toContainText('Lange Berge');
+  await expect(workouts(page)).toHaveCount(2);
+
+  // Changing: the same form saved again is no conflict with itself.
+  await dayOf(page, 'Mittwoch, 6. Januar').getByRole('link').click();
+  await page.getByRole('button', { name: 'Bearbeiten' }).click();
+  await page.getByLabel('Name').fill('Berge');
+  await loseAnswer('**/api/training/workouts/*');
+  await page.getByRole('button', { name: 'Änderungen sichern' }).click();
+  await expect(unsure).toBeVisible();
+  await page.getByRole('button', { name: 'Änderungen sichern' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Berge' })).toBeVisible();
+
+  await page.goto(`${service.url}/training`);
+  await page.getByRole('button', { name: 'Woche kopieren' }).click();
+  await loseAnswer('**/api/training/weeks/copy');
+  await sheet.getByRole('button', { name: 'Kopieren' }).click();
+  await expect(unsure).toBeVisible();
+  await sheet.getByRole('button', { name: 'Kopieren' }).click();
+  await expect(page.getByRole('heading', { name: '11. bis 17. Januar' })).toBeVisible();
+  await expect(workouts(page)).toHaveCount(2);
+  // Afterwards the same once more is meant that way.
+  await page.getByRole('button', { name: 'Vorherige Woche' }).click();
+  await page.getByRole('button', { name: 'Woche kopieren' }).click();
+  await sheet.getByRole('button', { name: 'Kopieren' }).click();
+  await expect(workouts(page)).toHaveCount(4);
 });

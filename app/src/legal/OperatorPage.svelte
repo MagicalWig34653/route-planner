@@ -99,8 +99,8 @@
       </Section>
 
       <Section title="Was auf deinem Gerät liegt">
-        <p>Ein Cookie hält dich angemeldet. Im Browser liegen außerdem deine Einstellungen, der letzte Kartenausschnitt, deine letzte Strecke und Routen und Ausfahrten für unterwegs ohne Netz.</p>
-        <p>Beim Abmelden verschwinden die gespeicherten Routen und Ausfahrten. Die letzte Strecke und der Kartenausschnitt bleiben, bis du die Daten dieser Seite im Browser löschst. Werbung und Auswertung deines Verhaltens gibt es nicht.</p>
+        <p>Ein Cookie hält dich angemeldet. Im Browser liegen außerdem deine Einstellungen, der letzte Kartenausschnitt, deine letzte Strecke, ein Training, das du noch nicht gesichert hast, und Routen und Ausfahrten für unterwegs ohne Netz.</p>
+        <p>Beim Abmelden verschwinden die gespeicherten Routen und Ausfahrten und das nicht gesicherte Training. Die letzte Strecke und der Kartenausschnitt bleiben, bis du die Daten dieser Seite im Browser löschst. Werbung und Auswertung deines Verhaltens gibt es nicht.</p>
       </Section>
 
       <Section title="Deine Rechte">

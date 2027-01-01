@@ -349,6 +349,28 @@ async fn make_room(
     Ok(())
 }
 
+/// What this request added before, when its answer did not arrive and it is sent again.
+async fn added_by(
+    db: &mut MySqlConnection,
+    user_id: u64,
+    request: Option<&str>,
+) -> Result<Vec<u64>> {
+    let Some(request) = request else {
+        return Ok(Vec::new());
+    };
+    if request.is_empty() || request.len() > 64 || !request.is_ascii() {
+        return invalid("Die Kennung einer Anfrage hat 1 bis 64 einfache Zeichen.");
+    }
+    lock_account(db, user_id).await?;
+    Ok(
+        sqlx::query_scalar("SELECT id FROM workouts WHERE user_id = ? AND request = ? ORDER BY id")
+            .bind(user_id)
+            .bind(request)
+            .fetch_all(db)
+            .await?,
+    )
+}
+
 async fn check_route(db: &MySqlPool, user_id: u64, route: Option<u64>) -> Result<()> {
     match route {
         Some(id) => routes::version_of(db, user_id, id).await.map(|_| ()),
@@ -368,19 +390,28 @@ pub struct New {
     steps: Vec<Part>,
     #[serde(default)]
     route_id: Option<u64>,
+    #[serde(default)]
+    request: Option<String>,
 }
 
-async fn create(db: &MySqlPool, user_id: u64, mut new: New) -> Result<u64> {
+/// Returns its id, and whether the same request had already added it. What it says now is not taken over then.
+async fn create(db: &MySqlPool, user_id: u64, mut new: New) -> Result<(u64, bool)> {
     let day = new.day.as_deref().map(date).transpose()?;
     let (name, notes) = (check_name(&new.name)?, check_notes(&new.notes)?);
     check_steps(&mut new.steps)?;
     needs_content(&new.steps, new.route_id)?;
     check_route(db, user_id, new.route_id).await?;
     let mut tx = db.begin().await?;
+    if let Some(id) = added_by(&mut tx, user_id, new.request.as_deref())
+        .await?
+        .pop()
+    {
+        return Ok((id, true));
+    }
     make_room(&mut tx, user_id, day.is_some().into(), day.is_none().into()).await?;
     let id = sqlx::query(
-        "INSERT INTO workouts (user_id, day, name, notes, steps, route_id, created_at, updated_at) \
-         VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP())",
+        "INSERT INTO workouts (user_id, day, name, notes, steps, route_id, request, created_at, updated_at) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP())",
     )
     .bind(user_id)
     .bind(day.map(|d| d.to_string()))
@@ -388,11 +419,12 @@ async fn create(db: &MySqlPool, user_id: u64, mut new: New) -> Result<u64> {
     .bind(notes)
     .bind(serde_json::to_string(&new.steps)?)
     .bind(new.route_id)
+    .bind(new.request)
     .execute(&mut *tx)
     .await?
     .last_insert_id();
     tx.commit().await?;
-    Ok(id)
+    Ok((id, false))
 }
 
 /// Only what is given changes.
@@ -487,13 +519,15 @@ async fn duplicate(
     user_id: u64,
     id: u64,
     day: Option<Date>,
+    request: Option<&str>,
 ) -> Result<u64> {
     let made = sqlx::query(
-        "INSERT INTO workouts (user_id, day, name, notes, steps, route_id, created_at, updated_at) \
-         SELECT user_id, ?, name, notes, steps, route_id, UTC_TIMESTAMP(), UTC_TIMESTAMP() FROM workouts \
+        "INSERT INTO workouts (user_id, day, name, notes, steps, route_id, request, created_at, updated_at) \
+         SELECT user_id, ?, name, notes, steps, route_id, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP() FROM workouts \
          WHERE id = ? AND user_id = ?",
     )
     .bind(day.map(|d| d.to_string()))
+    .bind(request)
     .bind(id)
     .bind(user_id)
     .execute(db)
@@ -510,23 +544,33 @@ async fn copy_to(
     user_id: u64,
     id: u64,
     days: Vec<Option<Date>>,
+    request: Option<&str>,
 ) -> Result<Vec<u64>> {
     if days.is_empty() || days.len() > MAX_COPIES {
         return invalid("Wähle 1 bis 60 Tage, auf die das Training kopiert wird.");
     }
     let planned = days.iter().flatten().count();
     let mut tx = db.begin().await?;
+    let mut made = added_by(&mut tx, user_id, request).await?;
+    if !made.is_empty() {
+        return Ok(made);
+    }
     make_room(&mut tx, user_id, planned, days.len() - planned).await?;
-    let mut made = Vec::new();
     for day in days {
-        made.push(duplicate(&mut tx, user_id, id, day).await?);
+        made.push(duplicate(&mut tx, user_id, id, day, request).await?);
     }
     tx.commit().await?;
     Ok(made)
 }
 
 /// The seven days from `from` once more, from `to` on. What is there already stays.
-async fn copy_seven_days(db: &MySqlPool, user_id: u64, from: Date, to: Date) -> Result<Vec<u64>> {
+async fn copy_seven_days(
+    db: &MySqlPool,
+    user_id: u64,
+    from: Date,
+    to: Date,
+    request: Option<&str>,
+) -> Result<Vec<u64>> {
     if from == to {
         return invalid("Wähle eine andere Woche als Ziel.");
     }
@@ -536,6 +580,10 @@ async fn copy_seven_days(db: &MySqlPool, user_id: u64, from: Date, to: Date) -> 
             .map_err(|e| Error::Internal(format!("training: {e}")))
     };
     let mut tx = db.begin().await?;
+    let mut made = added_by(&mut tx, user_id, request).await?;
+    if !made.is_empty() {
+        return Ok(made);
+    }
     lock_account(&mut tx, user_id).await?;
     let found: Vec<(u64, String)> = sqlx::query_as(
         "SELECT id, DATE_FORMAT(day, '%Y-%m-%d') FROM workouts WHERE user_id = ? AND day BETWEEN ? AND ? ORDER BY day, id",
@@ -549,9 +597,17 @@ async fn copy_seven_days(db: &MySqlPool, user_id: u64, from: Date, to: Date) -> 
         return invalid("In dieser Woche ist nichts geplant.");
     }
     make_room(&mut tx, user_id, found.len(), 0).await?;
-    let mut made = Vec::new();
     for (id, day) in found {
-        made.push(duplicate(&mut tx, user_id, id, Some(after(date(&day)?, shift)?)).await?);
+        made.push(
+            duplicate(
+                &mut tx,
+                user_id,
+                id,
+                Some(after(date(&day)?, shift)?),
+                request,
+            )
+            .await?,
+        );
     }
     tx.commit().await?;
     Ok(made)
@@ -681,8 +737,9 @@ async fn show(State(app): State<App>, me: SignedIn, Path(id): Path<u64>) -> Resu
 }
 
 async fn add(State(app): State<App>, me: SignedIn, Input(new): Input<New>) -> Result<Json<Value>> {
-    let id = create(&app.db, me.user.id, new).await?;
-    Ok(Json(json!({"id": id, "version": 1})))
+    let (id, again) = create(&app.db, me.user.id, new).await?;
+    let version = (!again).then_some(1);
+    Ok(Json(json!({"id": id, "version": version, "again": again})))
 }
 
 async fn change(
@@ -702,6 +759,8 @@ struct Copies {
     /// Also, or only, as a template.
     #[serde(default)]
     template: bool,
+    #[serde(default)]
+    request: Option<String>,
 }
 
 async fn copy(
@@ -718,16 +777,25 @@ async fn copy(
     if copies.template {
         days.push(None);
     }
-    let ids = copy_to(&app.db, me.user.id, id, days).await?;
+    let ids = copy_to(&app.db, me.user.id, id, days, copies.request.as_deref()).await?;
     Ok(Json(json!({"ids": ids})))
+}
+
+#[derive(Deserialize)]
+struct WeekCopy {
+    from: String,
+    to: String,
+    #[serde(default)]
+    request: Option<String>,
 }
 
 async fn copy_week(
     State(app): State<App>,
     me: SignedIn,
-    Input(days): Input<Days>,
+    Input(copy): Input<WeekCopy>,
 ) -> Result<Json<Value>> {
-    let ids = copy_seven_days(&app.db, me.user.id, date(&days.from)?, date(&days.to)?).await?;
+    let (from, to) = (date(&copy.from)?, date(&copy.to)?);
+    let ids = copy_seven_days(&app.db, me.user.id, from, to, copy.request.as_deref()).await?;
     Ok(Json(json!({"ids": ids})))
 }
 
