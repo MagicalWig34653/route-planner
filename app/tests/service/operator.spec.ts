@@ -86,7 +86,7 @@ test('a guest reads from the sign-in who runs the server', async ({ service, mar
   await look(guest, '77-about');
   const [licenses] = await Promise.all([tom.waitForEvent('popup'), tom.getByRole('link', { name: 'Lizenztexte aller eingebauten Programme' }).click()]);
   await expect(licenses.getByRole('heading', { name: 'Lizenzen', exact: true })).toBeVisible();
-  await expect(licenses.locator('li', { hasText: 'maplibre-gl ' })).toBeVisible();
+  await expect(licenses.locator('li', { hasText: /^maplibre-gl / })).toBeVisible();
   await licenses.close();
   await tom.getByRole('button', { name: 'Anmelden', exact: true }).last().click();
   await expect(tom.getByLabel('E-Mail')).toHaveValue('tom@example.org');
