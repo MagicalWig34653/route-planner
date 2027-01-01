@@ -1,6 +1,7 @@
 // Groups: somebody proposes a route from a meeting point, a leader approves it, then the group sees it. Never the way
 // from home.
 import type { Page, TestInfo } from '@playwright/test';
+import { look } from './look';
 import { openMap, plan, RAILWAY, REDDEBER, SILSTEDT } from './planning';
 import { call, expect, invite, test, type Person, type Service } from './service';
 
@@ -438,4 +439,62 @@ test('what is typed into a sheet is not lost by a tap beside it or a detour, and
   await folder.getByRole('button', { name: 'Anlegen' }).click();
   await expect(manage.getByLabel('Name')).toHaveValue('Charlie am Abend');
   await expect(manage.getByRole('button', { name: 'Sommer' })).toBeVisible();
+});
+
+test('every group view holds on phone, tablet and computer, filled, loading, failing and behind a link', async ({ service, mara, person }, info) => {
+  test.skip(info.project.name !== 'desktop', 'look() sets the sizes itself');
+  test.setTimeout(300_000);
+  const tom = await person();
+  await invite(mara, tom, 'Tom', 'tom@example.org');
+  const { page } = mara;
+  const group = await newGroup(mara, service, 'Feierabendrunde am Harzrand', /Auf Anfrage/);
+  const id = Number(/id=(\d+)/.exec(group)![1]);
+  for (const name of ['Sonntagsfahrer', 'Gravel am Mittwoch', 'Frühschicht', 'Brockenfreunde', 'Lastenrad Wernigerode', 'Rennrad Ilsenburg']) {
+    await call(page, 'POST', '/api/groups', { name, description: 'Wir fahren zusammen, jede Woche eine andere Runde.', join: 'open' });
+  }
+  await call(tom.page, 'POST', `/api/groups/${id}/join`, {});
+  await call(page, 'POST', `/api/groups/${id}/requests/${(await call(page, 'GET', `/api/groups/${id}`)).requests[0].id}`, { accept: true });
+  await savedRoute(tom, service, 'Zur Mühle');
+  const [route] = (await call(tom.page, 'GET', '/api/routes')).routes;
+  const ids: number[] = [];
+  for (const name of ['Über Reddeber nach Silstedt', 'Neujahrsrunde', 'Feierabend kurz']) {
+    ids.push((await call(tom.page, 'POST', `/api/groups/${id}/tours`, { route_id: route.id, name, meeting_point: 'Ortsmitte Reddeber', at: REDDEBER })).id);
+  }
+  await call(page, 'POST', `/api/tours/${ids[0]}/approve`, {});
+  await call(page, 'POST', `/api/tours/${ids[1]}/approve`, {});
+
+  await page.goto(`${service.url}/groups`);
+  await expect(page.getByRole('searchbox', { name: 'Gruppe suchen' })).toBeVisible();
+  await look(mara, 'groups-full');
+  await page.goto(group);
+  await expect(page.getByRole('region', { name: 'Wartet auf dich' })).toBeVisible();
+  await look(mara, 'group-page-leader');
+  await page.getByRole('button', { name: 'In die Gruppe einladen' }).click();
+  await page.getByRole('button', { name: 'Einladungslink erstellen' }).click();
+  const link = await page.getByLabel('Link', { exact: true }).inputValue();
+  await look(mara, 'group-invite');
+  await page.goto(`${service.url}/group#tour=${ids[2]}`);
+  await expect(page.locator('.ride-mark')).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(2000); // the map draws
+  await look(mara, 'tour-waiting');
+  await page.goto(`${service.url}/routes`);
+  await expect(page.getByRole('link', { name: /Neujahrsrunde/ })).toBeVisible();
+  await look(mara, 'routes-groups');
+
+  const outsider = await person();
+  await invite(mara, outsider, 'Eve', 'eve@example.org');
+  await outsider.page.goto(link);
+  await expect(outsider.page.getByRole('button', { name: 'Beitreten' })).toBeVisible();
+  await look(outsider, 'group-link');
+
+  // Loading: the answer does not come; failing: it comes broken.
+  await page.route('**/api/groups', () => {});
+  await page.goto(`${service.url}/groups`);
+  await expect(page.getByText('Wird geladen …')).toBeAttached();
+  await look(mara, 'groups-loading');
+  await page.unroute('**/api/groups');
+  await page.route('**/api/groups', (request) => request.abort());
+  await page.goto(`${service.url}/groups`);
+  await expect(page.getByRole('button', { name: 'Erneut versuchen' })).toBeVisible();
+  await look(mara, 'groups-failing');
 });
