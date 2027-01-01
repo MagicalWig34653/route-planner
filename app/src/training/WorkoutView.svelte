@@ -2,7 +2,7 @@
   // One workout or template: its steps, note and route, and everything that can be done with it.
   import { Task } from '../account/task.svelte';
   import { length, metres } from '../planner/words';
-  import { openRoute } from '../routes/kept.svelte';
+  import { isBehind, openRoute } from '../routes/kept.svelte';
   import RoutePicture from '../routes/RoutePicture.svelte';
   import Button from '../ui/Button.svelte';
   import Field from '../ui/Field.svelte';
@@ -46,7 +46,12 @@
     leave(`„${name}“ steht jetzt ${sheet === 'copy' ? 'auch ' : ''}am ${shortDay(day)}.`, undoAdding(ids), day);
   };
   const setRoute = ({ version }: Workout, route_id: number | null, reload: () => Promise<void>) => task.run(async () => {
-    await changeWorkout(id, { version, route_id });
+    try {
+      await changeWorkout(id, { version, route_id });
+    } catch (error) {
+      if (isBehind(error)) await reload(); // the next try is about what is there now
+      throw error;
+    }
     open = false;
     await reload();
   });

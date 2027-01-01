@@ -10,6 +10,7 @@
   import Page from '../ui/Page.svelte';
   import { navigate } from '../ui/views.svelte';
   import { addWorkout, changeWorkout, loadWorkout } from './api';
+  import { isBehind } from '../routes/kept.svelte';
   import { calendar, draftOf, dropDraft, keepDraft, undoAdding, type Draft } from './calendar.svelte';
   import { blankStep, fromParts, newKey, partTotals, shortDay, timeText, toParts, today, ZONES } from './plan';
   import Shape from './Shape.svelte';
@@ -22,7 +23,7 @@
   const task = new Task(), notesId = $props.id();
   // svelte-ignore state_referenced_locally
   const found = draftOf(of);
-  let restored = $state(!!found), form = $state<Draft | null>(null);
+  let restored = $state(!!found), outdated = $state(false), form = $state<Draft | null>(null);
   /** What the form began with, to tell whether something was written. */
   let before = '';
 
@@ -45,7 +46,9 @@
   async function discard() {
     dropDraft();
     form = await start();
-    restored = false;
+    before = content(form);
+    restored = outdated = false;
+    task.clear();
   }
 
   const parts = $derived(form ? toParts(form.parts) : []);
@@ -61,8 +64,17 @@
     const { name, notes, day, version } = form!;
     if (!name.trim()) throw new ApiError('Gib dem Training einen Namen.', 'invalid', 400, 'name');
     if (!id && !isTemplate && !day) throw new ApiError('Wähle einen Tag.', 'invalid', 400, 'day');
-    if (id) await changeWorkout(id, { version, name, notes, steps: parts });
-    else {
+    if (id) {
+      try {
+        await changeWorkout(id, { version, name, notes, steps: parts });
+      } catch (error) {
+        if (!isBehind(error)) throw error;
+        // Somebody who still wants their own saves once more, now knowing about the other one.
+        form!.version = (await loadWorkout(id)).version;
+        outdated = true;
+        return;
+      }
+    } else {
       const made = await addWorkout({ day: isTemplate ? null : day, name, notes, steps: parts });
       if (isTemplate) calendar.tell(`Die Vorlage „${name.trim()}“ ist gesichert.`);
       else calendar.tell(`„${name.trim()}“ steht jetzt am ${shortDay(day)}.`, undoAdding([made.id]), day);
@@ -77,7 +89,8 @@
   <Loaded {load}>
     {#snippet children()}
       {#if form}
-        {#if restored}<Note icon="pencil" title="Dein Entwurf ist noch da"><p>Du hattest ihn noch nicht gesichert.</p><Button onclick={discard}>Entwurf verwerfen</Button></Note>{/if}
+        {#if restored}<Note icon="pencil" title="Dein Entwurf ist noch da"><p>Du hattest ihn noch nicht gesichert.</p><Button disabled={task.busy} onclick={() => task.run(discard)}>Entwurf verwerfen</Button></Note>{/if}
+        {#if outdated}<Note alert title="Woanders geändert"><p>Dieses Training wurde inzwischen auf einem anderen Gerät oder von einer KI geändert. Sicherst du noch einmal, gilt deine Fassung.</p><Button disabled={task.busy} onclick={() => task.run(discard)}>Die andere Fassung nehmen</Button></Note>{/if}
         <Form {task} action={id ? 'Änderungen sichern' : isTemplate ? 'Vorlage sichern' : 'Einplanen'} submit={save}>
           <Field label="Name" placeholder="Zum Beispiel Kurze Berge" maxlength={100} bind:value={form.name} error={task.field('name')} />
           {#if !id && !isTemplate}<Field label="Tag" type="date" bind:value={form.day} error={task.field('day')} hint={form.day === today() ? 'Heute' : undefined} />{/if}
