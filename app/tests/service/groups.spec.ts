@@ -296,3 +296,18 @@ test('requests are declined or taken back, people and folders are changed and re
   await expect(mara.page.getByRole('button', { name: 'Neue Gruppe' })).toBeVisible();
   await expect(mara.page.getByRole('link', { name: /Sonntagsrunde/ })).toHaveCount(0);
 });
+
+test('from a group the data protection page says what groups keep, and leads back to the group', async ({ service, mara }, info) => {
+  const group = await newGroup(mara, service, 'Feierabendrunde', /Sofort/);
+  const { page } = mara;
+  await page.getByRole('link', { name: 'Betreiber und Datenschutz' }).last().click();
+  const groups = page.getByRole('region', { name: 'Gruppen' });
+  await expect(groups).toContainText('Jedes Konto auf diesem Server sieht von jeder Gruppe Name, Beschreibung, Mitgliederzahl');
+  await expect(groups).toContainText('eine Kopie deiner Strecke ab dem Treffpunkt');
+  await expect(page.getByText('Freigegebene Touren bleiben in der Gruppe')).toBeVisible();
+  await groups.scrollIntoViewIfNeeded();
+  await shot(page, info, 'group-privacy');
+  await page.getByRole('button', { name: 'Feierabendrunde', exact: true }).last().click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Feierabendrunde' })).toBeVisible();
+  expect(page.url()).toBe(group);
+});
