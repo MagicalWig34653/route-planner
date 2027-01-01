@@ -21,7 +21,7 @@ cleanup() {
   fi
   docker rm -fv "$REGISTRY_NAME" >/dev/null 2>&1 || true
   docker image rm "route-planner:${E:0:7}" >/dev/null 2>&1 || true
-  [ -z "${PUSH:-}" ] || for tag in "${A:0:7}" "${B:0:7}" "${C:0:7}" "${D:0:7}" "${E:0:7}" latest; do docker image rm "$PUSH:$tag" >/dev/null 2>&1 || true; done
+  [ -z "${PUSH:-}" ] || for tag in "${A:0:7}" "${B:0:7}" "${C:0:7}" "${D:0:7}" "${E:0:7}" latest stable; do docker image rm "$PUSH:$tag" >/dev/null 2>&1 || true; done
   rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -44,10 +44,13 @@ make_origin
 
 case_ "1. New installation"
 git clone -q --depth 1 --single-branch -b deploy "file://$WORK/origin.git" "$HERE"
+ok "stable without any release is refused" eval '! ROUTE_PLANNER_IMAGE="$PUSH" run deploy/compose/setup.sh --yes --public-url "$URL" --channel stable 2>/dev/null'
+ok "and nothing is set up" test ! -e "$HERE/.env"
 out="$(ROUTE_PLANNER_IMAGE="$PUSH" run deploy/compose/setup.sh --yes --public-url "$URL" 2>&1)" || { echo "$out"; die "setup.sh"; }
 echo "$out"
 link="$(grep -E "^$URL/setup#" <<<"$out")" || die "no link for the first admin"
 ok "the newest version runs" runs "$A"
+ok "by default it follows the rolling state" grep -qx "ROUTE_PLANNER_CHANNEL=rolling" "$HERE/.env"
 ok "the app opens" curl -fsS "$URL/"
 ok "the link is good for the first admin" grep -q first_admin <<<"$(curl -fsS "$URL/api/links/check" -H "origin: $URL" -H 'content-type: application/json' -d "{\"token\":\"${link#*#}\"}")"
 ok ".env is private" test -z "$(find "$HERE/.env" -perm -044)"
@@ -113,5 +116,33 @@ run deploy/compose/restore.sh "${backups[0]}" --yes
 ok "the state of the backup is back" kept "$first"
 ok "later things are gone" gone "$second"
 run deploy/compose/healthcheck.sh
+
+case_ "7. Stable or rolling"
+# Runs A, latest is B. A release makes A the stable one.
+release "$A"
+ok "an unknown channel is refused" refused deploy/compose/settings.sh --set ROUTE_PLANNER_CHANNEL=nightly
+run deploy/compose/settings.sh --set ROUTE_PLANNER_CHANNEL=stable
+run deploy/compose/update.sh --yes
+ok "stable stays with the release, not with the newest state" runs "$A"
+release "$B"
+run deploy/compose/update.sh --yes
+ok "a new release arrives" runs "$B"
+release "$A"
+out="$(run deploy/compose/update.sh --yes 2>&1)" || { echo "$out"; die "update.sh"; }
+ok "stable never goes back to an older release by itself" runs "$B"
+ok "and says so" grep -q "älter als die laufende" <<<"$out"
+run deploy/compose/update.sh --tag "${A:0:7}" --yes
+ok "a chosen version still works" runs "$A"
+run deploy/compose/settings.sh --set ROUTE_PLANNER_CHANNEL=rolling
+run deploy/compose/update.sh --yes
+ok "rolling takes the newest state again" runs "$B"
+
+case_ "8. New installation on the stable channel"
+ROUTE_PLANNER_TAG=x docker compose --env-file "$HERE/.env" -f "$HERE/deploy/compose/compose.yaml" down -v >/dev/null 2>&1
+rm -rf "$HERE"
+git clone -q --depth 1 --single-branch -b deploy "file://$WORK/origin.git" "$HERE"
+ROUTE_PLANNER_IMAGE="$PUSH" run deploy/compose/setup.sh --yes --public-url "$URL" --channel stable
+ok "the release runs, not the newest state" runs "$A"
+ok "the choice is kept" grep -qx "ROUTE_PLANNER_CHANNEL=stable" "$HERE/.env"
 
 printf '\nAll Compose cases passed.\n'

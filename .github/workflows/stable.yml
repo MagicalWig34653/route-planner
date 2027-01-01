@@ -1,0 +1,29 @@
+name: stable release
+
+# A published GitHub release makes the already tested image of its commit the one installations on the stable channel
+# take. Builds nothing and deploys nothing.
+on:
+  release:
+    types: [released]
+
+permissions:
+  packages: write
+
+env:
+  IMAGE: ghcr.io/magicalwig34653/route-planner
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Tag the image of this release as stable
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<<"$TOKEN"
+          docker buildx imagetools create -t "$IMAGE:stable" "$IMAGE:${GITHUB_SHA::7}" || {
+            echo "::error::There is no image of ${GITHUB_SHA::7}. Release a commit of main whose run published one."
+            exit 1
+          }
+          docker logout ghcr.io
