@@ -363,6 +363,7 @@ test('training: week, month, templates', async ({ service, mara, person }) => {
   await look(mara, '82-templates-empty');
   await trainingPlan(page, service.url);
   await page.goto(`${service.url}/training`);
+  await page.getByRole('radio', { name: 'Woche' }).check();
   await expect(page.getByText(/^5 Trainings, /)).toBeVisible();
   await look(mara, '83-training-week');
   await page.getByRole('button', { name: 'Training am Freitag, 8. Januar hinzufügen' }).click();
@@ -383,8 +384,14 @@ test('training: week, month, templates', async ({ service, mara, person }) => {
   await page.getByRole('radio', { name: 'Vorlagen' }).check();
   await expect(page.getByRole('list', { name: 'Deine Vorlagen' })).toBeVisible();
   await look(mara, '89-templates');
-  await page.route('**/api/training?*', (route) => route.abort());
+  let go = () => {};
+  const held = new Promise<void>((done) => (go = done));
+  await page.route('**/api/training?*', async (route) => { await held; await route.abort(); });
   await page.getByRole('radio', { name: 'Woche' }).check();
+  await expect(page.getByText('Wird geladen').last()).toBeAttached();
+  await page.waitForTimeout(400); // the outline only shows when it takes a moment
+  await look(mara, '98-training-loading');
+  go();
   await expect(page.getByRole('button', { name: 'Erneut versuchen' })).toBeVisible();
   await look(mara, '90-training-no-connection');
 });

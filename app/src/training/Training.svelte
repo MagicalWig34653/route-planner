@@ -41,11 +41,11 @@
 
   function go(by: number) {
     calendar.news = null;
-    calendar.day = isMonth ? addMonths(calendar.day, by) : addDays(calendar.day, by * 7);
+    calendar.show(calendar.mode, isMonth ? addMonths(calendar.day, by) : addDays(calendar.day, by * 7));
   }
   function show(mode: typeof calendar.mode) {
     calendar.news = null;
-    calendar.mode = mode;
+    calendar.show(mode);
   }
   function add(day: string) {
     addDay = day;
@@ -99,7 +99,7 @@
       <Button look="plain" icon="back" label={isMonth ? 'Vorheriger Monat' : 'Vorherige Woche'} onclick={() => go(-1)} />
       <h2 aria-live="polite">{title}</h2>
       <Button look="plain" icon="chevron" label={isMonth ? 'Nächster Monat' : 'Nächste Woche'} onclick={() => go(1)} />
-      {#if !showsToday}<Button onclick={() => { calendar.news = null; calendar.day = now; }}>Heute</Button>{/if}
+      {#if !showsToday}<Button onclick={() => { calendar.news = null; calendar.show(calendar.mode, now); }}>Heute</Button>{/if}
     </div>
     {#key `${from} ${to}`}
       <Loaded {load} every={() => 20_000}>
@@ -123,7 +123,7 @@
                     {#each workouts as workout (workout.id)}<WorkoutCard {workout} narrow onpick={(workout) => (dragged = workout)} />{/each}
                   </section>
                 {:else}
-                  <button type="button" class={['pick', { other: day.slice(0, 7) !== calendar.day.slice(0, 7) }]} aria-pressed={calendar.day === day} aria-label="{longDay(day)}, {workouts.length ? count(workouts.length, 'Training', 'Trainings') : 'frei'}" onclick={() => (calendar.day = day)}>
+                  <button type="button" class={['pick', { other: day.slice(0, 7) !== calendar.day.slice(0, 7) }]} aria-pressed={calendar.day === day} aria-label="{longDay(day)}, {workouts.length ? count(workouts.length, 'Training', 'Trainings') : 'frei'}" onclick={() => calendar.show('month', day)}>
                     <b class={{ now: day === now }}>{dayNumber(day)}</b><span class="dots">{#each workouts.slice(0, 3) as { id } (id)}<i></i>{/each}</span>
                   </button>
                 {/if}
@@ -181,7 +181,8 @@
   .cell header { display: flex; align-items: center; justify-content: space-between; padding-left: 0.4rem; }
   .cell header span { display: flex; align-items: center; gap: 0.35rem; }
   .cell.over { border-color: var(--zone-2); background: var(--fill); }
-  .other > header, .other > b { opacity: 0.6; }
+  .other > b, .other > header, .other > header > :global(button) { color: var(--ink-soft); font-weight: 400; }
+  .other > header b { font-weight: 400; }
   .small { gap: 0.15rem; }
   .pick { display: grid; justify-items: center; align-content: start; gap: 0.15rem; min-height: 3.2rem; padding: 0.3rem 0; border: 0; border-radius: 0.8rem; background: none; cursor: pointer; }
   /* Two digits fit into a seventh of a phone, also with large text. */

@@ -8,10 +8,12 @@
   import Loaded from '../ui/Loaded.svelte';
   import Note from '../ui/Note.svelte';
   import Page from '../ui/Page.svelte';
+  import { newId } from '../planner/plan';
   import { navigate } from '../ui/views.svelte';
   import { addWorkout, changeWorkout, loadWorkout } from './api';
   import { isBehind } from '../routes/kept.svelte';
-  import { calendar, draftOf, dropDraft, keepDraft, undoAdding, type Draft } from './calendar.svelte';
+  import { calendar, undoAdding } from './calendar.svelte';
+  import { draftOf, dropDraft, keepDraft, type Draft } from './draft';
   import { blankStep, fromParts, newKey, partTotals, shortDay, timeText, toParts, today, ZONES } from './plan';
   import Shape from './Shape.svelte';
   import StepFields from './StepFields.svelte';
@@ -21,27 +23,26 @@
   // svelte-ignore state_referenced_locally: each workout has a form of its own
   const of = id ? `id=${id}` : day ? 'new' : 'template', isTemplate = !id && !day;
   const task = new Task(), notesId = $props.id();
-  // svelte-ignore state_referenced_locally
-  const found = draftOf(of);
-  let restored = $state(!!found), outdated = $state(false), form = $state<Draft | null>(null);
+  let restored = $state(false), outdated = $state(false), form = $state<Draft | null>(null);
   /** What the form began with, to tell whether something was written. */
   let before = '';
 
   const content = ({ name, notes, day, parts }: Draft) => JSON.stringify([name, notes, day, toParts(parts)]);
   async function start(): Promise<Draft> {
-    if (!id) return { name: '', notes: '', day: day ?? '', parts: [{ key: newKey(), steps: [blankStep(60, 2)] }] };
+    if (!id) return { name: '', notes: '', day: day ?? '', parts: [{ key: newKey(), steps: [blankStep(60, 2)] }], request: newId() };
     const { name, notes, steps, version } = await loadWorkout(id);
-    return { name, notes, day: '', parts: fromParts(steps), version };
+    return { name, notes, day: '', parts: fromParts(steps), version, request: newId() };
   }
   async function load() {
     const fresh = await start();
     before = content(fresh);
-    form = found && restored ? found : fresh;
-    if (found && restored && !id && day) form.day = day;
+    const found = draftOf(of, day);
+    restored = !!found;
+    form = found ?? fresh;
     return true;
   }
   $effect(() => {
-    if (form && content(form) !== before) keepDraft(of, $state.snapshot(form));
+    if (form && content(form) !== before) keepDraft(of, day, $state.snapshot(form));
   });
   async function discard() {
     dropDraft();
@@ -61,7 +62,7 @@
   const away = $derived(id ? { path: `/training/workout#id=${id}`, text: 'Training' } : { path: '/training', text: isTemplate ? 'Vorlagen' : 'Training' });
 
   async function save() {
-    const { name, notes, day, version } = form!;
+    const { name, notes, day, version, request } = form!;
     if (!name.trim()) throw new ApiError('Gib dem Training einen Namen.', 'invalid', 400, 'name');
     if (!id && !isTemplate && !day) throw new ApiError('Wähle einen Tag.', 'invalid', 400, 'day');
     if (id) {
@@ -69,13 +70,20 @@
         await changeWorkout(id, { version, name, notes, steps: parts });
       } catch (error) {
         if (!isBehind(error)) throw error;
-        // Somebody who still wants their own saves once more, now knowing about the other one.
-        form!.version = (await loadWorkout(id)).version;
-        outdated = true;
-        return;
+        const now = await loadWorkout(id);
+        // Saved before, only the answer did not arrive.
+        const isSaved = JSON.stringify([now.name, now.notes, now.steps]) === JSON.stringify([name.trim(), notes.trim(), parts]);
+        if (!isSaved) {
+          // Somebody who still wants their own saves once more, now knowing about the other one.
+          form!.version = now.version;
+          outdated = true;
+          return;
+        }
       }
     } else {
-      const made = await addWorkout({ day: isTemplate ? null : day, name, notes, steps: parts });
+      const made = await addWorkout({ day: isTemplate ? null : day, name, notes, steps: parts }, request);
+      // Added before without an answer; it may have been changed in the form since.
+      if (made.again) await changeWorkout(made.id, { version: (await loadWorkout(made.id)).version, name, notes, steps: parts, ...(!isTemplate && { day }) });
       if (isTemplate) calendar.tell(`Die Vorlage „${name.trim()}“ ist gesichert.`);
       else calendar.tell(`„${name.trim()}“ steht jetzt am ${shortDay(day)}.`, undoAdding([made.id]), day);
     }
