@@ -18,7 +18,7 @@ cleanup() {
   fi
   docker rm -fv "$NODE" "$DB" "$REGISTRY_NAME" >/dev/null 2>&1 || true
   docker network rm "$NET" >/dev/null 2>&1 || true
-  [ -z "${PUSH:-}" ] || for tag in "${A:0:7}" "${B:0:7}" "${C:0:7}" "${D:0:7}" latest; do docker image rm "$PUSH:$tag" >/dev/null 2>&1 || true; done
+  [ -z "${PUSH:-}" ] || for tag in "${A:0:7}" "${B:0:7}" "${C:0:7}" "${D:0:7}" "${E:0:7}" latest stable; do docker image rm "$PUSH:$tag" >/dev/null 2>&1 || true; done
   rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -157,5 +157,17 @@ ok "a good backup brings it back" kept "$first"
 case_ "7. A new link for the first admin"
 out="$(run deploy/swarm/admin.sh)" || { echo "$out"; die "admin.sh"; }
 ok "admin.sh shows a link" grep -qE "^$URL/setup#" <<<"$out"
+
+case_ "8. Stable or rolling"
+# Runs A. B is the release, E the newest tested state.
+release "$B"
+publish "$E" latest
+run deploy/swarm/settings.sh --set ROUTE_PLANNER_CHANNEL=stable
+run deploy/swarm/update.sh --yes
+ok "stable takes the release, not the newest state" runs "$B"
+run deploy/swarm/settings.sh --set ROUTE_PLANNER_CHANNEL=rolling
+run deploy/swarm/update.sh --yes
+ok "rolling takes the newest state" runs "$E"
+ok "the data is still there" kept "$first"
 
 printf '\nAll Swarm cases passed.\n'

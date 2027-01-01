@@ -75,6 +75,19 @@ class DeployBranch(unittest.TestCase):
                 with self.subTest(way=way, option=option):
                     self.assertIn(option, done.stdout)
 
+    def test_both_ways_offer_the_channel(self):
+        for way in ("compose", "swarm"):
+            for script, word in (("setup", "--channel"), ("settings", "ROUTE_PLANNER_CHANNEL")):
+                with self.subTest(way=way, script=script):
+                    done = subprocess.run(["bash", self.out / f"deploy/{way}/{script}.sh", "--help"],
+                                          capture_output=True, text=True)
+                    self.assertIn(word, done.stdout)
+
+    def test_a_release_tags_the_stable_image(self):
+        workflow = (ROOT / ".github/workflows/stable.yml").read_text()
+        self.assertIn("types: [released]", workflow)
+        self.assertIn('-t "$IMAGE:stable"', workflow)
+
     def test_main_is_mirrored_without_force(self):
         workflow = (ROOT / ".github/workflows/deploy-branch.yml").read_text()
         self.assertIn("deploy/branch/export.sh", workflow)
