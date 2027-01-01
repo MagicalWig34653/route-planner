@@ -285,12 +285,14 @@ test('requests are declined or taken back, people and folders are changed and re
   await dialog.getByRole('button', { name: 'Neuer Ordner' }).click();
   await sheet('Neuer Ordner').getByLabel('Name').fill('Sommer');
   await sheet('Neuer Ordner').getByRole('button', { name: 'Anlegen' }).click();
+  await expect(sheet('Gruppe verwalten')).toBeVisible();
   await close();
   await expect(folders).toContainText('Sommer');
   dialog = await manage();
   await dialog.getByRole('button', { name: 'Sommer' }).click();
   await sheet('Ordner ändern').getByLabel('Name').fill('Winter');
   await sheet('Ordner ändern').getByRole('button', { name: 'Sichern' }).click();
+  await expect(sheet('Gruppe verwalten')).toBeVisible();
   await close();
   await expect(folders).toContainText('Winter');
   dialog = await manage();
@@ -482,7 +484,7 @@ test('every group view holds on phone, tablet and computer, filled, loading, fai
   await look(mara, 'routes-groups');
   // However many groups: on a phone the filter stays one row that scrolls.
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect.poll(async () => (await page.getByRole('group', { name: 'Gehört zu' }).boundingBox())!.height).toBeLessThan(70);
+  await expect.poll(async () => (await page.getByRole('group', { name: 'Gehört zu' }).boundingBox())?.height ?? Infinity).toBeLessThan(70);
 
   const outsider = await person();
   await invite(mara, outsider, 'Eve', 'eve@example.org');

@@ -44,7 +44,8 @@
   /** back: where to go on, so that what was typed there is still there. */
   async function finish(back: Managed | null = null) {
     await done();
-    sheet = back;
+    // Closed while it was saving: it stays closed.
+    if (sheet) sheet = back;
   }
 </script>
 
