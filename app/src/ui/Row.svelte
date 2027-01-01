@@ -2,7 +2,7 @@
   // One line of a list: what it is and a line below. Leads somewhere (href), opens something (onclick), or has its own actions.
   import type { Snippet } from 'svelte';
   import Icon, { type IconName } from './Icon.svelte';
-  import { navigate } from './views.svelte';
+  import { follow } from './views.svelte';
 
   interface Props { icon?: IconName; title: string; text?: string; href?: string; onclick?: () => void; label?: string; children?: Snippet }
   let { icon, title, text, href, onclick, label, children }: Props = $props();
@@ -15,7 +15,7 @@
 
 <li>
   {#if href}
-    <a {href} onclick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); navigate(href); }}>{@render content()}<Icon name="chevron" /></a>
+    <a {href} onclick={(event) => follow(event, href)}>{@render content()}<Icon name="chevron" /></a>
   {:else if onclick}
     <button type="button" aria-label={label} {onclick}>{@render content()}<Icon name="chevron" /></button>
   {:else}

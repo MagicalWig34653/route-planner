@@ -6,19 +6,23 @@
   import Button from './Button.svelte';
   import Loaded from './Loaded.svelte';
   import Note from './Note.svelte';
-  import { navigate } from './views.svelte';
+  import LegalLinks from '../legal/LegalLinks.svelte';
+  import { location, navigate, viewFor } from './views.svelte';
 
   /** back: where the button at the top leads; need: who may see the page; corner: opposite the button; actions: beside the title. */
   interface Props { title: string; intro?: string; back?: { path: string; text: string }; need?: 'account' | 'admin'; wide?: boolean; corner?: Snippet; actions?: Snippet; children: Snippet }
-  let { title, intro, back = { path: '/', text: 'Karte' }, need, wide = false, corner, actions, children }: Props = $props();
+  /** Back to what this page lies on, otherwise to the map. Fixed when it opens: another page may come to lie on this one. */
+  const under = { path: location.over ? location.path + location.search + location.hash : '/', text: (location.over && viewFor(location.path)?.title) || 'Karte' };
+  let { title, intro, back = under, need, wide = false, corner, actions, children }: Props = $props();
   let heading: HTMLHeadingElement;
+  const before = location.over ? document.title : 'Routenplaner';
 
   // Screen readers and keyboard start where the page, or its next step, starts.
   $effect(() => {
     document.title = `${title} · Routenplaner`;
     heading.focus({ preventScroll: true });
   });
-  onMount(() => () => (document.title = 'Routenplaner'));
+  onMount(() => () => (document.title = before));
 </script>
 
 <div class="page">
@@ -43,6 +47,7 @@
     {:else}
       <Loaded load={loadSession}>{#snippet children()}{/snippet}</Loaded>
     {/if}
+    <LegalLinks />
   </div>
 </div>
 

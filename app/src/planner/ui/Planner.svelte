@@ -133,7 +133,7 @@
 
   function keys(event: KeyboardEvent) {
     // not while another page lies on top
-    if (viewFor(location.path) || (event.target as HTMLElement).closest?.('input, dialog')) return;
+    if (viewFor(location.path) || location.over || (event.target as HTMLElement).closest?.('input, dialog')) return;
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
       event.preventDefault();
       if (event.shiftKey) planner.redo();
