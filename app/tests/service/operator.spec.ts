@@ -12,7 +12,7 @@ async function pictures(page: Page, name: string) {
   for (const colorScheme of ['dark', 'light'] as const) {
     await page.emulateMedia({ colorScheme });
     await page.waitForTimeout(600); // the map takes its new colours
-    await page.screenshot({ path: `${process.env.SHOTS}/${name}-${test.info().project.name}-${colorScheme}.png` });
+    await page.screenshot({ path: `${process.env.SHOTS}/${name}-${test.info().project.name}-${colorScheme}.png`, animations: 'disabled' });
   }
 }
 
@@ -39,8 +39,7 @@ test('a guest reads from the sign-in who runs the server', async ({ service, mar
   await look(guest, '79-operator-no-connection');
   await tom.unroute('**/api/operator');
 
-  await openAccount(page);
-  await page.getByRole('link', { name: /Server verwalten/ }).click();
+  await page.goto(`${service.url}/server`); // without the map underneath, which makes pictures slow
   await expect(page.getByText('Angaben über dich und die Daten fehlen')).toBeVisible();
   await look(mara, '71-server-gaps');
   await page.getByRole('link', { name: /Betreiber und Datenschutz.*vollständig/ }).click();
@@ -51,8 +50,8 @@ test('a guest reads from the sign-in who runs the server', async ({ service, mar
   await page.getByLabel('E-Mail').fill('mara');
   await page.getByLabel('Anbieter des Servers').fill('Beispiel Hosting, Deutschland');
   await page.getByRole('radio', { name: /Führt eines/ }).check();
-  await page.getByLabel('Gelöscht nach wie vielen Tagen?', { exact: true }).fill('7');
-  await page.getByLabel(/Sicherungen gelöscht/).fill('30');
+  await page.getByLabel('Frist für das Protokoll in Tagen').fill('7');
+  await page.getByLabel('Frist für Sicherungen in Tagen').fill('30');
   await page.getByRole('button', { name: 'Sichern' }).click();
   await expect(page.getByText('keine vollständige E-Mail-Adresse')).toBeVisible();
   await look(mara, '73-operator-form-wrong');

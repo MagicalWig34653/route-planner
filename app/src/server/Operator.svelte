@@ -62,8 +62,8 @@
             { value: 'days', text: 'Führt eines', hint: 'Mit Internetadresse, Zeitpunkt und aufgerufener Adresse. nginx tut das von sich aus.' },
           ]} />
           {#if task.field('access_log')}<Note alert>{task.field('access_log')}</Note>{/if}
-          {#if form.access_log === 'days'}<Field label={FIELDS.access_log_days} inputmode="numeric" bind:value={() => form.access_log_days ?? '', (value) => (form.access_log_days = value as number)} error={task.field('access_log_days')} />{/if}
-          <Field label={FIELDS.backup_days} inputmode="numeric" hint="Der Server löscht sie nicht selbst. Trage ein, woran du dich hältst." bind:value={() => form.backup_days ?? '', (value) => (form.backup_days = value as number)} error={task.field('backup_days')} />
+          {#if form.access_log === 'days'}<Field label={FIELDS.access_log_days} inputmode="numeric" hint="Danach sind die Einträge gelöscht." bind:value={() => form.access_log_days ?? '', (value) => (form.access_log_days = value as number)} error={task.field('access_log_days')} />{/if}
+          <Field label={FIELDS.backup_days} inputmode="numeric" hint="Danach löschst du sie. Der Server tut das nicht selbst." bind:value={() => form.backup_days ?? '', (value) => (form.backup_days = value as number)} error={task.field('backup_days')} />
         </Section>
         {#if data.has_feedback}
           <Section title="Rückmeldungen">

@@ -19,11 +19,11 @@ export interface OperatorInfo {
 /** The names of the fields, wherever one is asked for or missing. */
 export const FIELDS: Record<keyof Operator, string> = {
   name: 'Name', address: 'Anschrift', email: 'E-Mail',
-  access_log: 'Protokoll des Webservers', access_log_days: 'Gelöscht nach wie vielen Tagen?',
+  access_log: 'Protokoll des Webservers', access_log_days: 'Frist für das Protokoll in Tagen',
   server_host: 'Anbieter des Servers', mail_host: 'Anbieter für Mails', storage_host: 'Anbieter des S3-Speichers',
-  feedback_host: 'Wer betreibt Todolino?', feedback_assistants: 'KI-Programme in Todolino', feedback_kept: 'Wie lange bleiben Rückmeldungen?',
+  feedback_host: 'Betreiber von Todolino', feedback_assistants: 'KI-Programme in Todolino', feedback_kept: 'Frist für Rückmeldungen',
   admin_assistants: 'KI-Programme der Verwaltung', outside_eu: 'Anbieter außerhalb der EU',
-  backup_days: 'Sicherungen gelöscht nach wie vielen Tagen?', source_url: 'Quellcode',
+  backup_days: 'Frist für Sicherungen in Tagen', source_url: 'Quellcode',
 };
 
 export const PROJECT = 'https://github.com/MagicalWig34653/route-planner';
