@@ -82,7 +82,7 @@ dann `scripts/restore-db.sh DATEI`.
 
 ## Betreiber und Datenschutz
 
-- Vor dem Start unter „Server verwalten“ → „Betreiber und Datenschutz“ ausfüllen: Name, Anschrift, E-Mail, Anbieter und Fristen. Alle können es lesen, auch ohne Konto. Solange etwas fehlt, steht es oben unter „Server verwalten“.
+- Vor dem Start unter „Server verwalten“ → „Angaben zum Betreiber“ ausfüllen: Name, Anschrift, E-Mail, Anbieter und Fristen. Daraus entsteht die Seite „Betreiber und Datenschutz“. Alle können sie lesen, auch ohne Konto. Solange etwas fehlt, steht es oben unter „Server verwalten“.
 - Vorher nachsehen, ob der Webserver vor der App ein Zugriffsprotokoll führt und wie lange. nginx schreibt ohne eigene Einstellung eines, mit Internetadressen.
 - Wer das Programm ändert, trägt dort die Adresse seines Quellcodes ein. Sie erscheint unter „Über diese App“.
 - Die Satellitenbilder von EOX sind nur für nicht gewerbliche Nutzung frei. Wer den Dienst gewerblich betreibt, braucht eine Lizenz von EOX.
