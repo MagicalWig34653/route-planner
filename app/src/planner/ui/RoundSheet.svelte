@@ -47,7 +47,7 @@
       <Field label="Dein Wunsch" placeholder="2 Stunden mit Kaffee" maxlength={300} enterkeyhint="search" autocomplete="off" bind:value={wish} />
       <Button look="main" icon="spark" type="submit" disabled={rounds.busy || !wish.trim()}>Vorschlagen</Button>
       {#if words}{@render state()}{/if}
-      {#if rounds.usage}
+      {#if rounds.usage && rounds.usage.limit > 0}
         <p class="soft">
           Noch {Math.max(0, rounds.usage.limit - rounds.usage.used)} von {rounds.usage.limit} KI-Wünschen in diesem Monat.
           {#if rounds.usage.is_standin}Zurzeit antwortet eine Probe-KI. Sie versteht nur einfache Wünsche wie „2 Stunden mit Kaffee“.
