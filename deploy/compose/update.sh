@@ -3,7 +3,7 @@
 # deinen Einstellungen läuft, und die Datenbank wird gesichert. Klappt etwas nicht, läuft die alte Fassung weiter.
 #
 # Aufruf: deploy/compose/update.sh [Optionen]
-#   ohne Option     neueste Fassung
+#   ohne Option     neueste Fassung des gewählten Stands (ROUTE_PLANNER_CHANNEL, siehe settings.sh)
 #   --tag STAND     bestimmte Fassung (Commit, zum Beispiel 1a2b3c4)
 #   --rollback      zurück zur vorherigen Fassung; die Daten bleiben, wie sie sind
 #   --redeploy      vorhandene Fassung mit den Werten aus .env neu starten (nach settings.sh)
