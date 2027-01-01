@@ -15,7 +15,7 @@ async function picture(page: Page, name: string, ...changed: Locator[]) {
     await changed.at(-1)!.scrollIntoViewIfNeeded();
     await changed[0].scrollIntoViewIfNeeded();
     await page.waitForTimeout(600); // colours pass from element to element, sheets slide in
-    await page.screenshot({ path: `${process.env.SHOTS}/${name}-${test.info().project.name}-${colorScheme}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `${process.env.SHOTS}/${name}-${test.info().project.name}-${colorScheme}.png`, animations: 'disabled', timeout: 60_000 });
   }
   await page.emulateMedia({ colorScheme: 'light' });
   for (const part of changed) await part.evaluate((element: HTMLElement) => (element.style.outline = ''));
@@ -41,6 +41,9 @@ test('account, assistants and deleting', async ({ service, mara, person }) => {
   const download = tom.getByRole('button', { name: 'Routen herunterladen' });
   await expect(download).toBeVisible();
   await picture(tom, '01-account-download', along, download);
+  const countries = tom.getByRole('region', { name: 'Angemeldete Geräte' }).getByRole('link', { name: 'IP Geolocation by DB-IP' });
+  await expect(countries).toHaveAttribute('href', 'https://db-ip.com');
+  await picture(tom, '00-account-source', countries);
 
   await tom.getByRole('button', { name: 'Konto löschen' }).click();
   const remove = tom.getByRole('dialog').getByText('Dein Konto, deine gesicherten Routen und deine Ausfahrten werden sofort gelöscht.');

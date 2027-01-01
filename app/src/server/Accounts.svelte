@@ -130,7 +130,7 @@
           {:else if sentTo}
             <Note icon="mail" title="Der Link ist unterwegs">An {sentTo}. Er gilt eine Stunde.</Note>
           {:else if deleting}
-            <p>Das Konto von {user.name} und alles darin wird sofort gelöscht. Das lässt sich nicht rückgängig machen.</p>
+            <p>Das Konto von {user.name}, die gesicherten Routen und die Ausfahrten werden sofort gelöscht. Das lässt sich nicht rückgängig machen. Links für den Radcomputer gelten noch bis zu 30 Tage. Rückmeldungen und Sicherungen des Servers bleiben, bis du sie löschst.</p>
             <Button look="danger" icon="trash" disabled={task.busy} onclick={() => act(reload, () => api('DELETE', at, { confirm: true }))}>Endgültig löschen</Button>
             <Button onclick={() => (deleting = false)}>Abbrechen</Button>
           {:else}

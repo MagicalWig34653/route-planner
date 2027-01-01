@@ -76,7 +76,7 @@ async fn remove(
     Input(sure): Input<Sure>,
 ) -> Result<Response> {
     if !sure.confirm {
-        return invalid("Dein Konto und alles darin wird gelöscht. Bitte bestätige das.");
+        return invalid("Dein Konto, deine Routen und deine Ausfahrten werden gelöscht. Bitte bestätige das.");
     }
     accounts::delete(&app, me.user.id).await?;
     mail::notify(
@@ -84,7 +84,7 @@ async fn remove(
         me.user.email,
         "Dein Konto wurde gelöscht",
         format!(
-            "Hallo {},\n\ndein Konto beim Routenplaner und alles darin wurde gelöscht.",
+            "Hallo {},\n\ndein Konto beim Routenplaner, deine Routen und deine Ausfahrten wurden gelöscht. Links für den Radcomputer gelten noch bis zu 30 Tage.",
             me.user.name
         ),
     );

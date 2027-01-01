@@ -1361,7 +1361,7 @@ async fn an_account_can_be_changed_and_deleted_by_its_owner() {
         200
     );
     assert_eq!(b.get("/api/me").await.0, 401);
-    // The mail says what is gone and what stays: links for bike computers are not deleted with the account.
+    // The mail after deleting.
     let mail = mails.wait("tom@example.org", "wurden gelöscht").await.text;
     for sentence in [
         "dein Konto beim Routenplaner, deine Routen und deine Ausfahrten wurden gelöscht.",

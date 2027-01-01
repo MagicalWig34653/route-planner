@@ -58,6 +58,9 @@ in der App unter „Server verwalten“ ein.
 - Swarm: `scripts/backup-db.sh`, zurück mit `scripts/restore-db.sh DATEI`. Beides läuft als kurzer Dienst auf dem
   Manager, auf dem du es aufrufst.
 - Bilder in einem S3-Speicher und die Kartendaten sind nicht in der Sicherung.
+- Sicherungen enthalten Namen, E-Mail-Adressen und Routen. Lösche sie nach 30 Tagen, wenn es eine neuere gibt, und trag dieselbe
+  Frist unter „Server verwalten“ → „Angaben zum Betreiber“ ein. Nach dem Zurückspielen: Lösche Konten noch einmal, die
+  seit der Sicherung gelöscht wurden.
 
 **Neuer Server (Swarm):** Datenbank anlegen, `setup.sh` mit `--data-key-file DATEI` (der alte Datenschlüssel) aufrufen,
 dann `scripts/restore-db.sh DATEI`.

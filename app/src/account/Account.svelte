@@ -159,8 +159,8 @@
         <Button icon="spark" onclick={() => show('connect')}>KI verbinden</Button>
       </Section>
 
-      <Section title="Alles mitnehmen" hint="Alle Routen als GPX-Dateien in ihren Ordnern, dazu deine Kontodaten.">
-        <Button icon="download" onclick={() => window.location.assign('/api/account/export')}>Alles herunterladen</Button>
+      <Section title="Routen mitnehmen" hint="Alle eigenen Routen als GPX-Dateien in ihren Ordnern, dazu Name, E-Mail und Anmeldedatum.">
+        <Button icon="download" onclick={() => window.location.assign('/api/account/export')}>Routen herunterladen</Button>
       </Section>
 
       <div class="end">
@@ -218,7 +218,7 @@
           <p>Trage diesen Link in den Einstellungen deiner KI als neuen Konnektor ein. Danach öffnet sich diese App, und du entscheidest, was die KI darf.</p>
           <CopyLink link="{window.location.origin}/mcp" hint="Er enthält nichts Geheimes. Ohne deine Zustimmung kommt niemand hinein." />
         {:else if sheet === 'remove'}
-          <p>Dein Konto und alles darin wird sofort gelöscht, auch deine gesicherten Routen. Das lässt sich nicht rückgängig machen.</p>
+          <p>Dein Konto, deine gesicherten Routen und deine Ausfahrten werden sofort gelöscht. Das lässt sich nicht rückgängig machen. Links für den Radcomputer gelten noch bis zu 30 Tage. Rückmeldungen und Sicherungen des Servers bleiben, bis der Betreiber sie löscht.</p>
           <Form {task} danger action="Endgültig löschen" submit={remove} />
         {/if}
       </Sheet>
