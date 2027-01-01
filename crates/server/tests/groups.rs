@@ -205,7 +205,7 @@ async fn an_invite_only_group_takes_people_only_through_its_link() {
         json!({}),
     )
     .await;
-    assert_eq!(code, 403, "{v}");
+    assert_eq!(code, 404, "an invite group is not there to outsiders: {v}");
     let path = format!("/api/groups/{id}/link");
     let link = mara.browser.ok(&path, json!({})).await["link"].clone();
     assert!(
@@ -884,4 +884,114 @@ async fn an_assistant_asks_before_it_publishes_words_to_others() {
     let back = json!({"id": tour, "reason": "Doppelt."});
     let asked = hers.call("tour_return", back).await.unwrap_err();
     assert!(asked.contains("confirm"), "{asked}");
+}
+
+#[tokio::test]
+async fn an_invite_only_group_is_not_found_by_outsiders() {
+    let s = Server::start().await;
+    let (mara, _tom, eve, id) = club(&s, "invite").await;
+    let (_, list) = eve.browser.get("/api/groups").await;
+    assert_eq!(list["others"], json!([]), "{list}");
+    let (code, v) = eve.browser.get(&format!("/api/groups/{id}")).await;
+    assert_eq!(code, 404, "{v}");
+    let (_, list) = mara.browser.get("/api/groups").await;
+    assert_eq!(list["mine"][0]["id"], id, "{list}");
+}
+
+#[tokio::test]
+async fn an_approved_tour_stays_until_its_new_version_is_approved() {
+    let s = Server::start().await;
+    let (mara, tom, _eve, id) = club(&s, "open").await;
+    let first = propose(&tom, id).await;
+    mara.browser
+        .ok(&format!("/api/tours/{first}/approve"), json!({}))
+        .await;
+    let mut wish = proposal(&tom).await;
+    wish["name"] = json!("Zur Mühle, neu");
+    wish["replaces"] = json!(first);
+    // Only the own tour of this group gets a new version.
+    let mut hers = proposal(&mara).await;
+    hers["replaces"] = json!(first);
+    let (code, v) = status(
+        &mara,
+        Method::POST,
+        &format!("/api/groups/{id}/tours"),
+        hers,
+    )
+    .await;
+    assert_eq!(code, 404, "{v}");
+    let second = tom
+        .browser
+        .ok(&format!("/api/groups/{id}/tours"), wish)
+        .await["id"]
+        .as_u64()
+        .unwrap();
+    let (_, old) = tom.browser.get(&format!("/api/tours/{first}")).await;
+    assert_eq!(
+        (&old["name"], &old["state"]),
+        (&json!("Zur Mühle"), &json!("approved"))
+    );
+    assert_eq!(old["next_version"], second, "{old}");
+    let (_, new) = mara.browser.get(&format!("/api/tours/{second}")).await;
+    assert_eq!(new["replaces"], first, "{new}");
+    let approved = mara
+        .browser
+        .ok(&format!("/api/tours/{second}/approve"), json!({}))
+        .await;
+    assert_eq!(approved["id"], first);
+    assert_eq!(tours(&show(&tom, id).await), [(first, "approved".into())]);
+    let (_, now) = tom.browser.get(&format!("/api/tours/{first}")).await;
+    assert_eq!(now["name"], "Zur Mühle, neu");
+}
+
+#[tokio::test]
+async fn a_returned_proposal_goes_when_it_is_proposed_again() {
+    let s = Server::start().await;
+    let (mara, tom, _eve, id) = club(&s, "open").await;
+    let first = propose(&tom, id).await;
+    mara.browser
+        .ok(
+            &format!("/api/tours/{first}/return"),
+            json!({"reason": "Zu kurz."}),
+        )
+        .await;
+    let mut wish = proposal(&tom).await;
+    wish["replaces"] = json!(first);
+    let second = tom
+        .browser
+        .ok(&format!("/api/groups/{id}/tours"), wish)
+        .await["id"]
+        .as_u64()
+        .unwrap();
+    assert_eq!(tours(&show(&tom, id).await), [(second, "proposed".into())]);
+}
+
+#[tokio::test]
+async fn the_tours_of_all_own_groups_are_listed_with_their_line_and_surfaces() {
+    let s = Server::start().await;
+    let (mara, tom, eve, id) = club(&s, "open").await;
+    let tour = propose(&tom, id).await;
+    let (_, mine) = tom.browser.get("/api/tours").await;
+    let first = &mine["tours"][0];
+    assert_eq!(
+        (&first["id"], &first["group_id"], &first["group"]),
+        (&json!(tour), &json!(id), &json!("Feierabendrunde"))
+    );
+    assert!(first["outline"].as_array().unwrap().len() >= 2, "{first}");
+    assert!(first["shares"]["asphalt"].is_number(), "{first}");
+    let (_, theirs) = eve.browser.get("/api/tours").await;
+    assert_eq!(theirs["tours"], json!([]));
+    assert_eq!(
+        mara.browser.get("/api/tours").await.1["tours"][0]["id"],
+        tour
+    );
+    let assistant = Assistant::connect(&s, &tom, "read").await;
+    let listed = assistant.call("tours_list", json!({})).await.unwrap();
+    assert_eq!(listed["tours"][0]["id"], tour, "{listed}");
+    assert!(listed["tours"][0].get("outline").is_none(), "{listed}");
+    let seen = assistant
+        .call("group_read", json!({"id": id}))
+        .await
+        .unwrap();
+    assert!(seen["tours"][0].get("outline").is_none(), "{seen}");
 }
