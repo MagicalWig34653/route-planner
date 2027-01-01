@@ -46,6 +46,8 @@ test('"2 Stunden mit Kaffee" becomes a round that is taken over into the plannin
   await expect(round).toContainText('Café');
   await expect(round).toContainText(/Öffnungszeit unbekannt|Geöffnet laut OpenStreetMap/);
   const proposed = km(await round.innerText());
+  const stop = /Café(?:: (.+?))?, nach/.exec(await round.innerText())![1] ?? 'Café';
+  await expect(proposals(page).getByRole('button', { name: /Mehr Kilometer \(etwa \d+ km\)/ })).toBeVisible();
   await shot(page, '2-vorschlag');
   await proposals(page).getByRole('button', { name: 'Verwerfen' }).click({ trial: true }); // nothing lies over it
   await proposals(page).getByRole('button', { name: 'Übernehmen' }).click();
@@ -57,6 +59,8 @@ test('"2 Stunden mit Kaffee" becomes a round that is taken over into the plannin
   expect(await page.locator('.route-point').count()).toBeGreaterThanOrEqual(3);
   await expect(page.getByRole('switch', { name: 'Zurück zum Start' })).toBeChecked();
   await shot(page, '3-uebernommen');
+  // Nothing lies over the way to close the message.
+  await page.getByRole('button', { name: 'Hinweis schließen' }).click({ trial: true });
   // No map button lies over the card of the message.
   const note = (await page.getByText('Übernommen. Du kannst').locator('xpath=..').boundingBox())!;
   const routes = (await page.getByRole('button', { name: 'Deine Routen' }).boundingBox())!;
@@ -66,6 +70,60 @@ test('"2 Stunden mit Kaffee" becomes a round that is taken over into the plannin
   await onMap(page);
   await expect(route).toContainText('bergauf');
   expect(km(await route.innerText())).toBe(proposed);
+  // The stop that was wished for is still there, with what is known about its hours.
+  if (test.info().project.name === 'phone') await page.getByRole('button', { name: 'Mehr anzeigen' }).click();
+  const points = page.getByRole('list', { name: 'Punkte und Abschnitte' });
+  await expect(points).toContainText(stop);
+  await expect(points).toContainText(/Öffnungszeit unbekannt|Geöffnet laut OpenStreetMap/);
+  await points.scrollIntoViewIfNeeded();
+  await shot(page, '3b-punkte');
+});
+
+test('small phones: the round can be seen before it is taken, and what goes wrong is in view', async ({ service, mara }) => {
+  test.skip(test.info().project.name !== 'phone', 'phones only');
+  test.setTimeout(240_000);
+  const { page } = mara;
+  await openMap(page, service.url);
+  await onMap(page);
+  for (const [width, height] of [[393, 659], [320, 640]]) {
+    await page.setViewportSize({ width, height });
+    await wishFor(page, '2 Stunden mit Kaffee');
+    await arrived(page);
+    await page.waitForTimeout(1000); // the sheet slides, the map follows
+    const panel = (await page.getByRole('region', { name: 'Strecke' }).boundingBox())!;
+    expect(panel.y).toBeGreaterThanOrEqual(height * 0.4);
+    const take = proposals(page).getByRole('button', { name: 'Übernehmen' });
+    await expect(take).toBeInViewport({ ratio: 1 });
+    await shot(page, `9-klein-${width}-vorschlag`);
+    await take.click();
+    await page.getByRole('button', { name: 'Hinweis schließen' }).click({ trial: true });
+    await shot(page, `9-klein-${width}-uebernommen`);
+    await page.getByRole('button', { name: 'Hinweis schließen' }).click();
+    await page.evaluate(() => indexedDB.databases().then((all) => all.forEach(({ name }) => indexedDB.deleteDatabase(name!))));
+    await page.reload();
+    await onMap(page);
+  }
+  // A search without the AI that fails says so where it can be seen.
+  await page.getByRole('button', { name: 'Runde finden' }).click();
+  await page.route('**/api/rounds', (route) => route.abort());
+  await sheet(page).getByRole('button', { name: 'Runde finden' }).click();
+  await expect(sheet(page).getByRole('alert')).toBeInViewport({ ratio: 1 });
+  await shot(page, '9-klein-fehler');
+});
+
+test('a search that takes long shows that it is busy and can be given up', async ({ service, mara }) => {
+  const { page } = mara;
+  await openMap(page, service.url);
+  await onMap(page);
+  await page.route('**/api/rounds', () => {}); // never answers
+  await page.getByRole('button', { name: 'Runde finden' }).click();
+  await sheet(page).getByRole('button', { name: 'Runde finden' }).click();
+  await expect(sheet(page).getByRole('status')).toContainText('Runden werden gesucht');
+  await shot(page, '10-laedt');
+  await sheet(page).getByRole('button', { name: 'Suche abbrechen' }).click();
+  await expect(sheet(page).getByRole('status')).toBeHidden();
+  await expect(sheet(page).getByRole('button', { name: 'Runde finden' })).toBeEnabled();
+  await expect(sheet(page).getByRole('alert')).toBeHidden();
 });
 
 test('without the AI: more distance, a stop put in, and the monthly limit of wishes', async ({ service, mara }) => {
@@ -101,8 +159,10 @@ test('without the AI: more distance, a stop put in, and the monthly limit of wis
   await wishFor(page, '1 Stunde');
   await arrived(page);
   await proposals(page).getByRole('button', { name: 'Verwerfen' }).click();
-  await wishFor(page, '1 Stunde');
-  await expect(sheet(page).getByRole('alert')).toContainText('aufgebraucht');
+  await page.getByRole('button', { name: 'Runde finden' }).click();
+  await sheet(page).getByLabel('Dein Wunsch').fill('1 Stunde');
+  await expect(sheet(page)).toContainText('Kein KI-Wunsch mehr in diesem Monat');
+  await expect(sheet(page).getByRole('button', { name: 'Vorschlagen' })).toBeDisabled();
   await shot(page, '6-grenze');
 });
 
@@ -117,6 +177,10 @@ test('without an account the sheet says why it needs one', async ({ service, per
 
 test('admins see what wishes cost and set the limit', async ({ service, mara }) => {
   const { page } = mara;
+  await page.goto(`${service.url}/server`);
+  await page.getByRole('link', { name: /KI-Wünsche/ }).click();
+  await expect(page.getByRole('textbox', { name: 'Wünsche je Konto und Monat' })).toHaveValue('30');
+  await shot(page, '8-verwaltung');
   await service.db.query(`INSERT INTO ai_wishes (user_id, asked_at, through_assistant, model, input_tokens, output_tokens, cost_micro_usd)
     SELECT id, UTC_TIMESTAMP(), 0, 'claude-opus-5-6', 600, 100, 4400 FROM users LIMIT 1`);
   await page.goto(`${service.url}/server`);
@@ -125,7 +189,6 @@ test('admins see what wishes cost and set the limit', async ({ service, mara }) 
   await expect(limit).toHaveValue('30');
   const month = page.getByRole('row').nth(1);
   await expect(month).toContainText('0,0044 $'); // one wish: the sum and the cost per wish
-  await shot(page, '8-verwaltung');
   await limit.fill('5000');
   await page.getByRole('button', { name: 'Sichern' }).click();
   await expect(page.getByRole('alert')).toContainText('Höchstens 1000');
