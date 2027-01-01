@@ -25,7 +25,8 @@ async function wishFor(page: Page, words: string) {
   await page.getByRole('button', { name: 'Runde finden' }).click();
   // Without this the start is the middle of the map, which has moved along with the last proposals.
   await sheet(page).getByRole('button', { name: 'Mein Standort' }).click();
-  await expect(sheet(page)).toContainText('Dein Standort');
+  // The whole line: "Dein Standort ist gerade nicht zu finden" must not pass for it.
+  await expect(sheet(page)).toContainText('Start und Ziel: Dein Standort');
   await sheet(page).getByLabel('Dein Wunsch').fill(words);
   await sheet(page).getByRole('button', { name: 'Vorschlagen' }).click();
 }
@@ -83,6 +84,8 @@ test('small phones: the round can be seen before it is taken, and what goes wron
   test.skip(test.info().project.name !== 'phone', 'phones only');
   test.setTimeout(240_000);
   const { page } = mara;
+  await page.context().grantPermissions(['geolocation']);
+  await page.context().setGeolocation({ latitude: 51.8343, longitude: 10.8654 });
   await openMap(page, service.url);
   await onMap(page);
   for (const [width, height] of [[393, 659], [320, 640]]) {

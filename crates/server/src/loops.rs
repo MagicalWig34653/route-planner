@@ -770,7 +770,11 @@ impl Rejected {
         *self.flaws.entry(flaw).or_default() += 1;
     }
 
-    fn sentence(&self, question: &Question) -> String {
+    fn sentence(&self, question: &Question, out_of_time: bool) -> String {
+        if out_of_time {
+            // Not everything was looked at, so nothing is said about the ways.
+            return "Die Suche hat zu lange gedauert. Versuch es noch einmal oder wähle eine kürzere Runde.".to_owned();
+        }
         if let Some(kind) = question.stop
             && self.flaws.is_empty()
             && self.no_way == 0
@@ -946,7 +950,7 @@ async fn search(app: &App, question: &Question, until: Instant) -> Result<Vec<Ro
         }
     }
     if found.is_empty() {
-        return invalid(rejected.sentence(question));
+        return invalid(rejected.sentence(question, Instant::now() >= ways.until));
     }
     found.sort_by(|a, b| a.0.total_cmp(&b.0));
     Ok(found.into_iter().map(|(_, round)| round).collect())
@@ -1184,10 +1188,31 @@ mod tests {
         let mut question: Question =
             serde_json::from_value(serde_json::json!({"start": [10.0, 50.0], "bike": "road", "minutes": 60, "stop": "ice"}))
                 .unwrap();
-        let said = rejected.sentence(&question);
+        let said = rejected.sentence(&question, false);
         assert!(said.starts_with("Mit dem Stopp „Eis“"), "{said}");
         question.stop = None;
-        assert!(rejected.sentence(&question).starts_with("Hier findet sich"));
+        assert!(
+            rejected
+                .sentence(&question, false)
+                .starts_with("Hier findet sich")
+        );
+    }
+
+    /// What was not looked at in time says nothing about the ways.
+    #[test]
+    fn a_search_that_ran_out_of_time_does_not_blame_the_ways() {
+        let mut rejected = Rejected::default();
+        rejected.add(Flaw::Surface);
+        let question: Question = serde_json::from_value(
+            serde_json::json!({"start": [10.0, 50.0], "bike": "road", "minutes": 60, "stop": "cafe"}),
+        )
+        .unwrap();
+        let said = rejected.sentence(&question, true);
+        assert!(
+            said.starts_with("Die Suche hat zu lange gedauert"),
+            "{said}"
+        );
+        assert!(!said.contains("Schotter"), "{said}");
     }
 
     #[test]
