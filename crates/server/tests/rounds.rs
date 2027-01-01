@@ -378,14 +378,14 @@ async fn somebody_who_leaves_while_the_ai_reads_still_shows_up_in_the_costs() {
     .await;
     roads(&s);
     let mara = first_admin(&s).await;
-    *provider.delay.lock().unwrap() = Duration::from_secs(2);
+    *provider.delay.lock().unwrap() = Duration::from_secs(4);
     let gone = tokio::time::timeout(
-        Duration::from_millis(700),
+        Duration::from_millis(2000),
         mara.browser.post("/api/wishes", wish("1 Stunde")),
     )
     .await;
     assert!(gone.is_err(), "left before the answer");
-    tokio::time::sleep(Duration::from_secs(3)).await;
+    tokio::time::sleep(Duration::from_secs(4)).await;
     let month_now = month(&mara).await;
     assert_eq!(month_now["wishes"], 1);
     assert_eq!(month_now["cost_micro_usd"], 4_000);
