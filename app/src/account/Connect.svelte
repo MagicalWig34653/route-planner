@@ -30,7 +30,7 @@
       <p><b>{question.name}</b> möchte in dein Konto <b>{session.me!.user.name}</b>. Danach geht es zurück zu <b>{question.returns_to}</b>.</p>
       <Form {task} action="Verbinden" submit={() => answer(access)}>
         <Choice label="Was darf sie?" bind:value={access} options={question.access.map((value) => ({ value, ...ACCESS[value] }))} />
-        <Note icon="warning" title="Nur, wenn du das gerade selbst begonnen hast">Den Namen hat sich die KI selbst gegeben. Was sie nachschlägt, geht an ihren Anbieter, auch wo deine Routen beginnen und enden.</Note>
+        <Note icon="warning" title="Nur, wenn du das gerade selbst begonnen hast">Den Namen hat sich die KI selbst gegeben. Was sie nachschlägt, geht an ihren Anbieter: auch dein Training, wo deine Routen beginnen und enden und wer bei deinen Ausfahrten wo dazukommt.</Note>
         {#snippet after()}
           <Button disabled={task.busy} onclick={() => task.run(() => answer(null))}>Ablehnen</Button>
         {/snippet}

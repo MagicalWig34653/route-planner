@@ -59,6 +59,7 @@
 </script>
 
 {#snippet routesText()}Deine Routen{/snippet}
+{#snippet trainingText()}Training{/snippet}
 {#snippet signInText()}Anmelden{/snippet}
 
 <main class={{ covered: view || over }}>
@@ -76,6 +77,7 @@
         {#if hasRides}<Button look="floating" icon="train" label="Deine Ausfahrten" onclick={() => navigate('/ride')} />{/if}
         {#if session.me === null}<Button look="floating" icon="person" label="Anmelden" onclick={() => navigate('/login')} children={roomy.current ? signInText : undefined} />
         {:else}<Button look="floating" icon="folder" label="Deine Routen" onclick={() => navigate('/routes')} children={roomy.current ? routesText : undefined} />{/if}
+        {#if session.me !== null}<Button look="floating" icon="calendar" label="Training" onclick={() => navigate('/training')} children={roomy.current ? trainingText : undefined} />{/if}
         {#if feedback.ready}<Button look="floating" icon="chat" label="Rückmeldung geben" onclick={() => (feedback.open = true)} />{/if}
       </Planner>
     {/if}

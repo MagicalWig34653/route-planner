@@ -43,4 +43,5 @@ pub mod storage_use;
 pub mod together;
 pub mod tours;
 pub mod traffic;
+pub mod training;
 pub mod web;

@@ -31,6 +31,13 @@ version, and unless switched off device and screen), never places or training da
 "Server verwalten" → "Rückmeldungen": enter the address of your Todolino, allow access there, pick one project. Without
 that the app offers no feedback. Assistants can send it too (`feedback_send`), after the person agreed.
 
+## Training
+
+A calendar for people who train without a coach: a week or a month, workouts made of steps (how long, how hard, repeated how
+often), your own templates and six ready-made ones. Workouts can be moved, copied (also a whole week) and given one of your
+routes. Load is minutes times zone, from 1 (very easy) to 5 (hard); no heart rate or power meter needed. Assistants can read
+and change the plan too.
+
 ## Riding together
 
 - **Invite by link, no account needed.** Somebody with an account saves a route and hands out a link, optionally with a
@@ -140,7 +147,7 @@ a changed version, enter the address of its source there.
 ### Connect an assistant
 
 Claude, ChatGPT and other programs that speak MCP over HTTP can look at your routes, sort them, plan new ones, share a route
-for planning together and arrange rides. Give them the
+for planning together, arrange rides and plan your training. Give them the
 address `https://routes.example.org/mcp`. They open a page of your server where you choose what they may do; under "Konto" you
 end it again. Assistants never see passwords, passkeys or keys, and nobody's routes but yours.
 

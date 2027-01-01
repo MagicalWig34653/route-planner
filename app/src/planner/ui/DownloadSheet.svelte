@@ -87,7 +87,7 @@
     <Button icon="link" disabled={busy} onclick={share}>{busy ? 'Link wird angelegt …' : 'Link für den Radcomputer'}</Button>
   {/if}
   {#if problem}<p role="alert" class="problem">{problem}</p>{/if}
-  <p class="soft">Der Link legt diese Datei auf den Server. Dort gilt er 30 Tage, für alle, die ihn haben.</p>
+  <p class="soft">Der Link legt diese Datei auf den Server. Dort gilt er 30 Tage, für alle, die ihn haben. Eine geöffnete Datei, die du nicht geändert hast, geht unverändert mit, auch mit Zeiten und Trainingsdaten.</p>
 </Sheet>
 
 <style>

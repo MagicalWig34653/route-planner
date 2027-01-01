@@ -4,6 +4,16 @@ Neueste oben. Jede Zeile: was gilt, warum, wann.
 
 | Datum | Entscheidung | Grund |
 |---|---|---|
+| 01.01.2027 | Hinzufügen und Kopieren im Trainingskalender tragen eine Kennung. Kommt die Antwort nicht an, sagt die App, dass es geklappt haben kann; ein neuer Versuch legt nichts doppelt an | Unterwegs reißt die Verbindung oft ab. Wer dann noch einmal tippt, will ein Training und nicht zwei |
+| 01.01.2027 | Was im Trainingsformular steht, liegt auf dem Gerät, bis es gesichert ist; Abmelden löscht es. Ansicht und Tag des Kalenders überstehen das Neuladen | Das Handy beendet Apps im Hintergrund. Niemand soll Schritte zweimal eintippen |
+| 01.01.2027 | Trainings und Vorlagen liegen in einer Tabelle; eine Vorlage ist ein Training ohne Tag. Einplanen heißt kopieren, spätere Änderungen an der Vorlage ändern Geplantes nicht | Gleicher Inhalt, gleiche Seiten, gleiche Regeln. Niemand soll sich durch eine Änderung an der Vorlage die Woche verstellen |
+| 01.01.2027 | Verschieben geht immer, auch wenn jemand anderes den Inhalt gerade geändert hat. Beim Inhalt gilt: wer eine alte Fassung sichern will, erfährt das und wählt | Ein Tag kann kaum in Konflikt stehen, Schritte und Notizen schon. Sonst überschriebe eine KI unbemerkt, was am Handy geschrieben wurde |
+| 01.01.2027 | „Woche kopieren“ legt dazu und ersetzt nichts; Verschieben und Kopieren lassen sich direkt danach zurücknehmen | So geht nie etwas verloren |
+| 01.01.2027 | Belastung = Minuten mal Bereich (1 bis 5), Bereiche in Worten (ganz locker bis hart), ohne Puls oder Watt | Geht ohne Messgerät und ohne Trainer und lässt sich in einem Satz erklären. Puls und Watt kommen mit den Fahrtdaten in einer späteren Stufe |
+| 01.01.2027 | Sechs fertige Trainings gibt es für alle; sie liegen im Programm, nicht im Konto | Wer ohne Trainer beginnt, hat sofort etwas zum Einplanen. Unter „Vorlagen“ steht nur Eigenes |
+| 01.01.2027 | Wird eine Route gelöscht, bleibt das Training; ohne Schritte ist seine Dauer dann offen | Ein Plan darf nicht verschwinden, weil jemand Routen aufräumt |
+| 01.01.2027 | Karte, Routen und Training sind unten (breit: oben) verbunden; auf der Karte führt ein eigener Knopf zum Training | Die Karte braucht ihren Platz, auf den Seiten soll der Wechsel einen Tipp dauern. Heute ist durch einen gefüllten Kreis am Tag markiert statt durch eine dunkle Karte wie im Entwurf, damit die Farben der Bereiche lesbar bleiben |
+| 01.01.2027 | Der Kalender braucht eine Verbindung | Der Plan wird auf mehreren Geräten und von einer KI geändert; eine Fassung ohne Netz müsste zusammengeführt werden. Kommt, wenn es jemand vermisst |
 | 01.01.2027 | Das Formular für Admins heißt „Angaben zum Betreiber“, die Seite für alle „Betreiber und Datenschutz“ | Derselbe Name führte auf „Server verwalten“ an zwei Ziele |
 | 01.01.2027 | Ohne Angaben nennt die Seite keine Person als verantwortlich und verweist auf keine Adresse, die fehlt | Wer den Link weitergibt, betreibt den Server meist nicht |
 | 01.01.2027 | „Betreiber und Datenschutz“ und „Über diese App“ sind zwei Seiten ohne Konto. Die Links stehen am Ende jeder Seite, der Ausfahrten und unter „Mehr anzeigen“ auf der Karte | Wer Daten eingibt, soll vorher sehen, wer sie bekommt. Ein gemeinsames Ende statt eigener Knöpfe je Seite |

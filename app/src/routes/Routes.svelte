@@ -96,7 +96,7 @@
   }
 </script>
 
-<Page title="Routen" need="account" wide>
+<Page title="Routen" need="account" wide tabs>
   {#snippet corner()}<Button look="plain" icon="group" onclick={() => navigate('/groups')}>Gruppen</Button><Button look="plain" icon="person" onclick={() => navigate('/account')}>Konto</Button>{/snippet}
   {#snippet actions()}<Button look="main" icon="plus" onclick={startNew}>Neue Route</Button>{/snippet}
   <Loaded load={loadShelf}>
@@ -262,7 +262,7 @@
   .list button, .list a { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; }
   .list .text { flex: 1 1 8rem; }
   .list .picture { flex: 0 0 6.5rem; }
-  .chosen { position: sticky; bottom: calc(0.8rem + env(safe-area-inset-bottom)); justify-self: center; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.7rem 0.9rem; border-radius: var(--radius-pill); background: var(--selected); color: var(--on-selected); box-shadow: var(--shadow); }
+  .chosen { position: sticky; bottom: calc(0.8rem + var(--docked, 0rem) + env(safe-area-inset-bottom)); justify-self: center; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.7rem 0.9rem; border-radius: var(--radius-pill); background: var(--selected); color: var(--on-selected); box-shadow: var(--shadow); }
   .chosen b { padding: 0 0.4rem; }
   @media (max-width: 480px) { .chosen b { flex: 1 0 100%; text-align: center; } .chosen > :global(button) { padding: 0.35rem 0.75rem; } }
   @media (min-width: 900px) { .tiles { grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); } }

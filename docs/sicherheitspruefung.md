@@ -135,3 +135,12 @@ Eigene Durchsicht der neuen Wege. Die Tests stehen in `crates/server/tests/group
 
 Geprüft: Die Übersicht aller Touren zeigt nur Gruppen, in denen man Mitglied ist, und darin dieselben Touren wie die Gruppenseite. Eine neue Fassung schlägt nur vor, wer die Tour vorgeschlagen hat, in derselben Gruppe; dass eine wartet, sehen nur diese Person und die Verantwortlichen.
 
+
+## Nachtrag 01.01.2027: Trainingskalender
+
+Am Quelltext geprüft: Anfragen der App und Werkzeuge für KI rund um Trainings und Vorlagen. Keine Funde.
+
+- Jede Abfrage ist an das angemeldete Konto gebunden. Fremde Trainings und fremde Routen gelten als „gibt es nicht“ (`crates/server/tests/training.rs`, `nobody_gets_to_the_training_of_somebody_else`).
+- Eine KI, die nur ansehen darf, kann nichts anlegen, ändern oder löschen (`an_assistant_reads_and_changes_the_plan`).
+- Anzahl, Länge und Inhalt sind begrenzt; gleichzeitige Anfragen eines Kontos warten aufeinander, sodass die Grenzen halten.
+- Mit dem Konto verschwinden auch Trainings und Vorlagen. Wer alles mitnimmt, bekommt sie als Textdatei.
