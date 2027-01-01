@@ -17,12 +17,13 @@
 </a>
 
 <style>
-  a { display: flex; align-items: center; justify-content: space-between; gap: 0.7rem; min-height: 3.4rem; padding: 0.5rem 0.8rem; border-radius: 1rem; background: var(--fill); text-decoration: none; }
+  a { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 0.7rem; min-height: 3.4rem; padding: 0.5rem 0.8rem; border-radius: 1rem; background: var(--fill); text-decoration: none; }
   a:active { background: var(--fill-pressed); }
   @media (hover: hover) { a:hover { background: var(--fill-pressed); } }
-  .text { overflow-wrap: anywhere; hyphens: auto; }
+  .text { flex: 1 1 5.5rem; overflow-wrap: anywhere; hyphens: auto; }
+  .narrow .text { flex: none; }
   b { display: block; line-height: 1.2; }
   small { color: var(--ink-soft); font-size: 0.85rem; }
-  .narrow { flex-direction: column; align-items: stretch; gap: 0.4rem; padding: 0.5rem 0.6rem; font-size: 0.92rem; }
+  .narrow { flex-flow: column; align-items: stretch; gap: 0.4rem; padding: 0.5rem 0.6rem; font-size: 0.92rem; }
   .narrow > :global(span[aria-hidden]) { width: 100%; }
 </style>
