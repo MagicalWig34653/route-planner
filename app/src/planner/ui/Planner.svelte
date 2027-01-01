@@ -284,7 +284,7 @@
   .column, .tools { pointer-events: none; }
   .column > :global(*), .tools > :global(*) { pointer-events: auto; }
   .over { position: absolute; left: 0; right: 0; pointer-events: none; }
-  @container (max-height: 30rem) { .bottom { z-index: 3; } } /* very large text: the message matters more than the buttons */
+  @container (max-height: 44.7rem) { .bottom { z-index: 3; } } /* little height (small phone, large text): a message can reach up to the buttons and lies over them until closed */
   /* beside the column of map buttons, which reaches down this far when the sheet below is tall */
   .notice { padding: 0 4.8rem 0.7rem 0.8rem; }
   @container (max-height: 44.7rem) { .notice { padding-right: 8.2rem; } } /* two columns of buttons there */
