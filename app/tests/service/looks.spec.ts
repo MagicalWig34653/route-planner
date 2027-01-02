@@ -445,6 +445,53 @@ test.describe('a fresh server without map data', () => {
   });
 });
 
+test('groups, a group and a tour', async ({ service, mara, person }) => {
+  test.slow();
+  const tom = await person(), { page } = mara;
+  await invite(mara, tom, 'Tom', 'tom@example.org');
+  await page.goto(`${service.url}/groups`);
+  await expect(page.getByText('Noch keine Gruppe')).toBeVisible();
+  await look(mara, '23-groups-empty');
+  await page.getByRole('button', { name: 'Neue Gruppe' }).click();
+  await look(mara, '24-group-new');
+  const { id } = await call(page, 'POST', '/api/groups', { name: 'Feierabendrunde Wernigerode und Umgebung', description: 'Dienstags um sechs am Bahnhof.\nGemütlich, niemand bleibt zurück.', join: 'request' });
+  await tom.page.goto(`${service.url}/group#id=${id}`);
+  await expect(tom.page.getByRole('button', { name: 'Anfrage senden' })).toBeVisible();
+  await look(tom, '25-group-outside');
+  await call(tom.page, 'POST', `/api/groups/${id}/join`, {});
+  await tom.page.reload();
+  await expect(tom.page.getByText('Deine Anfrage wartet')).toBeVisible();
+  await look(tom, '26-group-asked');
+  await page.goto(`${service.url}/group#id=${id}`);
+  await expect(page.getByText('Tom möchte beitreten')).toBeVisible();
+  await look(mara, '27-group-request');
+  const [request] = (await call(page, 'GET', `/api/groups/${id}`)).requests;
+  await call(page, 'POST', `/api/groups/${id}/requests/${request.id}`, { accept: true });
+  await call(page, 'POST', `/api/groups/${id}/folders`, { name: 'Lange Runden am Wochenende' });
+  await call(page, 'POST', `/api/groups/${id}/folders`, { name: 'Sommer' });
+  const route = await call(tom.page, 'POST', '/api/routes', drawing(1, 'Große Runde über Hasserode'));
+  const tour = await call(tom.page, 'POST', `/api/groups/${id}/tours`, { route_id: route.id, name: 'Große Runde über Hasserode', meeting_point: 'Bahnhof Wernigerode-Hasserode', at_m: 8000 });
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Wartet auf dich' })).toBeVisible();
+  await look(mara, '28-group-waiting');
+  // On a phone the folders of a group stay one row that scrolls.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(async () => (await page.getByRole('group', { name: 'Ordner' }).boundingBox())?.height ?? Infinity).toBeLessThan(70);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole('button', { name: 'Gruppe verwalten' }).click();
+  await look(mara, '29-group-manage');
+  await page.goto(`${service.url}/group#tour=${tour.id}`);
+  await expect(page.getByRole('button', { name: 'Freigeben' })).toBeVisible();
+  await expect(page.locator('.ride-mark')).toBeVisible({ timeout: 30_000 });
+  await look(mara, '30-tour-waiting');
+  await page.getByRole('button', { name: 'Zurückgeben' }).click();
+  await look(mara, '31-tour-return');
+  await call(page, 'POST', `/api/tours/${tour.id}/approve`, {});
+  await page.goto(`${service.url}/groups`);
+  await expect(page.getByRole('link', { name: /Feierabendrunde/ })).toBeVisible();
+  await look(mara, '32-groups');
+});
+
 test('finding a round: asking, searching, the proposals and no wishes', async ({ service, mara }) => {
   test.setTimeout(300_000);
   const { page } = mara;

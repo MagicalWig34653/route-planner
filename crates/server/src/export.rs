@@ -1,6 +1,7 @@
 //! Everything of an account to take along: each route as a GPX file in its folder, the training, and what is known about the person.
 
 use crate::error::{Error, Result};
+use crate::groups;
 use crate::routes;
 use crate::sessions::SignedIn;
 use crate::training;
@@ -106,6 +107,7 @@ async fn write(
             .bind(user.id)
             .fetch_one(&app.db)
             .await?;
+    let groups = groups::names_of(&app.db, user.id).await?;
     let wishes: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM ai_wishes WHERE user_id = ?")
         .bind(user.id)
         .fetch_one(&app.db)
@@ -116,11 +118,16 @@ async fn write(
     zip.start_file("Konto.txt", options).map_err(failed)?;
     write!(
         zip,
-        "Dein Konto beim Routenplaner\r\n\r\nName: {}\r\nE-Mail: {}\r\nKonto seit: {since}\r\nRouten: {}\r\nOrdner: {}\r\nKI-Wünsche in den letzten 13 Monaten: {wishes}\r\n",
+        "Dein Konto beim Routenplaner\r\n\r\nName: {}\r\nE-Mail: {}\r\nKonto seit: {since}\r\nRouten: {}\r\nOrdner: {}\r\nGruppen: {}\r\nKI-Wünsche in den letzten 13 Monaten: {wishes}\r\n",
         user.name,
         user.email,
         all.len(),
-        folders.len()
+        folders.len(),
+        if groups.is_empty() {
+            "keine".into()
+        } else {
+            groups.join(", ")
+        }
     )
     .map_err(failed)?;
     if let Some(text) = training::as_text(&app.db, user.id).await? {

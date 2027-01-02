@@ -80,7 +80,7 @@ async fn remove(
             "Dein Konto, deine Routen, Ausfahrten und Trainings werden gelöscht. Bitte bestätige das.",
         );
     }
-    accounts::delete(&app, me.user.id).await?;
+    accounts::delete(&app, me.user.id, true).await?;
     mail::notify(
         &app,
         me.user.email,

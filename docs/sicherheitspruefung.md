@@ -99,6 +99,42 @@ Außerdem gefunden, kein Sicherheitsproblem: Schlug beim Speichern für ohne Net
 
 Von den oben „ohne eigenen Test“ geführten Behebungen haben jetzt Tests: Gelöschtes wird nicht zurückgeschrieben (`keep.test.ts`), ohne Anmeldung hört das Nachfragen auf und Entfernte verlieren ihre Kopie (`together.spec.ts`), 100 Zusagen je Ausfahrt und Tag (`rides.rs`), höchstens 10.000 Punkte (`rides.rs` im Quelltext). Weiter ohne Test: alte Ausfahrten werden vom Gerät gelöscht.
 
+## Nachtrag 31.12.2026: Gruppen
+
+Gezielte Prüfung der Rechte an Gruppen und Touren: eigene Durchsicht und ein zweiter Prüfer, der nur den Quelltext las. Keine Lücke, durch die jemand mehr sieht oder ändert, als die Rolle erlaubt. Die Tests stehen in `crates/server/tests/groups.rs` und `app/tests/service/groups.spec.ts`.
+
+| Stufe | Fund | Behoben durch |
+|---|---|---|
+| Mittel | Der vorausgefüllte Name einer Tour kam von der Route und konnte die Straße des Starts enthalten | Der Name wird neu eingegeben |
+| Mittel | Ein Treffpunkt ohne Ortsnamen hieß „An der Strecke, km 2“ und verriet den Abstand zum Start | Er heißt „Punkt an der Strecke“ |
+| Niedrig | Eine KI konnte ohne Rückfrage Text für alle sichtbar machen (Gruppe anlegen, Tour zurückgeben) | Beides verlangt eine Rückfrage |
+| Niedrig | War die einzige verantwortliche Person gesperrt und allein, konnten weiter Leute in eine führungslose Gruppe kommen | Beitreten wird abgelehnt |
+| Niedrig | Überschneiden sich die Kreise um Start und Ziel, konnte das Ende der Kopie wieder in einem liegen | Gekürzt wird, bis beide eingehalten sind (ohne eigenen Test) |
+
+### Bewusst so
+
+- Führt eine Strecke nach dem Treffpunkt noch einmal am Zuhause vorbei, zeigt die Kopie diese Stelle wie jede andere (wie bei Ausfahrten).
+- Die Enden vieler Touren derselben Person liegen auf einem Kreis, dessen Mitte höchstens 250 m neben dem Zuhause liegt (wie bei Ausfahrten).
+- Wer aus einer Gruppe entfernt wird, kommt mit einem noch gültigen Link oder in eine offene Gruppe wieder hinein. Eine Sperrliste gibt es nicht; die App sagt es beim Entfernen.
+- Was der Name einer Tour oder eines Treffpunkts verrät, liegt in der Hand der Person, die ihn schreibt.
+
+### Nicht geprüft
+
+- iPhone und Safari (WebKit startet auf der Prüfmaschine nicht), echte Geräte, echte Domain mit HTTPS.
+- Das Image und die Deploy-Prüfungen (kein Docker).
+- Gleichzeitiges Kontolöschen und Verlassen unter Last.
+
+## Nachtrag 01.01.2027: Gruppen „Nur mit Einladungslink“, neue Fassungen, Übersicht
+
+Eigene Durchsicht der neuen Wege. Die Tests stehen in `crates/server/tests/groups.rs`.
+
+| Stufe | Fund | Behoben durch |
+|---|---|---|
+| Mittel | Gruppen „Nur mit Einladungslink“ standen für alle Konten in der Liste | Sie sieht nur, wer dabei ist, angefragt hat oder den Link öffnet |
+| Niedrig | „Verlassen“ verriet Außenstehenden, ob es eine Gruppe gibt | Ohne Platz oder Anfrage heißt die Antwort „gibt es nicht“ |
+
+Geprüft: Die Übersicht aller Touren zeigt nur Gruppen, in denen man Mitglied ist, und darin dieselben Touren wie die Gruppenseite. Eine neue Fassung schlägt nur vor, wer die Tour vorgeschlagen hat, in derselben Gruppe; dass eine wartet, sehen nur diese Person und die Verantwortlichen.
+
 ## Nachtrag 31.12.2026: Runde finden, KI-Grenze und ihre Rechte
 
 Eigene Prüfung durch die bauende Sitzung am Quelltext, keine unabhängigen Prüfer. Tests: `crates/server/tests/rounds.rs`.

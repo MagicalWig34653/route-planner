@@ -53,6 +53,15 @@ Results: [docs/measurements/stage-0.md](docs/measurements/stage-0.md). Decisions
 [docs/entscheidungen.md](docs/entscheidungen.md). Security review of sign-in and rights (in German):
 [docs/sicherheitspruefung.md](docs/sicherheitspruefung.md).
 
+## Groups
+
+People with an account can found a group. Somebody joins at once, after a leader agreed, or only through an invitation
+link; whoever is outside sees name, description and number of members, nothing else. Members propose one of their routes
+from a meeting point; a leader approves it or gives it back with a reason, and only then the group sees it. The group gets
+a copy from the meeting point on, without the surroundings of where the route starts and ends. Leaders sort tours into
+folders of the group. Assistants can do all of it with the rights of the account, and ask before they approve, delete or
+let somebody in.
+
 ## Run the app
 
 ```sh

@@ -56,15 +56,22 @@ impl fmt::Debug for RangeSource {
 
 impl RangeSource {
     pub fn new(fetcher: Arc<dyn RangeFetcher>) -> Self {
-        Self { fetcher, files: Mutex::default(), squares: Mutex::default() }
+        Self {
+            fetcher,
+            files: Mutex::default(),
+            squares: Mutex::default(),
+        }
     }
 }
 
 impl SegmentSource for RangeSource {
     fn open_segment(&self, base_name: &str) -> Result<Option<Arc<dyn SegmentReader>>> {
         Ok(self.fetcher.size(base_name).map(|size| {
-            Arc::new(RangeReader { name: base_name.to_owned(), size, fetcher: Arc::clone(&self.fetcher) })
-                as Arc<dyn SegmentReader>
+            Arc::new(RangeReader {
+                name: base_name.to_owned(),
+                size,
+                fetcher: Arc::clone(&self.fetcher),
+            }) as Arc<dyn SegmentReader>
         }))
     }
 
@@ -72,7 +79,11 @@ impl SegmentSource for RangeSource {
         Vec::new()
     }
 
-    fn open_physical_file(&self, base_name: &str, version: Option<i16>) -> Result<Option<Arc<PhysicalFile>>> {
+    fn open_physical_file(
+        &self,
+        base_name: &str,
+        version: Option<i16>,
+    ) -> Result<Option<Arc<PhysicalFile>>> {
         if let Some(known) = self.files.lock().unwrap().get(base_name) {
             return Ok(known.clone());
         }
@@ -80,19 +91,28 @@ impl SegmentSource for RangeSource {
             Some(reader) => Some(Arc::new(PhysicalFile::open(reader, version)?)),
             None => None,
         };
-        self.files.lock().unwrap().insert(base_name.to_owned(), file.clone());
+        self.files
+            .lock()
+            .unwrap()
+            .insert(base_name.to_owned(), file.clone());
         Ok(file)
     }
 
-    fn open_osm_file(&self, lon_degree: i32, lat_degree: i32, version: Option<i16>) -> Result<Option<Arc<OsmFile>>> {
+    fn open_osm_file(
+        &self,
+        lon_degree: i32,
+        lat_degree: i32,
+        version: Option<i16>,
+    ) -> Result<Option<Arc<OsmFile>>> {
         let key = (lon_degree, lat_degree);
         if let Some(known) = self.squares.lock().unwrap().get(&key) {
             return Ok(known.clone());
         }
-        let square = match self.open_physical_file(&segment_base_name(lon_degree, lat_degree), version)? {
-            Some(file) => Some(Arc::new(OsmFile::open(&file, lon_degree, lat_degree)?)),
-            None => None,
-        };
+        let square =
+            match self.open_physical_file(&segment_base_name(lon_degree, lat_degree), version)? {
+                Some(file) => Some(Arc::new(OsmFile::open(&file, lon_degree, lat_degree)?)),
+                None => None,
+            };
         self.squares.lock().unwrap().insert(key, square.clone());
         Ok(square)
     }

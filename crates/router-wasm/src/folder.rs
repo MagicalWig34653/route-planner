@@ -22,7 +22,10 @@ fn read_part(path: &Path, offset: u64, buf: &mut [u8]) -> std::io::Result<()> {
     let mut at = file.stream_position()?;
     let end = offset + buf.len() as u64;
     for range in header["ranges"].as_array().into_iter().flatten() {
-        let (start, count) = (range[0].as_u64().unwrap_or(0), range[1].as_u64().unwrap_or(0));
+        let (start, count) = (
+            range[0].as_u64().unwrap_or(0),
+            range[1].as_u64().unwrap_or(0),
+        );
         let (from, to) = (offset.max(start), end.min(start + count));
         if from < to {
             file.seek(SeekFrom::Start(at + from - start))?;
@@ -56,6 +59,9 @@ impl RangeFetcher for Folder {
             file.seek(SeekFrom::Start(offset))?;
             file.read_exact(buf)
         };
-        read().map_err(|e| MapAccessError::CorruptFile { file: name.to_owned(), detail: e.to_string() })
+        read().map_err(|e| MapAccessError::CorruptFile {
+            file: name.to_owned(),
+            detail: e.to_string(),
+        })
     }
 }

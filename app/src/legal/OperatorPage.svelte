@@ -60,12 +60,17 @@
         <p>Sagst du bei einer Ausfahrt zu, speichert der Server deinen Namen, die gewählte Länge und deinen Treffpunkt auf der Strecke. Das sehen alle, die den Link haben. Dein genauer Start bleibt auf deinem Gerät. Mit „Ich komme nicht mit“ löschst du deine Zusage. Geht das nicht mehr, schreib {reach}.</p>
       </Section>
 
+      <Section title="Gruppen">
+        <p>Jedes Konto auf diesem Server sieht von jeder Gruppe Name, Beschreibung, Mitgliederzahl und wie man hineinkommt. Gruppen „Nur mit Einladungslink“ sehen nur ihre Mitglieder und wer ihren Link öffnet. Trittst du bei oder fragst an, speichert der Server das. Die Mitglieder sehen deinen Namen, eine Anfrage sehen die Verantwortlichen.</p>
+        <p>Schlägst du eine Tour vor, speichert der Server eine Kopie deiner Strecke ab dem Treffpunkt mit Name, Treffpunkt, Radart, Länge, Höhenmetern und Fahrzeit, ohne die Gegend um Anfang und Ende deiner Route. Führt die Strecke unterwegs noch einmal dort vorbei, ist das zu sehen. Bis zur Freigabe sehen die Tour nur du und die Verantwortlichen, auch den Grund einer Rückgabe. Danach sehen sie alle Mitglieder, auch spätere.</p>
+      </Section>
+
       <Section title="Schutz vor Missbrauch">
         <p>Damit niemand Anmeldungen durchprobiert oder den Server überlastet, zählt der Server Versuche. Er speichert dafür nicht deine Internetadresse, sondern einen daraus gebildeten Prüfwert, höchstens einen Tag und bei Links für den Radcomputer 30 Tage.</p>
       </Section>
 
       <Section title="Warum wir das dürfen">
-        <p>Konto, Routen, Training, Links und Ausfahrten: damit du die Funktionen nutzen kannst, die du selbst auswählst (Art. 6 Abs. 1 Buchst. b DSGVO).</p>
+        <p>Konto, Routen, Training, Links, Ausfahrten und Gruppen: damit du die Funktionen nutzen kannst, die du selbst auswählst (Art. 6 Abs. 1 Buchst. b DSGVO).</p>
         <p>Schutz vor Missbrauch, Hinweise auf fremde Anmeldungen{server.has_feedback ? ', Sicherungen und Rückmeldungen' : ' und Sicherungen'}: unser berechtigtes Interesse an einem sicheren Dienst, der besser wird (Art. 6 Abs. 1 Buchst. f DSGVO).</p>
         <p>Name und E-Mail-Adresse brauchst du für ein Konto, sonst nichts. Ohne Konto kannst du trotzdem planen.</p>
       </Section>
@@ -80,7 +85,7 @@
           {/if}
           {#if server.has_ai}<li><b>Wünsche bei „Runde finden“:</b> Dein Wunschtext und die Namen der Orte im Umkreis gehen an Anthropic in den USA, außerhalb der EU. Dein Name und dein Standort gehen nicht mit. Ohne Wunsch, nur mit den Knöpfen, geht nichts dorthin.</li>{/if}
           <li><b>Satellitenbilder:</b> Schaltest du sie ein, lädt dein Browser sie direkt von EOX in Österreich. EOX sieht dabei deine Internetadresse und den Kartenausschnitt.</li>
-          <li><b>KI-Programme:</b> Verbindest du eines mit deinem Konto, bekommt sein Anbieter, was es nachschlägt. Das können auch Namen und Treffpunkte von Leuten sein, die bei dir mitfahren. Verbindet die Verwaltung des Servers eines, kann es auch Namen und E-Mail-Adressen aller Konten sehen.
+          <li><b>KI-Programme:</b> Verbindest du eines mit deinem Konto, bekommt sein Anbieter, was es nachschlägt. Das können auch Namen und Treffpunkte von Leuten sein, die bei dir mitfahren, und Namen und Touren aus deinen Gruppen. Verbindet die Verwaltung des Servers eines, kann es auch Namen und E-Mail-Adressen aller Konten sehen.
             {#if o.admin_assistants}Die Verwaltung benutzt: {o.admin_assistants}.
             {:else if server.has_admin_assistant}Die Verwaltung hat eines verbunden. Der Anbieter ist {OPEN}.
             {:else}Zurzeit ist dort keines verbunden.{/if}</li>
@@ -91,6 +96,8 @@
       <Section title="Wie lange">
         <ul>
           <li><b>Konto, Routen und bekannte Länder:</b> bis du dein Konto löschst</li>
+          <li><b>Mitgliedschaft in Gruppen und nicht freigegebene Vorschläge:</b> bis du die Gruppe verlässt oder dein Konto löschst</li>
+          <li><b>Touren in Gruppen:</b> Freigegebene Touren bleiben in der Gruppe, auch wenn du sie verlässt, bis jemand sie löscht oder du dein Konto löschst. Name, Beschreibung und Ordner einer Gruppe bleiben, solange noch jemand in ihr ist.</li>
           <li><b>Angemeldete Geräte und KI-Verbindungen:</b> bis du sie beendest, sonst 400 Tage nach der letzten Nutzung</li>
           <li><b>Ausfahrten mit allen Zusagen:</b> 14 Tage nach dem Start der Ausfahrt</li>
           <li><b>Wünsche bei „Runde finden“:</b> Zeitpunkt, Verbrauch und Kosten 13 Monate</li>

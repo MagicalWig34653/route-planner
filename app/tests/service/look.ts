@@ -32,6 +32,8 @@ export async function look(person: Person, name: string, within?: string) {
       await page.waitForTimeout(150); // colours pass from element to element
       const tall = await page.evaluate(() => (document.querySelector('dialog[open]') ? 0 : ([...document.querySelectorAll('.page')].at(-1)?.scrollHeight ?? 0)));
       await page.setViewportSize({ width, height: Math.max(height, tall) });
+      // A map draws anew after a change of colours: the picture waits until its lines are there.
+      await expect(page.locator('[data-map=loading]')).toHaveCount(0, { timeout: 30_000 });
       await page.screenshot({ path: `${process.env.SHOTS}/${name}-${width}-${colorScheme}.png`, animations: 'disabled' });
     }
   }

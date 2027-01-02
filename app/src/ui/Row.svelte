@@ -4,12 +4,12 @@
   import Icon, { type IconName } from './Icon.svelte';
   import { follow } from './views.svelte';
 
-  interface Props { icon?: IconName; title: string; text?: string; href?: string; onclick?: () => void; label?: string; children?: Snippet }
-  let { icon, title, text, href, onclick, label, children }: Props = $props();
+  interface Props { icon?: IconName; /** instead of the icon */ picture?: Snippet; title: string; text?: string; href?: string; onclick?: () => void; label?: string; children?: Snippet }
+  let { icon, picture, title, text, href, onclick, label, children }: Props = $props();
 </script>
 
 {#snippet content()}
-  {#if icon}<Icon name={icon} />{/if}
+  {#if picture}<span class="thumb">{@render picture()}</span>{:else if icon}<Icon name={icon} />{/if}
   <span class="text"><b>{title}</b>{#if text}<small class="soft">{text}</small>{/if}</span>
 {/snippet}
 
@@ -32,4 +32,5 @@
   .text { flex: 1 1 9rem; overflow-wrap: anywhere; }
   small { display: block; }
   li > :global(svg), a > :global(svg), button > :global(svg) { flex: none; }
+  .thumb { flex: none; width: 4.5rem; }
 </style>
