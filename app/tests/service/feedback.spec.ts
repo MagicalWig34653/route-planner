@@ -6,7 +6,7 @@ import { expect, invite, onMap, openAccount, test } from './service';
 import { openTodolino } from './todolino';
 
 test('feedback becomes a card with what was shown before sending', async ({ service, person, mara }) => {
-  test.slow();
+  test.setTimeout(420_000); // pictures of many states, each waiting for its map
   const todolino = await openTodolino();
   const { page } = mara;
   const button = page.getByRole('button', { name: 'Rückmeldung geben' });
