@@ -54,6 +54,12 @@ COPY --from=app /src/app/bundled-packages.json ./app/
 RUN --mount=type=cache,target=/usr/local/cargo/registry,id=route-planner-licenses-registry --mount=type=cache,target=/usr/local/cargo/git,id=route-planner-licenses-git \
     python3 tools/licenses/collect.py /out
 
+# All files the service serves. Built once for both platforms: the routing engine is not byte identical across build
+# machines, so CI exports this stage and hands it to the build of each platform (--build-context web=DIR).
+FROM scratch AS web
+COPY --from=app /src/app/dist /
+COPY --from=licenses /out/ /
+
 # 5) The service: always built on the build platform, cross compiled for the other one
 FROM --platform=$BUILDPLATFORM rust:1-bookworm AS build
 ARG TARGETPLATFORM
@@ -87,9 +93,8 @@ LABEL org.opencontainers.image.source="https://github.com/MagicalWig34653/route-
       org.opencontainers.image.licenses="AGPL-3.0-only" \
       org.opencontainers.image.revision="$REVISION"
 COPY --from=build /route-planner /usr/local/bin/route-planner
-COPY --from=app /src/app/dist /usr/share/route-planner/app
+COPY --from=web / /usr/share/route-planner/app/
 COPY --from=countries /out/ /usr/share/route-planner/
-COPY --from=licenses /out/ /usr/share/route-planner/app/
 COPY LICENSE /usr/share/route-planner/
 # The cache is the only place the service writes to.
 COPY --from=build --chown=nonroot:nonroot /empty /cache
