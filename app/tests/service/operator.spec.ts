@@ -10,17 +10,19 @@ const LINK = 'Betreiber und Datenschutz', ABOUT = 'Über diese App';
 /** For review: what this phone or computer shows at the moment, light and dark. */
 async function pictures(page: Page, name: string) {
   if (!process.env.SHOTS) return;
+  // A machine without a graphics card can take long to hand out a picture of the map.
+  const timeout = 60_000;
   for (const colorScheme of ['dark', 'light'] as const) {
     await page.emulateMedia({ colorScheme });
     // The map takes its new colours piece by piece: done when nothing has changed for a while.
     let before = '', same = 0;
     for (let i = 0; i < 20 && same < 3; i++) {
       await page.waitForTimeout(1000);
-      const now = (await page.screenshot({ animations: 'disabled' })).toString('base64');
+      const now = (await page.screenshot({ animations: 'disabled', timeout })).toString('base64');
       same = now === before ? same + 1 : 0;
       before = now;
     }
-    await page.screenshot({ path: `${process.env.SHOTS}/${name}-${test.info().project.name}-${colorScheme}.png`, animations: 'disabled' });
+    await page.screenshot({ path: `${process.env.SHOTS}/${name}-${test.info().project.name}-${colorScheme}.png`, animations: 'disabled', timeout });
   }
 }
 
