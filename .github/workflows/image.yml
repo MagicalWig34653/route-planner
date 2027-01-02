@@ -32,8 +32,27 @@ jobs:
           curl -fsSI "$source/main/deploy/common/MANIFEST.sha256" >/dev/null || ref=483ad9335b3fdd013a51a6f7ccea4ece41565f14
           DEPLOY_COMMON_SOURCE="$source/$ref/deploy/common" sh deploy/common/check-drift.sh
 
-  smoke:
+  # Once for both platforms, see the stage `web` in the Dockerfile.
+  web:
     needs: scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          docker buildx create --use --driver docker-container >/dev/null
+          docker buildx build --target web --output "type=local,dest=$RUNNER_TEMP/web" .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-app
+          path: ${{ runner.temp }}/web
+          if-no-files-found: error
+          retention-days: 3
+
+  smoke:
+    needs: web
     strategy:
       fail-fast: false
       matrix:
@@ -49,10 +68,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-app
+          path: ${{ runner.temp }}/web
       - name: Build
         run: |
           docker buildx create --use --driver docker-container >/dev/null
-          docker buildx build --load --provenance=false --build-arg "REVISION=$GITHUB_SHA" -t route-planner:ci .
+          docker buildx build --load --provenance=false --build-context "web=$RUNNER_TEMP/web" --build-arg "REVISION=$GITHUB_SHA" -t route-planner:ci .
+      - name: List the app files in the image
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          id=$(docker create route-planner:ci)
+          docker cp "$id:/usr/share/route-planner/app" "$RUNNER_TEMP/app"
+          docker rm "$id" >/dev/null
+          (cd "$RUNNER_TEMP/app" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) >"app-files-$ARCH.txt"
+          [ -s "app-files-$ARCH.txt" ]
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-files-${{ matrix.arch }}
+          path: app-files-${{ matrix.arch }}.txt
+          retention-days: 3
       - name: Smoke with Docker Compose
         run: scripts/deploy-smoke.sh route-planner:ci
       - name: Smoke with Docker Swarm
@@ -66,7 +103,7 @@ jobs:
         run: |
           docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<<"$TOKEN"
           # The same builder and arguments as above, so this comes from its cache.
-          docker buildx build --provenance=false --build-arg "REVISION=$GITHUB_SHA" --metadata-file "$RUNNER_TEMP/meta.json" \
+          docker buildx build --provenance=false --build-context "web=$RUNNER_TEMP/web" --build-arg "REVISION=$GITHUB_SHA" --metadata-file "$RUNNER_TEMP/meta.json" \
             --output "type=image,name=$IMAGE,push-by-digest=true,name-canonical=true,push=true" .
           digest="$(jq -r '."containerimage.digest"' "$RUNNER_TEMP/meta.json")"
           # A base image that moved meanwhile would make another image than the one the smokes ran.
@@ -76,8 +113,20 @@ jobs:
             { echo "::error::The image to publish differs from the tested one. Run the workflow again."; exit 1; }
           echo "$ARCH=$digest" >>"$GITHUB_OUTPUT"
 
-  publish:
+  # A page from one replica asks another one for its files: both platforms must serve the very same ones.
+  same-app-files:
     needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: app-files-*
+          merge-multiple: true
+      - run: diff -u app-files-amd64.txt app-files-arm64.txt
+
+  publish:
+    needs: [smoke, same-app-files]
     if: inputs.publish
     runs-on: ubuntu-latest
     timeout-minutes: 10

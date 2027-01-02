@@ -4,6 +4,7 @@ Neueste oben. Jede Zeile: was gilt, warum, wann.
 
 | Datum | Entscheidung | Grund |
 |---|---|---|
+| 02.01.2027 | Die Web-App samt WASM und Lizenzseite wird je Lauf genau einmal gebaut (Stufe `web` im Dockerfile) und geht unverändert in beide Images. Die CI vergleicht die Dateien beider Architekturen, ohne Gleichheit wird nichts veröffentlicht | Das Rust-WASM ist je Bau-Rechner nicht bytegleich, dadurch hießen 36 von 90 Dateien je Architektur verschieden. Zwei Kopien hätten sich gegenseitig 404 geliefert |
 | 01.01.2027 | Der CI-Lauf der App-Tests darf 90 Minuten dauern. Neben „Alle Routen“ zählen die Touren der eigenen Gruppen mit | Mit Gruppen und Rundensuche zusammen reichten 45 und 60 Minuten nicht sicher. Die Zahl soll zu dem passen, was darunter steht |
 | 01.01.2027 | Läuft die Zeit der Rundensuche ab, ohne dass etwas gefunden ist, sagt die Meldung genau das und nennt keinen Belag als Grund | Nicht alles wurde geprüft; die alte Meldung behauptete Schotter, wo nur der Rechner langsam war |
 | 01.01.2027 | Café, Eis oder Wasser bleiben nach „Übernehmen“ am Punkt stehen, mit Name und Öffnungszeit, auch in gesicherten Routen und über MCP. Beim Verschieben des Punkts fallen sie weg. Gespeichert wird das als zweiter Teil hinter der Route | Der Stopp war der Wunsch. Die Fassung davor lehnt unbekannte Felder ab; so öffnet sie die Routen auch nach `--rollback` (ohne den Stopp) |
