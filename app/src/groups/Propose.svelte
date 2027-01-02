@@ -6,10 +6,10 @@
   import { loadManifest } from '../data/manifest';
   import { distance, length } from '../planner/heights';
   import type { LonLat } from '../planner/types';
-  import { length as far } from '../planner/words';
   import { nearestOnCourse, spotsAlong, type Spot } from '../rides/meeting';
   import RideMap from '../rides/RideMap.svelte';
   import { spotName } from '../rides/words';
+  import { spotChoice } from './words';
   import { loadShelf, type Full, type Route } from '../routes/kept.svelte';
   import Choice from '../ui/Choice.svelte';
   import Field from '../ui/Field.svelte';
@@ -160,7 +160,7 @@
         {:else if spots.length}
           <div class="map"><RideMap long={course} {marks} onpick={tap} /></div>
           <div class="spots">
-            <Choice label="Wo trefft ihr euch?" bind:value={() => chosen, choose} options={spots.map((spot, i) => ({ value: String(i), text: spot.kind === 'point' ? 'Punkt an der Strecke' : spotName(spot, spot.at_m), hint: `${far(spot.at_m)} nach deinem Start` }))} />
+            <Choice label="Wo trefft ihr euch?" bind:value={() => chosen, choose} options={spots.map((spot, i) => ({ value: String(i), ...spotChoice(spot) }))} />
           </div>
           <p class="soft">Du kannst auch auf die Strecke in der Karte tippen.</p>
           <Field label="Name des Treffpunkts" maxlength={100} bind:value={meeting} hint="Zum Beispiel „Parkplatz am Waldrand“. Liest die ganze Gruppe." error={task.field('meeting_point')} />
