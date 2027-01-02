@@ -56,6 +56,8 @@ struct Facts {
     has_s3: bool,
     has_feedback: bool,
     has_admin_assistant: bool,
+    /// Wishes for rounds are read by an AI of somebody else, not by the stand-in.
+    has_ai: bool,
 }
 
 async fn facts(app: &App) -> Result<Facts> {
@@ -69,6 +71,7 @@ async fn facts(app: &App) -> Result<Facts> {
         has_s3: storage::connection(&app.db).await?.is_some(),
         has_feedback: feedback::is_set_up(app).await?,
         has_admin_assistant: assistants > 0,
+        has_ai: app.config.ai_key.is_some(),
     })
 }
 

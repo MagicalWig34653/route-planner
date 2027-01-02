@@ -3,12 +3,13 @@
 
 use crate::error::{Error, Result, invalid};
 use base64::{Engine, engine::general_purpose::STANDARD};
-use flate2::{Compression, read::GzDecoder, write::GzEncoder};
+use flate2::{Compression, bufread::GzDecoder, write::GzEncoder};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::io::{Read, Write};
 
 pub const MAX_NAME: usize = 100;
+pub const MAX_HOURS: usize = 300;
 const MAX_POINTS: usize = 2_000;
 const MAX_COORDINATES: usize = 300_000;
 const MAX_WAYPOINTS: usize = 5_000;
@@ -63,6 +64,28 @@ pub struct Plan {
 pub struct Point {
     pub id: String,
     pub at: (f64, f64),
+    /// The café, ice or water this point was put there for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stop: Option<PointStop>,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct PointStop {
+    pub name: String,
+    /// As entered in OpenStreetMap; none when nobody has.
+    pub opening_hours: Option<String>,
+}
+
+impl PointStop {
+    fn is_sound(&self) -> bool {
+        let clean = |text: &str, most| text.chars().count() <= most && !text.chars().any(is_unseen);
+        clean(&self.name, MAX_NAME)
+            && self
+                .opening_hours
+                .as_deref()
+                .is_none_or(|h| clean(h, MAX_HOURS))
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq)]
@@ -229,6 +252,23 @@ impl Original {
     }
 }
 
+fn gzip(value: &impl Serialize) -> Result<Vec<u8>> {
+    let mut gzip = GzEncoder::new(Vec::new(), Compression::default());
+    let failed = |e: std::io::Error| Error::Internal(format!("gzip: {e}"));
+    gzip.write_all(&serde_json::to_vec(value)?)
+        .map_err(failed)?;
+    gzip.finish().map_err(failed)
+}
+
+/// Reads one gzip member and leaves what follows it in `packed`.
+fn gunzip<T: serde::de::DeserializeOwned>(packed: &mut &[u8]) -> Result<T> {
+    let mut json = Vec::new();
+    GzDecoder::new(packed)
+        .read_to_end(&mut json)
+        .map_err(|e| Error::Internal(format!("stored route: {e}")))?;
+    Ok(serde_json::from_slice(&json)?)
+}
+
 impl Drawing {
     /// Refuses what the app would never send.
     pub fn check(&mut self) -> Result<()> {
@@ -245,6 +285,9 @@ impl Drawing {
         let sound = (2..=MAX_POINTS).contains(&points.len())
             && legs.len() == points.len() - usize::from(!closed)
             && points.iter().all(|p| on_earth(p.at.0, p.at.1))
+            && points
+                .iter()
+                .all(|p| p.stop.as_ref().is_none_or(PointStop::is_sound))
             && unique(points.iter().map(|p| p.id.as_str()))
             && unique(legs.iter().map(|l| l.id.as_str()))
             && self.lines.len() == legs.len()
@@ -319,23 +362,35 @@ impl Drawing {
         }
     }
 
+    /// The stored form. Readers before the stops refuse fields they do not know, and a server may be set back to
+    /// one of them: the stops follow as a second gzip member, which those readers pass over.
     pub fn pack(&self) -> Result<Vec<u8>> {
-        let mut gzip = GzEncoder::new(Vec::new(), Compression::default());
-        let failed = |e: std::io::Error| Error::Internal(format!("gzip: {e}"));
-        gzip.write_all(&serde_json::to_vec(self)?).map_err(failed)?;
-        let packed = gzip.finish().map_err(failed)?;
+        let mut bare = self.clone();
+        let stops: HashMap<String, PointStop> = bare
+            .plan
+            .points
+            .iter_mut()
+            .filter_map(|p| Some((p.id.clone(), p.stop.take()?)))
+            .collect();
+        let mut packed = gzip(&bare)?;
+        if !stops.is_empty() {
+            packed.extend(gzip(&stops)?);
+        }
         if packed.len() > MAX_PACKED {
             return Err(too_big());
         }
         Ok(packed)
     }
 
-    pub fn unpack(packed: &[u8]) -> Result<Self> {
-        let mut json = Vec::new();
-        GzDecoder::new(packed)
-            .read_to_end(&mut json)
-            .map_err(|e| Error::Internal(format!("stored route: {e}")))?;
-        Ok(serde_json::from_slice(&json)?)
+    pub fn unpack(mut packed: &[u8]) -> Result<Self> {
+        let mut drawing: Self = gunzip(&mut packed)?;
+        if !packed.is_empty() {
+            let mut stops: HashMap<String, PointStop> = gunzip(&mut packed)?;
+            for point in &mut drawing.plan.points {
+                point.stop = stops.remove(&point.id);
+            }
+        }
+        Ok(drawing)
     }
 
     /// The file for the bike computer, the same as exportGpx in app/src/planner/gpx.ts: an opened file that was
@@ -452,5 +507,45 @@ impl Shares {
             + self.gravel / gravel
             + self.unknown / unknown;
         (level / 1000.0 + climbed / 1500.0) * 60.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_stop_is_kept_and_a_version_without_stops_still_reads_the_route() {
+        let point = |id: &str, stop| Point {
+            id: id.to_owned(),
+            at: (10.0, 50.0),
+            stop,
+        };
+        let cafe = PointStop {
+            name: "Hofcafé".to_owned(),
+            opening_hours: Some("May-Oct".to_owned()),
+        };
+        let drawing = Drawing {
+            plan: Plan {
+                name: "Runde".to_owned(),
+                bike: Bike::Road,
+                avoid_big_roads: true,
+                points: vec![point("a", None), point("b", Some(cafe))],
+                legs: Vec::new(),
+                closed: false,
+                original: None,
+            },
+            lines: Vec::new(),
+        };
+        let packed = drawing.pack().unwrap();
+        let back = Drawing::unpack(&packed).unwrap();
+        assert_eq!(back.plan.points[1].stop.as_ref().unwrap().name, "Hofcafé");
+        assert!(back.plan.points[0].stop.is_none());
+        // What an older version does: it reads the first member only, and finds no field it does not know.
+        let mut old = String::new();
+        flate2::read::GzDecoder::new(&packed[..])
+            .read_to_string(&mut old)
+            .unwrap();
+        assert!(!old.contains("stop"), "{old}");
     }
 }

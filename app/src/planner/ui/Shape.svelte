@@ -4,15 +4,17 @@
   import Button from '../../ui/Button.svelte';
   import type { Planner } from '../planner.svelte';
 
-  let { planner, file }: { planner: Planner; /** opens a file, only while there is no route yet */ file: Snippet } = $props();
+  let { planner, file, onfind }: { planner: Planner; /** opens a file, only while there is no route yet */ file: Snippet; onfind: () => void } = $props();
   const { closed, points } = $derived(planner.plan);
 </script>
 
 <div class="shape">
+  {#if !points.length}<Button icon="spark" onclick={onfind}>Runde finden</Button>{/if}
   {#if points.length > 1}
     <Button role="switch" aria-checked={closed} icon={closed ? 'check' : 'loop'} onclick={() => planner.close(!closed)}>Zurück zum Start</Button>
   {:else}{@render file()}{/if}
   <Button role="switch" aria-checked={planner.drawing} aria-label="Von Hand zeichnen" icon={planner.drawing ? 'check' : 'pencil'} onclick={() => (planner.drawing = !planner.drawing)}>Zeichnen</Button>
+  {#if points.length}<Button icon="spark" onclick={onfind}>Runde finden</Button>{/if}
 </div>
 
 <style>

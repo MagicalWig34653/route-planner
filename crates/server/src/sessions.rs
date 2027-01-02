@@ -53,6 +53,10 @@ impl SignedIn {
         Ok(())
     }
 
+    pub fn is_assistant(&self) -> bool {
+        self.session_id == 0
+    }
+
     pub fn is_confirmed(&self) -> bool {
         self.is_confirmed == 1
     }

@@ -65,6 +65,14 @@ cd app && npm ci && npm run build:router && npm run build && npm run serve   # h
 Addresses the app asks for, all plain files with byte ranges: `/data/manifest.json`, `/data/map/*.pmtiles`, `/data/roads/*.rd5`,
 `/data/terrain/terrain.pmtiles`, `/data/search/*.idx.gz`.
 
+## Find a round
+
+"Runde finden" proposes rounds from where you are: in your own words ("2 Stunden mit Kaffee") or with time and stop
+chosen by hand. The server plans them with the same route calculator as the app, so it needs an account. The AI only
+reads the wish; every figure comes from the calculator, and a fixed check drops rounds the bike cannot ride, that
+double back too much or do not fit the time. Without `ROUTE_PLANNER_AI_KEY` a stand-in answers
+(see [docs/BETRIEB.md](docs/BETRIEB.md)).
+
 ## Run your own server
 
 A server checks out the branch [`deploy`](https://github.com/MagicalWig34653/route-planner/tree/deploy): operating
@@ -138,7 +146,8 @@ a changed version, enter the address of its source there.
 ### Connect an assistant
 
 Claude, ChatGPT and other programs that speak MCP over HTTP can look at your routes, sort them, plan new ones, share a route
-for planning together, arrange rides and plan your training. Give them the
+for planning together, arrange rides, plan your training and find rounds for a wish (the same search as "Runde finden" in the app, with the
+same monthly limit). Give them the
 address `https://routes.example.org/mcp`. They open a page of your server where you choose what they may do; under "Konto" you
 end it again. Assistants never see passwords, passkeys or keys, and nobody's routes but yours.
 

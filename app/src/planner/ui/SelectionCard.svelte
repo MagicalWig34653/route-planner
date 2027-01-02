@@ -24,7 +24,7 @@
     <header>
       <div>
         {#key title}<h2 tabindex="-1" {@attach announce}>{title}</h2>{/key}
-        {#if point >= 0}<p class="soft">{planner.nameOf(plan.points[point].at) ?? ''}</p>
+        {#if point >= 0}<p class="soft">{plan.points[point].stop?.name ?? planner.nameOf(plan.points[point].at) ?? ''}</p>
         {:else if leg}<p class="soft">{length(route.along[route.legEnds[legIndex]] - route.along[route.legStarts[legIndex]])}{leg.held ? ', festgehalten' : leg.kind === 'drawn' ? ', von Hand gezeichnet' : ''}</p>{/if}
       </div>
       <Button icon="close" label="Schließen" onclick={close} />

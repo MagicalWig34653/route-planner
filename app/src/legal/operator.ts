@@ -12,7 +12,7 @@ export interface OperatorInfo {
   operator: Operator;
   /** Entries that apply here and are still empty. */
   missing: (keyof Operator)[];
-  has_mail: boolean; has_s3: boolean; has_feedback: boolean; has_admin_assistant: boolean;
+  has_mail: boolean; has_s3: boolean; has_feedback: boolean; has_admin_assistant: boolean; has_ai: boolean;
   version: string;
 }
 

@@ -45,7 +45,7 @@ export function movePoint(plan: Plan, index: number, at: LonLat): Plan {
   mayChange(plan, touched);
   return {
     ...plan,
-    points: plan.points.map((point, i) => (i === index ? { ...point, at } : point)),
+    points: plan.points.map((point, i) => (i === index ? { id: point.id, at } : point)),
     legs: plan.legs.map((leg, i) => (touched.includes(i) ? renewed(leg) : leg)),
   };
 }

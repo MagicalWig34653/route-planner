@@ -5,6 +5,7 @@
 pub mod assistant;
 pub mod drawings;
 pub mod mailbox;
+pub mod maps;
 pub mod passkey;
 pub mod people;
 pub mod s3;

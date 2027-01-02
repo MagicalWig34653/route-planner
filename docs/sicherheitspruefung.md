@@ -99,6 +99,38 @@ Außerdem gefunden, kein Sicherheitsproblem: Schlug beim Speichern für ohne Net
 
 Von den oben „ohne eigenen Test“ geführten Behebungen haben jetzt Tests: Gelöschtes wird nicht zurückgeschrieben (`keep.test.ts`), ohne Anmeldung hört das Nachfragen auf und Entfernte verlieren ihre Kopie (`together.spec.ts`), 100 Zusagen je Ausfahrt und Tag (`rides.rs`), höchstens 10.000 Punkte (`rides.rs` im Quelltext). Weiter ohne Test: alte Ausfahrten werden vom Gerät gelöscht.
 
+## Nachtrag 31.12.2026: Runde finden, KI-Grenze und ihre Rechte
+
+Eigene Prüfung durch die bauende Sitzung am Quelltext, keine unabhängigen Prüfer. Tests: `crates/server/tests/rounds.rs`.
+
+| Frage | Stand |
+|---|---|
+| Kommt man an der Monatsgrenze vorbei? | Nein in den Tests: auch bei gleichzeitigen Wünschen, gleiche Zählung über App und KI-Verbindung. Der Zähler wird unter Sperre der Kontozeile gesetzt, bevor gefragt wird |
+| Wer ändert die Grenze? | Nur ein Admin in der App mit frischer Bestätigung. Eine KI-Verbindung kann die Zahlen lesen, nicht ändern |
+| Kommt man an fremde Vorschläge? | Nein: sie hängen am Konto. Speichern über MCP braucht Schreibrecht und Rückfrage |
+| Was erfahren Admins? | Summen je Monat, weder wer gefragt hat noch was |
+| Was geht an den Anbieter? | Wunschtext und Ortsnamen im Umkreis. Schlüssel und Adresse kommen nur aus der Umgebung, Weiterleitungen werden nicht befolgt, der Schlüssel steht in keinem Log |
+| Kann ein Wunsch die KI zu etwas bringen? | Die Antwort hat ein festes Format; Orte außerhalb der Liste werden verworfen; Zahlen kommen immer vom Streckenrechner |
+| Kann jemand den Server beschäftigen? | Eine Suche je Person, höchstens zwei Berechnungen zugleich (mit dem Planen geteilt), 45 Sekunden je Frage, 60 Fragen je Stunde |
+
+Dabei gefunden und behoben:
+
+| Fund | Behoben durch |
+|---|---|
+| Während die KI antwortete (bis 30 Sekunden), war ein Rechenplatz belegt, auf den auch das Planen wartet | Der Platz wird erst nach der Antwort belegt (ohne eigenen Test) |
+| Wer währenddessen die Seite schloss, hinterließ einen Wunsch ohne Kosten | Die Anfrage an die KI läuft zu Ende und wird notiert |
+| Antwortet statt des eingestellten Modells ein Ersatzmodell, wurde es womöglich zu billig gerechnet | Unbekannte Modelle zählen zum höheren Preis |
+
+Bleibt so:
+
+- Antwortet die KI erst nach 30 Sekunden oder gar nicht, zählt der Wunsch nicht und es stehen keine Kosten da, auch wenn der Anbieter etwas berechnet.
+- Die Grenze gilt je Konto. Wer mehrere Konten hat, hat mehrere Grenzen; ein Gesamtdeckel für den Server fehlt.
+- Der KI-Schlüssel ist eine Umgebungsvariable (`.env`, sichtbar für die, die den Server verwalten), kein Docker-Secret. `ROUTE_PLANNER_AI_KEY_FILE` geht, ist in den Skripten aber nicht verdrahtet.
+
+Nachtrag 01.01.2027: Punkte tragen jetzt Name und Öffnungszeit ihres Stopps. Beides kommt vom Client und wird begrenzt (100 und 300 Zeichen, keine unsichtbaren Zeichen), nur als Text angezeigt und nicht in GPX-Dateien geschrieben. Wer gemeinsam plant, sieht es wie den Rest der Route. Abbrechen in der App setzt keinen Zähler zurück. Der Speicherbedarf je Route bleibt unter derselben Obergrenze.
+
+Nicht geprüft: ein echter Aufruf der Claude API, das Verhalten unter vielen gleichzeitigen Suchen, ein Abgleich der Abhängigkeiten (`cargo audit`, `npm audit`; neue Abhängigkeiten gibt es nicht).
+
 ## Nachtrag 01.01.2027: Trainingskalender
 
 Am Quelltext geprüft: Anfragen der App und Werkzeuge für KI rund um Trainings und Vorlagen. Keine Funde.

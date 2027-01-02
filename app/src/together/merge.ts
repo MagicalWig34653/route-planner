@@ -29,7 +29,11 @@ function mergePoints(base: Plan, mine: Plan, theirs: Plan): Point[] {
     }
     if (ids.includes(id)) previous = id;
   }
-  return ids.map((id) => ({ id, at: at(id) }));
+  // What a point was put there for goes with its place: whoever's place wins brings its stop.
+  return ids.map((id) => {
+    const place = at(id), stop = [theirs, mine].map((plan) => plan.points.find((point) => point.id === id)).find((point) => point && same(point.at, place))?.stop;
+    return { id, at: place, ...(stop && { stop }) };
+  });
 }
 
 export function mergePlans(base: Plan, mine: Plan, theirs: Plan): Plan {

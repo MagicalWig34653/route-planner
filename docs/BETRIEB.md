@@ -52,6 +52,21 @@ in der App unter „Server verwalten“ ein.
   `setup.sh` einmal nach `data-key.txt`. Ohne ihn sind die Geheimnisse einer Sicherung (Mail, S3) nicht lesbar.
 - Neues Datenbank-Passwort im Swarm: `deploy/swarm/settings.sh --db-password-file DATEI --apply`.
 
+## Eingebaute KI
+
+„Runde finden“ geht immer ohne KI. Wünsche in Worten beantwortet ohne Schlüssel eine Probe-KI auf dem Server selbst;
+sie versteht nur Zeit, Kilometer, Café/Eis/Wasser, Rad und Ortsnamen und kostet nichts.
+
+- **Echte KI:** `setup.sh` fragt nach dem Schlüssel der Claude API (oder `--ai-key-file DATEI`). Später:
+  `settings.sh --ai-key-file DATEI --apply`. `--ai-model` bei `setup.sh` beziehungsweise `ROUTE_PLANNER_AI_MODEL` bei
+  `settings.sh` wählt das Modell, ohne Angabe `claude-opus-5-6`. Der Schlüssel steht in `.env` und in den Einstellungen
+  des Containers: nur wer den Server verwaltet, darf beides lesen.
+- **Datenschutz:** Mit Schlüssel gehen Wünsche an Anthropic in den USA. Trage das unter „Betreiber und Datenschutz“
+  bei „Außerhalb der EU“ ein.
+- **Grenze und Kosten:** „Server verwalten“ → „KI-Wünsche“. Voreingestellt sind 30 Wünsche je Konto und Kalendermonat.
+- **Kartendaten:** Die Vorschläge brauchen neben den Wegedaten die Dateien `stops/` (Cafés, Eis, Wasser, Pässe, Orte).
+  Sie entstehen mit `tools/search/build_all.sh`; ältere Datenordner einmal neu bauen und zusammensetzen.
+
 ## Sicherung und Wiederherstellung
 
 - Compose: `deploy/compose/backup.sh`, zurück mit `deploy/compose/restore.sh DATEI`.

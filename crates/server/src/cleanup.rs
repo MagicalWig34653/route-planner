@@ -7,6 +7,8 @@ const OLD: &[&str] = &[
     // Keep in step with rides::DAYS_AFTER.
     "DELETE FROM rides WHERE starts_at < UTC_TIMESTAMP() - INTERVAL 14 DAY",
     "DELETE FROM route_presence WHERE seen_at < UTC_TIMESTAMP() - INTERVAL 1 DAY",
+    "DELETE FROM loop_proposals WHERE made_at < UTC_TIMESTAMP() - INTERVAL 1 DAY",
+    "DELETE FROM ai_wishes WHERE asked_at < UTC_TIMESTAMP() - INTERVAL 13 MONTH",
     "DELETE FROM flows WHERE expires_at < UTC_TIMESTAMP()",
     "DELETE FROM shared_links WHERE expires_at < UTC_TIMESTAMP()",
     "DELETE FROM attempts WHERE attempted_at < UTC_TIMESTAMP() - INTERVAL 1 DAY",

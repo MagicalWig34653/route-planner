@@ -36,6 +36,7 @@
       <ul>
         <Row icon="lock" title="Angaben zum Betreiber" text={data.operator_missing.length ? 'Noch nicht vollständig' : 'Vollständig. Alle können es lesen.'} href="/server/operator" />
         <Row icon="person" title="Konten" text="{count(data.accounts.total, 'Konto', 'Konten')}, davon {data.accounts.active_30_days.toLocaleString('de-DE')} in den letzten 30 Tagen aktiv" href="/server/accounts" />
+        <Row icon="spark" title="KI-Wünsche" text="Grenze je Konto und Kosten" href="/server/ai" />
         <Row icon="mail" title="Mails" text="Für Einladungen, Codes und Passwörter" href="/server/mail" />
         <Row icon="chat" title="Rückmeldungen" text="Was Leute schreiben, als Karten in Todolino" href="/server/feedback" />
         <Row icon="server" title="Speicher" text="Karten {size(data.storage.map_bytes)}, Datenbank {size(data.storage.database_bytes)}" href="/server/storage" />

@@ -67,6 +67,9 @@ test('account and server pages', async ({ service, mara, person, mailbox, bucket
   await tom.page.getByRole('dialog').getByRole('button', { name: 'Neue erstellen' }).click();
   await expect(tom.page.getByRole('list', { name: 'Ersatzcodes' })).toBeVisible();
   await look(tom, '11-codes');
+  await page.goto(`${service.url}/server/ai`);
+  await expect(page.getByText('Noch kein Wunsch.')).toBeVisible();
+  await look(mara, '12-ai');
   await page.goto(`${service.url}/server/mail`);
   await expect(page.getByRole('textbox', { name: 'Mailserver' })).toBeVisible();
   await look(mara, '12-mail-empty');
@@ -440,4 +443,39 @@ test.describe('a fresh server without map data', () => {
     await expect(mara.page.getByText('Es fehlen Kartendaten').first()).toBeVisible();
     await look(mara, '42-storage-no-data');
   });
+});
+
+test('finding a round: asking, searching, the proposals and no wishes', async ({ service, mara }) => {
+  test.setTimeout(300_000);
+  const { page } = mara;
+  await page.context().grantPermissions(['geolocation']);
+  await page.context().setGeolocation({ latitude: 51.8343, longitude: 10.8654 });
+  await openMap(page, service.url);
+  await onMap(page);
+  await page.getByRole('button', { name: 'Runde finden' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Runde finden' });
+  await sheet.getByRole('button', { name: 'Mein Standort' }).click();
+  await expect(sheet).toContainText('Dein Standort');
+  await look(mara, '90-round-ask');
+
+  let answer!: () => void;
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route('**/api/rounds', async (route) => { await held; await route.continue(); });
+  await sheet.getByRole('radio', { name: '1 h', exact: true }).check({ force: true });
+  await sheet.getByRole('button', { name: 'Runde finden' }).click();
+  await expect(sheet.getByRole('status')).toContainText('gesucht');
+  await look(mara, '91-round-searching');
+  answer();
+  const proposals = page.getByRole('region', { name: 'Vorschläge' });
+  await expect(proposals.getByRole('group', { name: 'Gewählte Runde' })).toBeVisible({ timeout: 90_000 });
+  await look(mara, '92-round-proposals', 'section[aria-label="Vorschläge"]');
+
+  await proposals.getByRole('button', { name: 'Verwerfen' }).click();
+  await service.db.query("REPLACE INTO server_settings (name, value) VALUES ('ai_wishes_per_month', '0')");
+  await page.getByRole('button', { name: 'Runde finden' }).click();
+  await sheet.getByLabel('Dein Wunsch').fill('2 Stunden mit Kaffee');
+  await sheet.getByRole('button', { name: 'Vorschlagen' }).click();
+  await expect(sheet.getByRole('alert')).toContainText('abgeschaltet');
+  await expect(sheet).not.toContainText('von 0'); // nothing is counted where there is nothing to use
+  await look(mara, '93-round-no-wishes');
 });
