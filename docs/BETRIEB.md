@@ -66,6 +66,8 @@ sie versteht nur Zeit, Kilometer, Café/Eis/Wasser, Rad und Ortsnamen und kostet
 - **Datenschutz:** Mit Schlüssel gehen Wünsche an Anthropic in den USA. Trage das unter „Betreiber und Datenschutz“
   bei „Außerhalb der EU“ ein.
 - **Grenze und Kosten:** „Server verwalten“ → „KI-Wünsche“. Voreingestellt sind 30 Wünsche je Konto und Kalendermonat.
+  Gemessen am 02.01.2027 mit `claude-opus-5-6` und 24 erfundenen Wünschen: im Mittel 0,46 US-Cent je Wunsch,
+  der teuerste 0,81 US-Cent. Ein Konto, das alle 30 Wünsche nutzt, kostet damit etwa 14 US-Cent im Monat.
 - **Kartendaten:** Die Vorschläge brauchen neben den Wegedaten die Dateien `stops/` (Cafés, Eis, Wasser, Pässe, Orte).
   Sie entstehen mit `tools/search/build_all.sh`; ältere Datenordner einmal neu bauen und zusammensetzen.
 
