@@ -138,7 +138,7 @@ Mails, S3 storage, registration and moving to another domain are settings in the
 | Command (`swarm` instead of `compose` for Swarm) | Purpose |
 |---|---|
 | `deploy/compose/update.sh` | Newest scripts and the newest version of your channel; checks it and backs up the database first. `--rollback` goes back, `--dry-run` only checks, `--tag` takes a version, `--redeploy` restarts with `.env`, `--yes` does not ask |
-| `deploy/compose/settings.sh` | Address, port, map folder, cache, room per account, trusted proxies, stable or rolling; for Swarm also the database |
+| `deploy/compose/settings.sh` | Address, port, map folder, cache, room per account, trusted proxies, stable or rolling, AI key (`--ai-key-file`) and model; for Swarm also the database |
 | `deploy/compose/admin.sh` | New link for the first admin, or with `--email` for an admin who lost every passkey |
 | `deploy/compose/healthcheck.sh` | Whether everything runs |
 | `deploy/compose/backup.sh`, `restore.sh` | Database. Swarm: `scripts/backup-db.sh`, `scripts/restore-db.sh`. Keep the data key apart from the backups |

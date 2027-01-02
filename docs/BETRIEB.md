@@ -9,10 +9,12 @@ Für den Server genügt der Branch `deploy`. Einrichten: siehe README dort.
 2. Auf der MariaDB eine leere Datenbank und einen Benutzer anlegen (SQL in der README des Branches).
 3. Auf einem Swarm-Manager: `git clone --depth 1 --single-branch -b deploy
    https://github.com/MagicalWig34653/route-planner.git && cd route-planner`
-4. `deploy/swarm/setup.sh --public-url https://<Adresse> --db-host <Server>`. Es fragt nach dem Passwort und nach dem
-   Stand: **fortlaufend** wählen, solange es keine Veröffentlichung gibt.
+4. `deploy/swarm/setup.sh --public-url https://<Adresse> --db-host <Server>`. Es fragt nach drei Dingen: dem Passwort
+   der Datenbank, dem Stand (**fortlaufend** wählen, solange es keine Veröffentlichung gibt) und dem Schlüssel der
+   Claude API (leer lassen geht, dann antwortet eine Probe-KI; siehe „Eingebaute KI“).
 5. Den gezeigten Link öffnen und den Passkey anlegen. `data-key.txt` getrennt aufbewahren, dann löschen.
 6. Kartendaten nach `data/` legen oder in der App einen S3-Speicher eintragen.
+7. Bevor andere mitmachen: „Server verwalten“ → „Angaben zum Betreiber“ ausfüllen.
 
 Eine ältere Einrichtung aus einem Klon von `main` einmal umstellen: erst `deploy/compose/update.sh` wie bisher, dann in
 dem Ordner die drei git-Befehle aus der [README](../README.md#run-your-own-server). Ohne das holt `update.sh` zwar neue
