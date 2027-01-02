@@ -8,6 +8,7 @@ on:
 permissions:
   contents: read
 
+# On main a started run always ends; of the pushes that wait only the newest runs (tools/ci/main_run.py).
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -21,24 +22,32 @@ jobs:
     timeout-minutes: 5
     outputs:
       scope: ${{ steps.scope.outputs.scope }}
+      # The pull request run that already tested exactly these files; then nothing runs twice on main.
+      reused: ${{ steps.main.outputs.reused }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
+      - id: main
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: python3 tools/ci/main_run.py "$BEFORE"
       - id: scope
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha || steps.main.outputs.base }}
           FORCE: ${{ contains(github.event.pull_request.labels.*.name, 'full-tests') }}
         run: |
-          if [ "$FORCE" = true ] || ! files=$(git diff --name-only "$BASE...HEAD"); then scope=full
+          if [ "$FORCE" = true ] || [ -z "$BASE" ] || ! files=$(git diff --name-only "$BASE...HEAD"); then scope=full
           else scope=$(python3 tools/ci/scope.py <<< "$files"); fi
           echo "scope=$scope" | tee -a "$GITHUB_OUTPUT"
       - run: python3 tools/ci/check_docs.py
 
   python:
     needs: scope
-    if: needs.scope.outputs.scope == 'full'
+    if: needs.scope.outputs.scope == 'full' && !needs.scope.outputs.reused
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -52,7 +61,7 @@ jobs:
 
   router:
     needs: scope
-    if: needs.scope.outputs.scope == 'full'
+    if: needs.scope.outputs.scope == 'full' && !needs.scope.outputs.reused
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -64,7 +73,7 @@ jobs:
 
   server:
     needs: scope
-    if: needs.scope.outputs.scope == 'full'
+    if: needs.scope.outputs.scope == 'full' && !needs.scope.outputs.reused
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services: &services
@@ -96,7 +105,7 @@ jobs:
 
   app:
     needs: scope
-    if: needs.scope.outputs.scope == 'full'
+    if: needs.scope.outputs.scope == 'full' && !needs.scope.outputs.reused
     runs-on: ubuntu-latest
     timeout-minutes: 90 # pictures of every state take most of it
     services: *services
@@ -170,11 +179,12 @@ jobs:
     timeout-minutes: 5
     steps:
       - env:
-          SCOPE: ${{ needs.scope.outputs.scope }}
+          SCOPE: ${{ needs.scope.outputs.scope }}${{ needs.scope.outputs.reused && ' (reused)' }}
           RESULTS: ${{ needs.scope.result }} ${{ needs.python.result }} ${{ needs.router.result }} ${{ needs.server.result }} ${{ needs.app.result }}
         run: |
           case "$SCOPE: $RESULTS" in
-            "docs: success skipped skipped skipped skipped" | "full: success success success success success") echo "all needed jobs passed" ;;
+            "docs: success skipped skipped skipped skipped" | "docs (reused): success skipped skipped skipped skipped" | \
+            "full (reused): success skipped skipped skipped skipped" | "full: success success success success success") echo "all needed jobs passed" ;;
             *) echo "$SCOPE: $RESULTS"; exit 1 ;;
           esac
 
